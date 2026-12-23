@@ -1,0 +1,1 @@
+{"description":"スケートハブ・オープンワールド初期構成（骨格）。本体実装は未実装。","name":"0","private":true,"scripts":{"start":"node src/main.js","test":"node --test test/skeleton.test.js"},"type":"module"}

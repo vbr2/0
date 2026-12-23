@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "note": "骨格段階の設定雛形。ライブラリの読み込み方式・参照URL・版選定は未決（ゲームエンジン データベース設計書 §3.4）のため null とする。",
+  "libraries": {
+    "three": {
+      "url": null,
+      "version": null
+    },
+    "rapier3d-compat": {
+      "url": null,
+      "version": null
+    },
+    "wllama": {
+      "url": null,
+      "version": null
+    },
+    "tensorflow-js": {
+      "url": null,
+      "version": null
+    }
+  }
+}

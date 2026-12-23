@@ -1,0 +1,62 @@
+[
+  {
+    "id": "engine",
+    "name": "ゲームエンジン",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/engine/game-engine.js",
+    "multiplayer": false,
+    "type": "ゲームエンジン",
+    "version": 1,
+    "published": false
+  },
+  {
+    "id": "modeling",
+    "name": "モデリングエンジン",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/modeling/app/ModelingApp.js",
+    "multiplayer": false,
+    "type": "モデリングエンジン",
+    "version": 1,
+    "published": false
+  },
+  {
+    "id": "skate",
+    "name": "フィギュアスケート",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/areas/skate-area.js",
+    "multiplayer": true,
+    "type": "エリア",
+    "version": 1,
+    "published": false
+  },
+  {
+    "id": "kaitaku",
+    "name": "開拓",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/areas/kaitaku-area.js",
+    "multiplayer": true,
+    "type": "エリア",
+    "version": 1,
+    "published": false
+  },
+  {
+    "id": "shop",
+    "name": "店舗",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/areas/shop-area.js",
+    "multiplayer": true,
+    "type": "エリア",
+    "version": 1,
+    "published": false
+  },
+  {
+    "id": "timemachine",
+    "name": "タイムマシン",
+    "config": "src/config/engine-config.json",
+    "mainModule": "src/time-machine/time-machine-service.js",
+    "multiplayer": false,
+    "type": "システム",
+    "version": 1,
+    "published": false
+  }
+]

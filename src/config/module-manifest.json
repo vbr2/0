@@ -1,0 +1,165 @@
+[
+  {
+    "moduleId": "engine.GameEngine",
+    "name": "GameEngine",
+    "path": "src/engine/game-engine.js",
+    "desc": "ゲームエンジン本体",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 1,
+    "exports": [
+      "initialize",
+      "start",
+      "stop",
+      "switchArea",
+      "getSystemStatus"
+    ]
+  },
+  {
+    "moduleId": "engine.AreaManager",
+    "name": "AreaManager",
+    "path": "src/engine/area-manager.js",
+    "desc": "エリア生成・遷移",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 2,
+    "exports": [
+      "registerArea",
+      "createArea",
+      "loadArea",
+      "unloadCurrentArea",
+      "getCurrentArea"
+    ]
+  },
+  {
+    "moduleId": "engine.ClassRegistry",
+    "name": "ClassRegistry",
+    "path": "src/remote/class-registry.js",
+    "desc": "クラス登録簿",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 3,
+    "exports": [
+      "register",
+      "unregister",
+      "get",
+      "list",
+      "snapshotAll"
+    ]
+  },
+  {
+    "moduleId": "engine.EventBus",
+    "name": "EventBus",
+    "path": "src/remote/event-bus.js",
+    "desc": "横断観測イベントバス",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 4,
+    "exports": [
+      "publish",
+      "subscribe",
+      "unsubscribe"
+    ]
+  },
+  {
+    "moduleId": "engine.RemoteCommandExecutor",
+    "name": "RemoteCommandExecutor",
+    "path": "src/remote/remote-command-executor.js",
+    "desc": "遠隔コマンド実行",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 5,
+    "exports": [
+      "execute",
+      "executeAll",
+      "listRecords"
+    ]
+  },
+  {
+    "moduleId": "engine.RemoteCodeLoader",
+    "name": "RemoteCodeLoader",
+    "path": "src/net/remote-code-loader.js",
+    "desc": "取得コード調整役（骨格では実取得しない）",
+    "areaId": "engine",
+    "type": "ゲームエンジン",
+    "loadOrder": 6,
+    "exports": [
+      "loadOnStartup",
+      "getAppliedVersion",
+      "isFallback"
+    ]
+  },
+  {
+    "moduleId": "skate.SkateArea",
+    "name": "SkateArea",
+    "path": "src/areas/skate-area.js",
+    "desc": "スケートハブエリア（骨格）",
+    "areaId": "skate",
+    "type": "エリア個別",
+    "loadOrder": 7,
+    "exports": [
+      "enter",
+      "update",
+      "exit",
+      "dispose"
+    ]
+  },
+  {
+    "moduleId": "kaitaku.KaitakuArea",
+    "name": "KaitakuArea",
+    "path": "src/areas/kaitaku-area.js",
+    "desc": "開拓エリア（骨格）",
+    "areaId": "kaitaku",
+    "type": "エリア個別",
+    "loadOrder": 8,
+    "exports": [
+      "enter",
+      "update",
+      "exit",
+      "dispose"
+    ]
+  },
+  {
+    "moduleId": "shop.ShopArea",
+    "name": "ShopArea",
+    "path": "src/areas/shop-area.js",
+    "desc": "店舗エリア（骨格）",
+    "areaId": "shop",
+    "type": "エリア個別",
+    "loadOrder": 9,
+    "exports": [
+      "enter",
+      "update",
+      "exit",
+      "dispose"
+    ]
+  },
+  {
+    "moduleId": "timemachine.TimeMachineService",
+    "name": "TimeMachineService",
+    "path": "src/time-machine/time-machine-service.js",
+    "desc": "現在西暦と時代変更（骨格）",
+    "areaId": "timemachine",
+    "type": "システム",
+    "loadOrder": 10,
+    "exports": [
+      "getCurrentYear",
+      "setCurrentYear",
+      "onYearChange"
+    ]
+  },
+  {
+    "moduleId": "modeling.ModelingApp",
+    "name": "ModelingApp",
+    "path": "src/modeling/app/ModelingApp.js",
+    "desc": "モデリングエンジン入口（骨格）",
+    "areaId": "modeling",
+    "type": "エンジン",
+    "loadOrder": 11,
+    "exports": [
+      "switchCallMode",
+      "mount",
+      "getDisplayData"
+    ]
+  }
+]

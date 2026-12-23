@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "intents": {},
+  "note": "骨格段階では定型動作なし。意図ID／ポーズ名から MusicXML（src/assets/scores/）を引く。"
+}
