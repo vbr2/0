@@ -1,5 +1,29 @@
 {
-  "version": 1,
-  "eras": [],
-  "note": "年表・経年段階表の定義元はタイムマシン データベース設計書のみ。骨格段階では実データを置かない。"
+  "version": "2",
+  "eras": [
+    {
+      "id": "ancient",
+      "label": "古代",
+      "startYear": -1000,
+      "endYear": 1602
+    },
+    {
+      "id": "edo",
+      "label": "江戸",
+      "startYear": 1603,
+      "endYear": 1867
+    },
+    {
+      "id": "modern",
+      "label": "現代",
+      "startYear": 1868,
+      "endYear": 2050
+    },
+    {
+      "id": "future",
+      "label": "未来",
+      "startYear": 2051,
+      "endYear": 3000
+    }
+  ]
 }

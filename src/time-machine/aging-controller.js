@@ -1,19 +1,52 @@
-// AgingController: AgingEvaluator（§16.10）を実装する入口。経年段階表の定義元はタイムマシン データベース設計書のみで、骨格では複写しない。
-import { OperableBase } from '../remote/identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
-export class AgingController extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'timemachine.AgingController', className: 'AgingController', systemId: 'timemachine',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
+export class AgingController {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._lastYear = 2026;
+
+    attachContracts(this, {
+      stableId: 'timemachine.AgingController',
+      className: 'AgingController',
+      systemId: 'timemachine',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        evaluateAgingStage: { description: '経年変化段階を評価する（骨格）', run: (a) => this.evaluateAgingStage(a) },
-        applyAgingToInstances: { description: '配置インスタンスへ経年段階を割り当てる（骨格）', run: (a) => this.applyAgingToInstances(a) }
+        evaluateAgingStage: {
+          params: [
+            { name: 'createdYear', type: 'number', required: true },
+            { name: 'currentYear', type: 'number', required: true },
+          ],
+          handler: ({ createdYear, currentYear }) => this.evaluateAgingStage(createdYear, currentYear),
+        },
       },
+      snapshot: () => ({ lastYear: this._lastYear }),
     });
-
   }
-  evaluateAgingStage() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  applyAgingToInstances() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  evaluateAgingStage(createdDate, currentYear) {
+    const created = Number(typeof createdDate === 'object' ? createdDate?.year : createdDate);
+    const age = Number(currentYear) - created;
+    if (age < 0) return 'unbuilt';
+    if (age < 10) return 'new';
+    if (age < 50) return 'weathered';
+    return 'aged';
+  }
+
+  applyAgingToInstances(instances = [], currentYear = 2026) {
+    this._lastYear = Number(currentYear);
+    const result = instances.map((inst) => ({
+      instanceId: inst.instanceId,
+      stage: this.evaluateAgingStage(inst.createdYear ?? currentYear, currentYear),
+    }));
+    const event = {
+      type: 'timemachine.aging-applied',
+      sourceId: 'timemachine.AgingController',
+      currentYear: this._lastYear,
+      count: result.length,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return result;
+  }
 }

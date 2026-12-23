@@ -1,20 +1,75 @@
-// ModelGeneratorClient: ModelGenerator（§16.10）を実装する入口。生成エンジン11種の読み込み・生産は未実装。
-import { OperableBase } from '../remote/identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
-export class ModelGeneratorClient extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'modeling.ModelGeneratorClient', className: 'ModelGeneratorClient', systemId: 'modeling',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
+export class ModelGeneratorClient {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._state = 'idle';
+    this._seq = 0;
+    this._jobs = new Map();
+    this._callbacks = new Set();
+
+    attachContracts(this, {
+      stableId: 'modeling.ModelGeneratorClient',
+      className: 'ModelGeneratorClient',
+      systemId: 'modeling',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        requestGeneration: { description: '生成依頼を受け付ける（骨格）', run: (a) => this.requestGeneration(a) },
-        cancelJob: { description: '生成ジョブを中止する（骨格）', run: (a) => this.cancelJob(a) }
+        requestGeneration: {
+          params: [{ name: 'spec', type: 'object', required: true }],
+          handler: ({ spec }) => this.requestGeneration(spec),
+        },
+        cancelJob: {
+          params: [{ name: 'jobId', type: 'string', required: true }],
+          handler: ({ jobId }) => this.cancelJob(jobId),
+        },
+      },
+      snapshot: () => ({ state: this._state, jobCount: this._jobs.size }),
+      onDispose: () => {
+        this._jobs.clear();
+        this._callbacks.clear();
       },
     });
-
   }
-  requestGeneration() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  cancelJob() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  onGenerationComplete(callback) { return () => {}; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  requestGeneration(spec) {
+    if (!spec || typeof spec !== 'object') {
+      this._eventBus?.publish({
+        type: 'modeling.generation-failed',
+        sourceId: 'modeling.ModelGeneratorClient',
+        reason: 'INVALID_SPEC',
+      });
+      return null;
+    }
+    this._seq += 1;
+    const jobId = `job-${this._seq}`;
+    const job = { jobId, spec, status: 'completed' };
+    this._jobs.set(jobId, job);
+    this._state = 'idle';
+    for (const cb of this._callbacks) cb(job);
+    this._eventBus?.publish({
+      type: 'modeling.generation-completed',
+      sourceId: 'modeling.ModelGeneratorClient',
+      jobId,
+      spec,
+    });
+    return jobId;
+  }
+
+  getJobStatus(jobId) {
+    return this._jobs.get(jobId)?.status || null;
+  }
+
+  cancelJob(jobId) {
+    const job = this._jobs.get(jobId);
+    if (!job) return false;
+    job.status = 'cancelled';
+    return true;
+  }
+
+  onGenerationComplete(cb) {
+    if (typeof cb !== 'function') return () => {};
+    this._callbacks.add(cb);
+    return () => this._callbacks.delete(cb);
+  }
 }

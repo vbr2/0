@@ -1,0 +1,29 @@
+{
+  "vendoringPolicy": "bundled-in-src-vendor",
+  "libraries": [
+    {
+      "name": "three",
+      "version": "0.170.0",
+      "path": "src/vendor/three/",
+      "sha256": "PENDING_VENDOR_POPULATION"
+    },
+    {
+      "name": "@dimforge/rapier3d-compat",
+      "version": "0.14.0",
+      "path": "src/vendor/rapier/",
+      "sha256": "PENDING_VENDOR_POPULATION"
+    },
+    {
+      "name": "@wllama/wllama",
+      "version": "2.2.0",
+      "path": "src/vendor/wllama/",
+      "sha256": "PENDING_VENDOR_POPULATION"
+    },
+    {
+      "name": "@tensorflow/tfjs",
+      "version": "4.22.0",
+      "path": "src/vendor/tfjs/",
+      "sha256": "PENDING_VENDOR_POPULATION"
+    }
+  ]
+}

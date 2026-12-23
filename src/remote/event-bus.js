@@ -1,47 +1,66 @@
-// EventBus: §16.11。横断観測（低頻度の状態遷移・結果確定）専用。
-// 高頻度の連続値（MIDI・ティック・毎フレーム更新）は流さない。
-// イベントは { type: '<系統ID>.<イベント名>', sourceStableId, payload } とし、
-// 秘密情報・会話内容を含めない。イベント種別ごとの発行元はちょうど1クラス。
-import { OperableBase } from './identity-contract.js';
+import { attachContracts } from './operable-base.js';
 
-export class EventBus extends OperableBase {
-  #subscribers = new Map();
-
+export class EventBus {
   constructor() {
-    super({
-      stableId: 'engine.EventBus', className: 'EventBus', systemId: 'engine',
-      contracts: ['IdentityContract', 'OperationContract', 'SnapshotContract', 'DisposableContract'],
+    this._subscribers = new Map();
+    attachContracts(this, {
+      stableId: 'engine.EventBus',
+      className: 'EventBus',
+      systemId: 'engine',
+      contracts: [],
       operations: {
-        publish: { description: '横断観測イベントを発行する', args: { type: { type: 'string', required: true } },
-          run: (a) => this.publish(a) },
-        subscribe: { description: 'イベント種別を購読する（骨格: 遠隔購読は未実装）', run: () => ({ ok: false, error: 'not-implemented-skeleton' }) },
-        unsubscribe: { description: '購読を解除する（骨格: 遠隔購読は未実装）', run: () => ({ ok: false, error: 'not-implemented-skeleton' }) },
+        publish: {
+          params: [{ name: 'event', type: 'object', required: true }],
+          handler: ({ event }) => this.publish(event),
+        },
+        subscribe: {
+          params: [{ name: 'type', type: 'string', required: true }],
+          handler: () => ({ ok: false, reason: 'Use direct API for listeners' }),
+        },
+        unsubscribe: {
+          params: [{ name: 'type', type: 'string', required: true }],
+          handler: () => ({ ok: false, reason: 'Use direct API for listeners' }),
+        },
+      },
+      snapshot: () => {
+        const counts = {};
+        for (const [type, set] of this._subscribers.entries()) {
+          counts[type] = set.size;
+        }
+        return { subscriberCounts: counts };
+      },
+      onDispose: () => {
+        this._subscribers.clear();
       },
     });
   }
 
   publish(event) {
-    if (!event || typeof event.type !== 'string' || !/^[a-z]+\.[a-z0-9-]+$/.test(event.type)) {
-      return { ok: false, error: 'invalid-event-type' };
+    if (this._isDisposed() || !event || typeof event.type !== 'string') return;
+    const set = this._subscribers.get(event.type);
+    if (!set) return;
+    for (const listener of Array.from(set)) {
+      listener(event);
     }
-    const normalized = { type: event.type, sourceStableId: event.sourceStableId ?? null, payload: event.payload ?? {} };
-    for (const listener of [...(this.#subscribers.get(event.type) ?? [])]) listener(normalized);
-    return { ok: true, delivered: (this.#subscribers.get(event.type) ?? new Set()).size };
   }
 
   subscribe(type, listener) {
-    if (!this.#subscribers.has(type)) this.#subscribers.set(type, new Set());
-    this.#subscribers.get(type).add(listener);
+    if (this._isDisposed() || typeof type !== 'string' || typeof listener !== 'function') {
+      return () => {};
+    }
+    if (!this._subscribers.has(type)) {
+      this._subscribers.set(type, new Set());
+    }
+    this._subscribers.get(type).add(listener);
     return () => this.unsubscribe(type, listener);
   }
 
   unsubscribe(type, listener) {
-    this.#subscribers.get(type)?.delete(listener);
+    const set = this._subscribers.get(type);
+    if (!set) return;
+    set.delete(listener);
+    if (set.size === 0) {
+      this._subscribers.delete(type);
+    }
   }
-
-  getSnapshot() {
-    return { ...super.getSnapshot(), subscriberCounts: Object.fromEntries([...this.#subscribers].map(([t, s]) => [t, s.size])) };
-  }
-
-  dispose() { this.#subscribers.clear(); super.dispose(); }
 }

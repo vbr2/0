@@ -1,89 +1,218 @@
-// 合成ルート: 具象クラスの生成と配線はここでのみ行う（§16.8・§16.10・§16.11）。
-// 骨格段階では登録簿への登録、イベント発行、組み込みフォールバックの最小動作のみ。
-// 3D表示・ゲーム本体・モデリング生産は未実装。エリアは全て未公開（published=false）のため入場しない。
+/**
+ * 合成ルート（src/main.js）。
+ * 具象クラスの生成・配線・インターフェース注入・ClassRegistryへの登録は本ファイルのみが行う。
+ */
 import { EventBus } from './remote/event-bus.js';
 import { ClassRegistry } from './remote/class-registry.js';
 import { RemoteCommandExecutor } from './remote/remote-command-executor.js';
-import { GameEngine } from './engine/game-engine.js';
-import { AreaManager } from './engine/area-manager.js';
-import { CameraController } from './engine/camera-controller.js';
-import { InputMidiManager } from './engine/input-midi-manager.js';
-import { PhysicsCore } from './engine/physics-core.js';
-import { SkateArea } from './areas/skate-area.js';
-import { IceSurfaceMonitor } from './areas/ice-surface-monitor.js';
-import { KaitakuArea } from './areas/kaitaku-area.js';
-import { MusicBallAttraction } from './areas/music-ball-attraction.js';
-import { ShopArea } from './areas/shop-area.js';
-import { CirculationWalker } from './areas/circulation-walker.js';
-import { AcousticZoneManager } from './areas/acoustic-zone-manager.js';
-import { TimeMachineService } from './time-machine/time-machine-service.js';
-import { AgingController } from './time-machine/aging-controller.js';
-import { EncyclopediaManager } from './time-machine/encyclopedia-manager.js';
-import { ArtisanPresenter } from './modeling/artisan-presenter.js';
-import { ModelGeneratorClient } from './modeling/model-generator-client.js';
-import { ModelValidationGate } from './modeling/model-validation-gate.js';
-import { ModelingApp } from './modeling/app/ModelingApp.js';
+
 import { RemoteCodeFetcher } from './net/remote-code-fetcher.js';
 import { RemoteCodeSignatureVerifier } from './net/remote-code-signature-verifier.js';
 import { RemoteCodeVersionManager } from './net/remote-code-version-manager.js';
 import { RemoteCodeActivator } from './net/remote-code-activator.js';
 import { RemoteCodeLoader } from './net/remote-code-loader.js';
-import { AnalyticsReporter } from './net/analytics-reporter.js';
 import { IssueTabReporter } from './net/issue-tab-reporter.js';
-import { LlmChatService } from './net/llm-chat-service.js';
+import { AnalyticsReporter } from './net/analytics-reporter.js';
 import { P2pSyncManager } from './net/p2p-sync-manager.js';
+import { LlmChatService } from './net/llm-chat-service.js';
 
-export function bootstrap({ publishedAreaIds = [] } = {}) {
+import { AreaFactory } from './engine/contracts.js';
+import { GameEngine } from './engine/game-engine.js';
+import { AreaManager } from './engine/area-manager.js';
+import { CameraController } from './engine/camera-controller.js';
+import { InputMidiManager } from './engine/input-midi-manager.js';
+import { PhysicsCore } from './engine/physics-core.js';
+
+import { TendonMatrix } from './avatar/tendon-matrix.js';
+import { MotionPlayer } from './avatar/motion-player.js';
+import { AvatarController } from './avatar/avatar-controller.js';
+
+import { ModelManifestLoader } from './models/model-manifest-loader.js';
+import { VisibilityEvaluator } from './models/visibility-evaluator.js';
+import { ModelPlacementManager } from './models/model-placement-manager.js';
+
+import { MusicXmlDriver } from './audio/music-xml-driver.js';
+import { SpatialAudioEngine } from './audio/spatial-audio-engine.js';
+
+import { TimeMachineService } from './time-machine/time-machine-service.js';
+import { AgingController } from './time-machine/aging-controller.js';
+import { EncyclopediaManager } from './time-machine/encyclopedia-manager.js';
+
+import { ArtisanPresenter } from './modeling/artisan-presenter.js';
+import { ModelGeneratorClient } from './modeling/model-generator-client.js';
+import { ModelValidationGate } from './modeling/model-validation-gate.js';
+import { CommandExecutor } from './modeling/craft/CommandExecutor.js';
+import { ModelingApp } from './modeling/app/ModelingApp.js';
+import { ModelingManager } from './modeling/app/ModelingManager.js';
+import { SpecValidator } from './modeling/app/SpecValidator.js';
+import { LODManager } from './modeling/app/LODManager.js';
+import { VerificationEngine } from './modeling/app/VerificationEngine.js';
+import { ThreeAdapter } from './modeling/core/ThreeAdapter.js';
+import { CacheStore } from './modeling/app/CacheStore.js';
+import { ModelManifestBridge } from './modeling/app/ModelManifestBridge.js';
+import { CraftFramework } from './modeling/craft/CraftFramework.js';
+import { EngineLoader } from './modeling/app/EngineLoader.js';
+
+import { IceSurfaceMonitor } from './areas/ice-surface-monitor.js';
+import { SkateArea } from './areas/skate-area.js';
+import { MusicBallAttraction } from './areas/music-ball-attraction.js';
+import { KaitakuArea } from './areas/kaitaku-area.js';
+import { CirculationWalker } from './areas/circulation-walker.js';
+import { AcousticZoneManager } from './areas/acoustic-zone-manager.js';
+import { ShopArea } from './areas/shop-area.js';
+
+export function createApplication(config = {}) {
+  // 1. Cross-cutting bus & registry
   const eventBus = new EventBus();
-  const registry = new ClassRegistry({ eventBus });
-  const executor = new RemoteCommandExecutor({ registry, eventBus });
-  const remoteCodeLoader = new RemoteCodeLoader({
-    fetcher: new RemoteCodeFetcher(),
-    verifier: new RemoteCodeSignatureVerifier(),
-    versionManager: new RemoteCodeVersionManager(),
-    activator: new RemoteCodeActivator(),
+  const classRegistry = new ClassRegistry(eventBus);
+  const remoteCommandExecutor = new RemoteCommandExecutor(classRegistry, eventBus);
+
+  // 2. Reporters & LLM
+  const issueTabReporter = new IssueTabReporter(eventBus);
+  const analyticsReporter = new AnalyticsReporter(eventBus, issueTabReporter.getSessionToken(), '1');
+  const llmChatService = new LlmChatService(issueTabReporter, eventBus);
+
+  // 3. RemoteCodeLoader 5-class SRP pipeline
+  const remoteCodeFetcher = new RemoteCodeFetcher(config.remoteCode?.endpoint || '');
+  const remoteCodeSignatureVerifier = new RemoteCodeSignatureVerifier(config.publicKeys);
+  const remoteCodeVersionManager = new RemoteCodeVersionManager();
+  const remoteCodeActivator = new RemoteCodeActivator({
+    classRegistry,
+    eventBus,
+    remoteCommandExecutor,
+    issueTabReporter,
+    analyticsReporter,
+  });
+  const remoteCodeLoader = new RemoteCodeLoader(
+    remoteCodeFetcher,
+    remoteCodeSignatureVerifier,
+    remoteCodeVersionManager,
+    remoteCodeActivator,
+    eventBus,
+  );
+
+  // 4. TimeMachine (3)
+  const timeMachineService = new TimeMachineService(eventBus, config.defaultYear ?? 2026);
+  const agingController = new AgingController(eventBus);
+  const encyclopediaManager = new EncyclopediaManager(eventBus);
+
+  // 5. Modeling (14)
+  const artisanPresenter = new ArtisanPresenter(eventBus);
+  const modelGeneratorClient = new ModelGeneratorClient(eventBus);
+  const modelValidationGate = new ModelValidationGate(eventBus);
+  const commandExecutor = new CommandExecutor(eventBus);
+  const modelingApp = new ModelingApp(eventBus);
+  const modelingManager = new ModelingManager(eventBus);
+  const specValidator = new SpecValidator(eventBus);
+  const lodManager = new LODManager(eventBus);
+  const verificationEngine = new VerificationEngine(eventBus);
+  const threeAdapter = new ThreeAdapter(eventBus);
+  const cacheStore = new CacheStore(eventBus);
+  const modelManifestBridge = new ModelManifestBridge(eventBus);
+  const craftFramework = new CraftFramework(eventBus);
+  const engineLoader = new EngineLoader(eventBus);
+
+  // 6. Core engine subsystems
+  const cameraController = new CameraController(eventBus);
+  const inputMidiManager = new InputMidiManager(eventBus);
+  const physicsCore = new PhysicsCore(eventBus);
+  const tendonMatrix = new TendonMatrix();
+  const motionPlayer = new MotionPlayer(tendonMatrix, eventBus);
+  const avatarController = new AvatarController(tendonMatrix, motionPlayer, eventBus);
+  const modelManifestLoader = new ModelManifestLoader(eventBus);
+  const visibilityEvaluator = new VisibilityEvaluator(agingController);
+  const modelPlacementManager = new ModelPlacementManager(
+    modelManifestLoader,
+    modelValidationGate,
+    visibilityEvaluator,
+    eventBus,
+  );
+  const musicXmlDriver = new MusicXmlDriver(eventBus);
+  const spatialAudioEngine = new SpatialAudioEngine(cameraController, eventBus);
+  const p2pSyncManager = new P2pSyncManager(timeMachineService, avatarController, eventBus);
+
+  // 7. Areas (7 registered classes) & AreaFactory injection
+  const iceSurfaceMonitor = new IceSurfaceMonitor(eventBus);
+  const skateArea = new SkateArea(timeMachineService, artisanPresenter, eventBus);
+  const musicBallAttraction = new MusicBallAttraction(modelGeneratorClient, encyclopediaManager, eventBus);
+  const kaitakuArea = new KaitakuArea(modelValidationGate, agingController, eventBus);
+  const circulationWalker = new CirculationWalker(eventBus);
+  const acousticZoneManager = new AcousticZoneManager(eventBus);
+  const shopArea = new ShopArea(eventBus);
+
+  const areaFactory = new AreaFactory();
+  areaFactory.registerArea('skate', () => skateArea);
+  areaFactory.registerArea('kaitaku', () => kaitakuArea);
+  areaFactory.registerArea('shop', () => shopArea);
+
+  const areaManager = new AreaManager(areaFactory, modelPlacementManager, modelValidationGate, eventBus);
+
+  // 8. Top-level engine
+  const gameEngine = new GameEngine({
+    areaManager,
+    cameraController,
+    inputMidiManager,
+    physicsCore,
+    modelManifestLoader,
+    p2pSyncManager,
+    issueTabReporter,
+    llmChatService,
+    spatialAudioEngine,
+    classRegistry,
     eventBus,
   });
-  const areaManager = new AreaManager({ publishedAreaIds, eventBus });
 
-  // エリア生成関数の登録（AreaFactory）。生成と配線は合成ルートのみ。
-  areaManager.registerArea('skate', () => new SkateArea());
-  areaManager.registerArea('kaitaku', () => new KaitakuArea());
-  areaManager.registerArea('shop', () => new ShopArea());
+  // Direct wiring: performance priority -> ArtisanPresenter
+  inputMidiManager.onPerformanceStateChange((isActive, reason) => {
+    artisanPresenter.onPerformanceStateChanged(isActive, reason);
+  });
 
-  const instances = [
-    eventBus, registry, executor, remoteCodeLoader,
-    new GameEngine({ eventBus }), areaManager,
-    new CameraController(), new InputMidiManager(), new PhysicsCore(),
-    new SkateArea(), new IceSurfaceMonitor(),
-    new KaitakuArea(), new MusicBallAttraction(),
-    new ShopArea(), new CirculationWalker(), new AcousticZoneManager(),
-    new TimeMachineService({ eventBus }), new AgingController(), new EncyclopediaManager(),
-    new ArtisanPresenter(), new ModelGeneratorClient(), new ModelValidationGate(), new ModelingApp(),
-    new AnalyticsReporter(), new IssueTabReporter(), new LlmChatService(), new P2pSyncManager(),
+  // Register ALL 49 instances
+  const allInstances = [
+    // engine (25)
+    gameEngine, areaManager, cameraController, inputMidiManager, physicsCore,
+    avatarController, tendonMatrix, motionPlayer, modelManifestLoader,
+    modelPlacementManager, visibilityEvaluator, p2pSyncManager, issueTabReporter,
+    llmChatService, musicXmlDriver, spatialAudioEngine, classRegistry, eventBus,
+    remoteCommandExecutor, remoteCodeLoader, remoteCodeFetcher,
+    remoteCodeSignatureVerifier, remoteCodeVersionManager, remoteCodeActivator,
+    analyticsReporter,
+    // modeling (14)
+    artisanPresenter, modelGeneratorClient, modelValidationGate, commandExecutor,
+    modelingApp, modelingManager, specValidator, lodManager, verificationEngine,
+    threeAdapter, cacheStore, modelManifestBridge, craftFramework, engineLoader,
+    // skate (2)
+    skateArea, iceSurfaceMonitor,
+    // kaitaku (2)
+    kaitakuArea, musicBallAttraction,
+    // shop (3)
+    shopArea, circulationWalker, acousticZoneManager,
+    // timemachine (3)
+    timeMachineService, agingController, encyclopediaManager,
   ];
-  const results = instances.map((instance) => registry.register(instance));
 
-  // 骨格では実取得を行わず、組み込みフォールバックで起動を止めない。
-  const remoteCode = remoteCodeLoader.loadOnStartup();
+  for (const inst of allInstances) {
+    classRegistry.register(inst);
+  }
 
-  return { eventBus, registry, executor, areaManager, remoteCodeLoader, remoteCode, results };
+  return {
+    gameEngine,
+    classRegistry,
+    eventBus,
+    remoteCommandExecutor,
+    remoteCodeLoader,
+    areaManager,
+    timeMachineService,
+    issueTabReporter,
+    analyticsReporter,
+    llmChatService,
+  };
 }
 
-const isBrowser = typeof document !== 'undefined';
-const isNodeMain = typeof process !== 'undefined' && process.argv?.[1]?.endsWith('src/main.js');
-
-if (isBrowser || isNodeMain) {
-  const app = bootstrap();
-  const summary = {
-    skeleton: true,
-    registered: app.registry.list().map((entry) => entry.stableId),
-    remoteCode: app.remoteCode,
-    note: '3D表示・ゲーム本体・モデリング生産は未実装。エリアは全て未公開のため入場しません。',
-  };
-  if (isBrowser) {
-    document.getElementById('app').textContent = JSON.stringify(summary, null, 2);
-  } else {
-    console.log(JSON.stringify(summary, null, 2));
-  }
+if (typeof window !== 'undefined') {
+  window.__AI_GAME__ = createApplication();
+  window.__AI_GAME__.gameEngine.initialize();
+  window.__AI_GAME__.gameEngine.start();
+  window.__AI_GAME__.gameEngine.switchArea('skate');
+  window.__AI_GAME__.remoteCodeLoader.loadOnStartup();
 }

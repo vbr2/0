@@ -1,26 +1,52 @@
 {
-  "version": 1,
-  "note": "骨格段階の設定雛形。ライブラリの読み込み方式・参照URL・版選定は未決（ゲームエンジン データベース設計書 §3.4）のため null とする。",
-  "remoteCode": {
-    "endpoint": "https://script.google.com/macros/s/AKfycbxTaeJBfkCJo1o3wj9euCbE4iVM-vU3tBFjlsMtqPXBtk0KvgT1SzpyqOCYEmA8m_6KWA/exec",
-    "note": "GAS Webアプリの入口一点URL。コード取得・課題追記・解析追記・healthを同一URLで受ける。スプレッドシートIDはGAS側にのみ置き、ここへは置かない。"
+  "appName": "ai-game",
+  "repository": "vbr2/0",
+  "pagesUrl": "https://vbr2.github.io/0/",
+  "defaultAreaId": "skate",
+  "defaultYear": 2026,
+  "indexedDb": {
+    "name": "ai-game-db",
+    "version": 1,
+    "stores": [
+      "player_state",
+      "area_cache",
+      "system_auth",
+      "startup_meta"
+    ]
   },
-  "libraries": {
-    "three": {
-      "url": null,
-      "version": null
-    },
-    "rapier3d-compat": {
-      "url": null,
-      "version": null
-    },
-    "wllama": {
-      "url": null,
-      "version": null
-    },
-    "tensorflow-js": {
-      "url": null,
-      "version": null
-    }
+  "gas": {
+    "timeoutMs": 8000,
+    "spreadsheetName": "ai-game"
+  },
+  "issueLimits": {
+    "schemaVersion": 1,
+    "maxTotalChars": 2000,
+    "maxFieldChars": 500,
+    "dedupWindowHours": 24,
+    "rateLimitPerMinute": 5,
+    "truncationOrder": [
+      "stack_summary",
+      "context_summary",
+      "message"
+    ]
+  },
+  "analyticsLimits": {
+    "schemaVersion": 1,
+    "consentVersion": "1",
+    "maxBatchRows": 20,
+    "maxRowChars": 500,
+    "maxBatchChars": 10000,
+    "rateLimitBatchesPerMinute": 20,
+    "clientRateLimitBatchesPerMinute": 1
+  },
+  "remoteCodeLimits": {
+    "maxChunkChars": 30000,
+    "maxCodeChars": 120000,
+    "maxTotalChars": 240000,
+    "maxChunks": 4,
+    "keyOverlapDays": 90
+  },
+  "remoteCode": {
+    "endpoint": "https://script.google.com/macros/s/AKfycbxTaeJBfkCJo1o3wj9euCbE4iVM-vU3tBFjlsMtqPXBtk0KvgT1SzpyqOCYEmA8m_6KWA/exec"
   }
 }

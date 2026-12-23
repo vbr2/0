@@ -1,27 +1,62 @@
-// ShopArea: 骨格。土間・回り舞台・座敷・庭園の本体は未実装。
 import { BaseArea } from './base-area.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
 export class ShopArea extends BaseArea {
-  constructor() {
-    super({
-      stableId: 'shop.ShopArea', className: 'ShopArea', systemId: 'shop',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','StartStopContract','DisposableContract'],
-      operations: {
-        enter: { description: '入場する（骨格）', run: (a) => this.enter(a) },
-        update: { description: '更新する（骨格）', run: (a) => this.update(a) },
-        exit: { description: '退場する（骨格）', run: (a) => this.exit(a) },
-        switchStage: { description: '回り舞台を切り替える（骨格）', run: (a) => this.switchStage(a) },
-        exchangeInstrument: { description: '楽器を交換する（骨格）', run: (a) => this.exchangeInstrument(a) }
-      },
-    });
+  constructor(eventBus = null) {
+    super('shop', 'area', {}, {});
+    this._eventBus = eventBus;
+    this._floor = 1;
 
+    attachContracts(this, {
+      stableId: 'shop.ShopArea',
+      className: 'ShopArea',
+      systemId: 'shop',
+      contracts: [EVENT_SOURCE_CONTRACT, START_STOP_CONTRACT],
+      operations: {
+        switchStage: {
+          params: [{ name: 'floor', type: 'number', required: true }],
+          handler: ({ floor }) => this.switchStage(floor),
+        },
+      },
+      snapshot: () => ({ areaId: this._areaId, floor: this._floor }),
+      onDispose: () => super.dispose(),
+    });
   }
-  enter() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  update() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  exit() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  switchStage() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  exchangeInstrument() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  start() { return { ok: true, skeleton: true }; }
-  stop() { return { ok: true, skeleton: true }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  start() { this.enter(); }
+  stop() { this.exit(); }
+
+  enter(context = {}) {
+    super.enter(context);
+    const event = { type: 'shop.area-entered', sourceId: 'shop.ShopArea' };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  switchStage(floor) {
+    this._floor = Number(floor);
+    const event = {
+      type: 'shop.stage-switched',
+      sourceId: 'shop.ShopArea',
+      floor: this._floor,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  exchangeInstrument(instrumentId) {
+    const event = {
+      type: 'shop.instrument-exchanged',
+      sourceId: 'shop.ShopArea',
+      instrumentId,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  dispose() {
+    super.dispose();
+  }
 }

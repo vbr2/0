@@ -1,14 +1,121 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>スケートハブ・オープンワールド（骨格）</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ai-game Phase 4</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #0b1220; color: #f1f5f9; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; max-width: 960px; }
+    .card { background: #132038; border: 1px solid #26395c; border-radius: 10px; padding: 14px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    h2 { font-size: 14px; margin: 0 0 10px; color: #7dd3fc; }
+    p { font-size: 13px; color: #cbd5e1; margin: 0 0 12px; }
+    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; margin: 0 6px 6px 0; font-size: 12px; }
+    button.secondary { background: #334155; color: #f1f5f9; }
+    input[type="text"], input[type="range"] { width: 100%; margin: 4px 0 8px; }
+    input[type="text"] { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+    pre { background: #060b14; border: 1px solid #1e293b; padding: 10px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 200px; }
+    .muted { font-size: 12px; color: #94a3b8; }
+  </style>
 </head>
 <body>
-<h1>スケートハブ・オープンワールド（初期構成・骨格）</h1>
-<p>3D表示・ゲーム本体・モデリング生産は未実装です。登録簿とイベントバスの最小動作のみを表示します。</p>
-<pre id="app">起動中…</pre>
-<script type="module" src="./src/main.js"></script>
+  <div style="max-width:960px; margin-bottom:14px;">
+    <h1>ai-game Phase 4 統合ダッシュボード</h1>
+    <p>全6系統49クラス・全67 EventBusイベント・IndexedDB 4ストア・GAS 3タブ対応（LLM初期モード: なし）</p>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>エリア切替 &amp; 状態スナップショット</h2>
+      <div>
+        <button id="btn-skate">skate</button>
+        <button id="btn-kaitaku">kaitaku</button>
+        <button id="btn-shop">shop</button>
+      </div>
+      <pre id="status">loading...</pre>
+    </div>
+
+    <div class="card">
+      <h2>タイムマシン（西暦操作）</h2>
+      <div class="muted">現在西暦: <strong id="year-label">2026</strong></div>
+      <input id="year-slider" type="range" min="1868" max="2100" value="2026" />
+      <div class="muted">モデル経年段階（skate-tree / 1980年作成）: <strong id="aging-label">weathered</strong></div>
+      <div style="margin-top:8px;">
+        <button id="btn-issue" class="secondary">テスト課題記録</button>
+        <button id="btn-consent" class="secondary">解析同意: OFF</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>チャット（LLMなし簡易応答）</h2>
+      <input id="chat-input" type="text" placeholder="メッセージを入力..." />
+      <button id="btn-chat">送信</button>
+      <pre id="chat-output">待機中...</pre>
+    </div>
+
+    <div class="card">
+      <h2>EventBus 観測ログ（最新12件）</h2>
+      <pre id="event-log"></pre>
+    </div>
+  </div>
+
+  <script type="module">
+    import './src/main.js';
+    const app = window.__AI_GAME__;
+    const events = [];
+    const aging = app.classRegistry.get('timemachine.AgingController');
+
+    const watched = [
+      'engine.area-switched', 'engine.area-entered', 'engine.area-exited',
+      'timemachine.year-changed', 'engine.issue-reported',
+      'engine.analytics-consent-changed', 'engine.remote-code-fallback'
+    ];
+    for (const type of watched) {
+      app.eventBus.subscribe(type, (e) => {
+        events.unshift(`${e.type} (${e.sourceId})`);
+        if (events.length > 12) events.pop();
+        document.getElementById('event-log').textContent = events.join('\n');
+      });
+    }
+
+    const render = () => {
+      const year = app.timeMachineService.getCurrentYear();
+      document.getElementById('year-label').textContent = String(year);
+      document.getElementById('aging-label').textContent = aging.evaluateAgingStage(1980, year);
+      document.getElementById('status').textContent = JSON.stringify({
+        registeredClasses: app.classRegistry.list().length,
+        engine: app.gameEngine.getSystemStatus(),
+        llmMode: app.llmChatService.getCurrentMode(),
+        year,
+        remoteCodeFallback: app.remoteCodeLoader.isFallback(),
+      }, null, 2);
+    };
+
+    document.getElementById('btn-skate').onclick = () => { app.gameEngine.switchArea('skate'); render(); };
+    document.getElementById('btn-kaitaku').onclick = () => { app.gameEngine.switchArea('kaitaku'); render(); };
+    document.getElementById('btn-shop').onclick = () => { app.gameEngine.switchArea('shop'); render(); };
+    document.getElementById('year-slider').oninput = (ev) => {
+      app.timeMachineService.setCurrentYear(Number(ev.target.value));
+      render();
+    };
+    document.getElementById('btn-issue').onclick = () => {
+      app.issueTabReporter.reportIssue({ area_id: app.gameEngine.getSystemStatus().currentAreaId || 'skate', error_code: 'UI_TEST', message: 'manual check' });
+      render();
+    };
+    let consent = false;
+    document.getElementById('btn-consent').onclick = () => {
+      consent = !consent;
+      app.analyticsReporter.setConsent(consent);
+      document.getElementById('btn-consent').textContent = `解析同意: ${consent ? 'ON' : 'OFF'}`;
+      render();
+    };
+    document.getElementById('btn-chat').onclick = async () => {
+      const msg = document.getElementById('chat-input').value.trim();
+      const res = await app.llmChatService.sendPrompt(msg);
+      document.getElementById('chat-output').textContent = res.reply;
+    };
+    render();
+  </script>
 </body>
 </html>

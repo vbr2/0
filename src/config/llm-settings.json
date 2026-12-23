@@ -1,10 +1,17 @@
 {
-  "version": 1,
   "defaultMode": "none",
   "modes": [
-    "api",
+    "none",
     "local",
-    "none"
+    "api"
   ],
-  "note": "初回はLLMなし（簡易チャット）で起動する。APIキーは端末側IndexedDBのみに保存し、このファイルには含めない。"
+  "api": {
+    "endpoint": "https://generativelanguage.googleapis.com",
+    "defaultModel": "gemini-2.5-flash"
+  },
+  "local": {
+    "runtime": "wllama",
+    "modelId": "SmolLM2-135M-Instruct",
+    "distributionNote": "配布元の実在確認・Safari互換ビルド要否は未決事項"
+  }
 }

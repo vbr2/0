@@ -1,61 +1,91 @@
-// ClassRegistry: §16.11。合成ルートが生成した全インスタンスを安定IDで登録・検索・列挙する。
-// 取得コードは本登録簿と操作契約越しにのみ各クラスへ到達する（骨格では取得コード自体を含めない）。
-import { OperableBase, isIdentityContract } from './identity-contract.js';
+import { assertIdentityContract } from './identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from './event-source-contract.js';
+import { attachContracts } from './operable-base.js';
 
-export class ClassRegistry extends OperableBase {
-  #byId = new Map();
-  #contractsById = new Map();
-  #eventBus;
+export class ClassRegistry {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._byId = new Map();
+    this._meta = new Map();
 
-  constructor({ eventBus = null } = {}) {
-    super({
-      stableId: 'engine.ClassRegistry', className: 'ClassRegistry', systemId: 'engine',
-      contracts: ['IdentityContract', 'OperationContract', 'SnapshotContract', 'EventSourceContract', 'DisposableContract'],
+    attachContracts(this, {
+      stableId: 'engine.ClassRegistry',
+      className: 'ClassRegistry',
+      systemId: 'engine',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        list: { description: '登録クラスを列挙する', run: (a) => this.list(a) },
-        snapshotAll: { description: '全登録クラスのスナップショットを集める', run: () => this.snapshotAll() },
-        // register/unregister/get はインスタンス参照を伴うため遠隔操作の対象にしない（骨格判断）。
+        list: {
+          params: [{ name: 'filter', type: 'object', required: false }],
+          handler: ({ filter } = {}) => this.list(filter).map((m) => m.stableId),
+        },
+        snapshotAll: {
+          params: [],
+          handler: () => this.snapshotAll(),
+        },
+      },
+      snapshot: () => ({
+        registeredCount: this._byId.size,
+        classes: Array.from(this._meta.values()),
+      }),
+      onDispose: () => {
+        this._byId.clear();
+        this._meta.clear();
       },
     });
-    this.#eventBus = eventBus;
   }
 
   register(instance) {
-    if (!isIdentityContract(instance)) return { ok: false, error: 'identity-contract-missing' };
+    assertIdentityContract(instance);
     const stableId = instance.getStableId();
-    if (this.#byId.has(stableId)) return { ok: false, error: `duplicate-stable-id: ${stableId}` };
-    this.#byId.set(stableId, instance);
-    this.#contractsById.set(stableId, instance.listContracts());
-    const event = { type: 'engine.class-registered', sourceStableId: this.getStableId(), payload: { stableId } };
-    this._emit(event);
-    this.#eventBus?.publish(event);
-    return { ok: true, stableId };
+    if (this._byId.has(stableId)) {
+      throw new Error(`Duplicate stableId: ${stableId}`);
+    }
+    const meta = {
+      stableId,
+      className: instance.getClassName(),
+      systemId: instance.getSystemId(),
+      contracts: instance.listContracts(),
+    };
+    this._byId.set(stableId, instance);
+    this._meta.set(stableId, meta);
+    const event = { type: 'engine.class-registered', sourceId: 'engine.ClassRegistry', stableId, className: meta.className };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return meta;
   }
 
   unregister(stableId) {
-    if (!this.#byId.delete(stableId)) return { ok: false, error: `not-registered: ${stableId}` };
-    this.#contractsById.delete(stableId);
-    const event = { type: 'engine.class-unregistered', sourceStableId: this.getStableId(), payload: { stableId } };
-    this._emit(event);
-    this.#eventBus?.publish(event);
-    return { ok: true, stableId };
+    if (!this._byId.has(stableId)) return false;
+    this._byId.delete(stableId);
+    this._meta.delete(stableId);
+    const event = { type: 'engine.class-unregistered', sourceId: 'engine.ClassRegistry', stableId };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return true;
   }
 
-  get(stableId) { return this.#byId.get(stableId) ?? null; }
+  get(stableId) {
+    return this._byId.get(stableId) || null;
+  }
 
   list(filter = {}) {
-    return [...this.#byId.values()]
-      .filter((i) => !filter.systemId || i.getSystemId() === filter.systemId)
-      .filter((i) => !filter.className || i.getClassName() === filter.className)
-      .filter((i) => !filter.contract || (this.#contractsById.get(i.getStableId()) ?? []).includes(filter.contract))
-      .map((i) => ({ stableId: i.getStableId(), className: i.getClassName(), systemId: i.getSystemId(), contracts: this.#contractsById.get(i.getStableId()) }));
+    const out = [];
+    for (const meta of this._meta.values()) {
+      if (filter.systemId && meta.systemId !== filter.systemId) continue;
+      if (filter.className && meta.className !== filter.className) continue;
+      if (filter.contract && !meta.contracts.includes(filter.contract)) continue;
+      out.push(meta);
+    }
+    return out;
   }
 
   snapshotAll() {
-    return [...this.#byId.values()]
-      .filter((i) => typeof i.getSnapshot === 'function')
-      .map((i) => i.getSnapshot());
+    const result = {};
+    for (const [stableId, instance] of this._byId.entries()) {
+      if (typeof instance.getSnapshot === 'function') {
+        result[stableId] = instance.getSnapshot();
+      }
+    }
+    return result;
   }
-
-  getSnapshot() { return { ...super.getSnapshot(), registered: this.list() }; }
 }

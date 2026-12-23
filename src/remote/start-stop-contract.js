@@ -1,5 +1,7 @@
-// 開始停止契約（StartStopContract）: §16.11。能動クラスだけが実装し、受動クラスに空実装を強いない。
-export const StartStopContract = Object.freeze({
-  name: 'StartStopContract',
-  operations: ['start', 'stop'],
-});
+export const START_STOP_CONTRACT = 'StartStopContract';
+
+export function assertStartStopContract(instance) {
+  if (typeof instance?.start !== 'function' || typeof instance?.stop !== 'function') {
+    throw new TypeError('Missing StartStopContract methods');
+  }
+}

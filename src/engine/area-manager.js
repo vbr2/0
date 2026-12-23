@@ -1,34 +1,97 @@
-// AreaManager（engine.AreaManager）: AreaFactory（§16.10）を実装する。
-// 未公開エリア（area-registry.json の published=false）は読み込まず入場不可（DB設計書 第4章）。
-import { OperableBase } from '../remote/identity-contract.js';
-export class AreaManager extends OperableBase {
-  #factories=new Map(); #current=null; #currentAreaId=null; #published; #eventBus;
-  constructor({ publishedAreaIds=[], eventBus=null }={}) {
-    super({ stableId:'engine.AreaManager', className:'AreaManager', systemId:'engine',
-      contracts:['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
-      operations:{
-        getCurrentArea:{description:'現在エリアIDを返す',run:()=>this.getCurrentArea()},
-        loadArea:{description:'エリアを読み込む（未公開は拒否）',args:{areaId:{type:'string',required:true}},run:(a)=>this.loadArea(a.areaId)},
-        unloadCurrentArea:{description:'現在エリアを破棄する',run:()=>this.unloadCurrentArea()},
-      }});
-    this.#published=new Set(publishedAreaIds); this.#eventBus=eventBus;
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
+
+export class AreaManager {
+  constructor(areaFactory, placementManager, validationGate, eventBus = null) {
+    this._areaFactory = areaFactory;
+    this._placementManager = placementManager;
+    this._validationGate = validationGate;
+    this._eventBus = eventBus;
+    this._currentArea = null;
+    this._currentAreaId = null;
+    this._loadedAreas = new Map();
+    this._transitioning = false;
+
+    attachContracts(this, {
+      stableId: 'engine.AreaManager',
+      className: 'AreaManager',
+      systemId: 'engine',
+      contracts: [EVENT_SOURCE_CONTRACT],
+      operations: {
+        loadArea: {
+          params: [{ name: 'areaId', type: 'string', required: true }],
+          handler: ({ areaId }) => this.loadArea(areaId),
+        },
+        unloadCurrentArea: {
+          params: [],
+          handler: () => this.unloadCurrentArea(),
+        },
+        getCurrentArea: {
+          params: [],
+          handler: () => this._currentAreaId,
+        },
+      },
+      snapshot: () => ({
+        currentAreaId: this._currentAreaId,
+        loadedAreaIds: Array.from(this._loadedAreas.keys()),
+        transitioning: this._transitioning,
+      }),
+      onDispose: () => {
+        this.unloadCurrentArea();
+        for (const area of this._loadedAreas.values()) area.dispose?.();
+        this._loadedAreas.clear();
+      },
+    });
   }
-  registerArea(areaId, factory) { this.#factories.set(areaId, factory); }
-  createArea(areaId) { const f=this.#factories.get(areaId); return f ? f() : null; }
-  loadArea(areaId) {
-    if (!this.#published.has(areaId)) return { ok:false, error:`area-not-published: ${areaId}` };
-    const area=this.createArea(areaId);
-    if (!area) return { ok:false, error:`area-not-registered: ${areaId}` };
-    this.#current=area; this.#currentAreaId=areaId;
-    this.#eventBus?.publish({type:'engine.area-entered',sourceStableId:this.getStableId(),payload:{areaId}});
-    return { ok:true, areaId, skeleton:true };
+
+  loadArea(areaId, context = {}) {
+    this._transitioning = true;
+    try {
+      this.unloadCurrentArea();
+      let area = this._loadedAreas.get(areaId);
+      if (!area) {
+        area = this._areaFactory.createArea(areaId);
+        if (!area) return { ok: false, reason: `UNREGISTERED_AREA:${areaId}` };
+        this._loadedAreas.set(areaId, area);
+      }
+      this._currentArea = area;
+      this._currentAreaId = areaId;
+      area.enter?.(context);
+      const event = {
+        type: 'engine.area-entered',
+        sourceId: 'engine.AreaManager',
+        areaId,
+      };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+      return { ok: true, areaId };
+    } finally {
+      this._transitioning = false;
+    }
   }
+
   unloadCurrentArea() {
-    const areaId=this.#currentAreaId;
-    this.#current?.dispose?.(); this.#current=null; this.#currentAreaId=null;
-    if (areaId) this.#eventBus?.publish({type:'engine.area-exited',sourceStableId:this.getStableId(),payload:{areaId}});
-    return { ok:true };
+    if (!this._currentArea) return false;
+    const prevId = this._currentAreaId;
+    this._currentArea.exit?.();
+    this._placementManager?.clearArea?.();
+    this._currentArea = null;
+    this._currentAreaId = null;
+    const event = {
+      type: 'engine.area-exited',
+      sourceId: 'engine.AreaManager',
+      areaId: prevId,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return true;
   }
-  getCurrentArea() { return { areaId:this.#currentAreaId }; }
-  getSnapshot() { return { ...super.getSnapshot(), currentAreaId:this.#currentAreaId, registeredAreas:[...this.#factories.keys()], publishedAreaIds:[...this.#published] }; }
+
+  getCurrentArea() {
+    return this._currentArea;
+  }
+
+  update(deltaTime) {
+    this._currentArea?.update?.(deltaTime);
+  }
 }

@@ -1,32 +1,73 @@
-// TimeMachineService: YearProvider と EraController（§16.10）を実装する入口。
-// 骨格では現在西暦の保持と変更通知のみ。車両速度による時代変更・経年投影は未実装。
-// 同期対象は現在西暦のみ（車両位置・速度は同期対象外）。
-import { OperableBase } from '../remote/identity-contract.js';
-export class TimeMachineService extends OperableBase {
-  #year; #listeners=new Set(); #eventBus;
-  constructor({ initialYear=null, eventBus=null }={}) {
-    super({ stableId:'timemachine.TimeMachineService', className:'TimeMachineService', systemId:'timemachine',
-      contracts:['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','InitializableContract','StartStopContract','DisposableContract'],
-      operations:{
-        getCurrentYear:{description:'現在西暦を返す',run:()=>this.getCurrentYear()},
-        setCurrentYear:{description:'現在西暦を設定し変更通知を発する',args:{year:{type:'number',required:true}},run:(a)=>this.setCurrentYear(a.year)},
-        updateLocalVehicle:{description:'車両状態を更新する（骨格では未実装）',run:(a)=>this.updateLocalVehicle(a)},
-      }});
-    this.#year=initialYear; this.#eventBus=eventBus;
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
+import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
+
+export class TimeMachineService {
+  constructor(eventBus = null, initialYear = 2026) {
+    this._eventBus = eventBus;
+    this._currentYear = Number(initialYear);
+    this._yearListeners = new Set();
+    this._running = false;
+
+    attachContracts(this, {
+      stableId: 'timemachine.TimeMachineService',
+      className: 'TimeMachineService',
+      systemId: 'timemachine',
+      contracts: [EVENT_SOURCE_CONTRACT, INITIALIZABLE_CONTRACT, START_STOP_CONTRACT],
+      operations: {
+        getCurrentYear: { params: [], handler: () => this.getCurrentYear() },
+        setCurrentYear: {
+          params: [{ name: 'year', type: 'number', required: true }],
+          handler: ({ year }) => this.setCurrentYear(year),
+        },
+      },
+      snapshot: () => ({ currentYear: this._currentYear, running: this._running }),
+      onDispose: () => this._yearListeners.clear(),
+    });
   }
-  initialize() { return { ok:true, skeleton:true }; }
-  start() { return { ok:true }; }
-  stop() { return { ok:true }; }
-  getCurrentYear() { return this.#year; }
-  onYearChange(listener) { this.#listeners.add(listener); return () => this.#listeners.delete(listener); }
+
+  initialize() {}
+  start() { this._running = true; }
+  stop() { this._running = false; }
+
+  getCurrentYear() {
+    return this._currentYear;
+  }
+
+  onYearChange(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._yearListeners.add(listener);
+    return () => this._yearListeners.delete(listener);
+  }
+
+  updateLocalVehicle(input = {}) {
+    const speed = Number(input.speed || 0);
+    if (Math.abs(speed) >= 100) {
+      const deltaYears = Math.sign(speed) * Math.floor(Math.abs(speed) / 100);
+      this.setCurrentYear(this._currentYear + deltaYears);
+    }
+  }
+
   setCurrentYear(year) {
-    this.#year=year;
-    for (const l of [...this.#listeners]) l(year);
-    this.#eventBus?.publish({type:'timemachine.year-changed',sourceStableId:this.getStableId(),payload:{year}});
-    return { ok:true, year };
+    const nextYear = Number(year);
+    if (nextYear === this._currentYear) return;
+    const prevYear = this._currentYear;
+    this._currentYear = nextYear;
+    for (const l of this._yearListeners) l(nextYear, prevYear);
+    const e1 = {
+      type: 'timemachine.year-changed',
+      sourceId: 'timemachine.TimeMachineService',
+      prevYear,
+      year: nextYear,
+    };
+    const e2 = {
+      type: 'timemachine.era-transition-completed',
+      sourceId: 'timemachine.TimeMachineService',
+      year: nextYear,
+    };
+    this._emitDirectEvent(e1);
+    this._eventBus?.publish(e1);
+    this._eventBus?.publish(e2);
   }
-  updateLocalVehicle(input) { return { ok:false, error:'not-implemented-skeleton' }; }
-  update() { return { ok:false, error:'not-implemented-skeleton' }; }
-  getSnapshot() { return { ...super.getSnapshot(), currentYear:this.#year }; }
-  dispose() { this.#listeners.clear(); super.dispose(); }
 }

@@ -1,165 +1,671 @@
-[
-  {
-    "moduleId": "engine.GameEngine",
-    "name": "GameEngine",
-    "path": "src/engine/game-engine.js",
-    "desc": "ゲームエンジン本体",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 1,
-    "exports": [
-      "initialize",
-      "start",
-      "stop",
-      "switchArea",
-      "getSystemStatus"
-    ]
-  },
-  {
-    "moduleId": "engine.AreaManager",
-    "name": "AreaManager",
-    "path": "src/engine/area-manager.js",
-    "desc": "エリア生成・遷移",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 2,
-    "exports": [
-      "registerArea",
-      "createArea",
-      "loadArea",
-      "unloadCurrentArea",
-      "getCurrentArea"
-    ]
-  },
-  {
-    "moduleId": "engine.ClassRegistry",
-    "name": "ClassRegistry",
-    "path": "src/remote/class-registry.js",
-    "desc": "クラス登録簿",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 3,
-    "exports": [
-      "register",
-      "unregister",
-      "get",
-      "list",
-      "snapshotAll"
-    ]
-  },
-  {
-    "moduleId": "engine.EventBus",
-    "name": "EventBus",
-    "path": "src/remote/event-bus.js",
-    "desc": "横断観測イベントバス",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 4,
-    "exports": [
-      "publish",
-      "subscribe",
-      "unsubscribe"
-    ]
-  },
-  {
-    "moduleId": "engine.RemoteCommandExecutor",
-    "name": "RemoteCommandExecutor",
-    "path": "src/remote/remote-command-executor.js",
-    "desc": "遠隔コマンド実行",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 5,
-    "exports": [
-      "execute",
-      "executeAll",
-      "listRecords"
-    ]
-  },
-  {
-    "moduleId": "engine.RemoteCodeLoader",
-    "name": "RemoteCodeLoader",
-    "path": "src/net/remote-code-loader.js",
-    "desc": "取得コード調整役（骨格では実取得しない）",
-    "areaId": "engine",
-    "type": "ゲームエンジン",
-    "loadOrder": 6,
-    "exports": [
-      "loadOnStartup",
-      "getAppliedVersion",
-      "isFallback"
-    ]
-  },
-  {
-    "moduleId": "skate.SkateArea",
-    "name": "SkateArea",
-    "path": "src/areas/skate-area.js",
-    "desc": "スケートハブエリア（骨格）",
-    "areaId": "skate",
-    "type": "エリア個別",
-    "loadOrder": 7,
-    "exports": [
-      "enter",
-      "update",
-      "exit",
-      "dispose"
-    ]
-  },
-  {
-    "moduleId": "kaitaku.KaitakuArea",
-    "name": "KaitakuArea",
-    "path": "src/areas/kaitaku-area.js",
-    "desc": "開拓エリア（骨格）",
-    "areaId": "kaitaku",
-    "type": "エリア個別",
-    "loadOrder": 8,
-    "exports": [
-      "enter",
-      "update",
-      "exit",
-      "dispose"
-    ]
-  },
-  {
-    "moduleId": "shop.ShopArea",
-    "name": "ShopArea",
-    "path": "src/areas/shop-area.js",
-    "desc": "店舗エリア（骨格）",
-    "areaId": "shop",
-    "type": "エリア個別",
-    "loadOrder": 9,
-    "exports": [
-      "enter",
-      "update",
-      "exit",
-      "dispose"
-    ]
-  },
-  {
-    "moduleId": "timemachine.TimeMachineService",
-    "name": "TimeMachineService",
-    "path": "src/time-machine/time-machine-service.js",
-    "desc": "現在西暦と時代変更（骨格）",
-    "areaId": "timemachine",
-    "type": "システム",
-    "loadOrder": 10,
-    "exports": [
-      "getCurrentYear",
-      "setCurrentYear",
-      "onYearChange"
-    ]
-  },
-  {
-    "moduleId": "modeling.ModelingApp",
-    "name": "ModelingApp",
-    "path": "src/modeling/app/ModelingApp.js",
-    "desc": "モデリングエンジン入口（骨格）",
-    "areaId": "modeling",
-    "type": "エンジン",
-    "loadOrder": 11,
-    "exports": [
-      "switchCallMode",
-      "mount",
-      "getDisplayData"
-    ]
-  }
-]
+{
+  "schemaVersion": 1,
+  "repository": "vbr2/0",
+  "modules": [
+    {
+      "moduleId": "remote-event-bus",
+      "name": "EventBus",
+      "path": "src/remote/event-bus.js",
+      "desc": "横断イベントバス",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 10,
+      "dependsOn": [],
+      "exports": [
+        "EventBus"
+      ]
+    },
+    {
+      "moduleId": "remote-class-registry",
+      "name": "ClassRegistry",
+      "path": "src/remote/class-registry.js",
+      "desc": "登録対象クラス台帳",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 11,
+      "dependsOn": [],
+      "exports": [
+        "ClassRegistry"
+      ]
+    },
+    {
+      "moduleId": "remote-command-executor",
+      "name": "RemoteCommandExecutor",
+      "path": "src/remote/remote-command-executor.js",
+      "desc": "操作実行・ロールバック統括",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 12,
+      "dependsOn": [
+        "remote-class-registry",
+        "remote-event-bus"
+      ],
+      "exports": [
+        "RemoteCommandExecutor"
+      ]
+    },
+    {
+      "moduleId": "engine-game-engine",
+      "name": "GameEngine",
+      "path": "src/engine/game-engine.js",
+      "desc": "起動・エリア遷移・システム状態管理",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 20,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "GameEngine"
+      ]
+    },
+    {
+      "moduleId": "engine-area-manager",
+      "name": "AreaManager",
+      "path": "src/engine/area-manager.js",
+      "desc": "エリア遅延読込・入場/退場制御",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 21,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "AreaManager"
+      ]
+    },
+    {
+      "moduleId": "engine-camera-controller",
+      "name": "CameraController",
+      "path": "src/engine/camera-controller.js",
+      "desc": "カメラモード・プリセット制御",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 22,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "CameraController"
+      ]
+    },
+    {
+      "moduleId": "engine-input-midi",
+      "name": "InputMidiManager",
+      "path": "src/engine/input-midi-manager.js",
+      "desc": "入力・MIDI/BLE-MIDI管理",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 23,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "InputMidiManager"
+      ]
+    },
+    {
+      "moduleId": "engine-physics-core",
+      "name": "PhysicsCore",
+      "path": "src/engine/physics-core.js",
+      "desc": "Rapier物理コア抽象",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 24,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "PhysicsCore"
+      ]
+    },
+    {
+      "moduleId": "engine-indexed-db",
+      "name": "IndexedDbStore",
+      "path": "src/engine/indexed-db-store.js",
+      "desc": "IndexedDB 4ストア永続化",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 25,
+      "dependsOn": [],
+      "exports": [
+        "IndexedDbStore"
+      ]
+    },
+    {
+      "moduleId": "net-remote-code-loader",
+      "name": "RemoteCodeLoader",
+      "path": "src/net/remote-code-loader.js",
+      "desc": "遠隔取得コード5クラス統合ローダ",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 30,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "RemoteCodeLoader"
+      ]
+    },
+    {
+      "moduleId": "net-issue-reporter",
+      "name": "IssueTabReporter",
+      "path": "src/net/issue-tab-reporter.js",
+      "desc": "課題記録送信（重複・レート抑制）",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 31,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "IssueTabReporter"
+      ]
+    },
+    {
+      "moduleId": "net-analytics-reporter",
+      "name": "AnalyticsReporter",
+      "path": "src/net/analytics-reporter.js",
+      "desc": "同意制アクセス解析バッチ送信",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 32,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "AnalyticsReporter"
+      ]
+    },
+    {
+      "moduleId": "net-p2p-sync",
+      "name": "P2pSyncManager",
+      "path": "src/net/p2p-sync-manager.js",
+      "desc": "WebRTC DataChannel P2P同期",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 33,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "P2pSyncManager"
+      ]
+    },
+    {
+      "moduleId": "net-llm-chat",
+      "name": "LlmChatService",
+      "path": "src/net/llm-chat-service.js",
+      "desc": "LLMなし既定・API/ローカルチャット管理",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 34,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "LlmChatService"
+      ]
+    },
+    {
+      "moduleId": "avatar-controller",
+      "name": "AvatarController",
+      "path": "src/avatar/avatar-controller.js",
+      "desc": "アバター統合制御",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 40,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "AvatarController"
+      ]
+    },
+    {
+      "moduleId": "models-manifest-loader",
+      "name": "ModelManifestLoader",
+      "path": "src/models/model-manifest-loader.js",
+      "desc": "モデルマニフェスト読込",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 41,
+      "dependsOn": [],
+      "exports": [
+        "ModelManifestLoader"
+      ]
+    },
+    {
+      "moduleId": "models-visibility-evaluator",
+      "name": "VisibilityEvaluator",
+      "path": "src/models/visibility-evaluator.js",
+      "desc": "公開・時代表示判定",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 42,
+      "dependsOn": [],
+      "exports": [
+        "VisibilityEvaluator"
+      ]
+    },
+    {
+      "moduleId": "models-placement-manager",
+      "name": "ModelPlacementManager",
+      "path": "src/models/model-placement-manager.js",
+      "desc": "配置・ポリゴン予算管理",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 43,
+      "dependsOn": [
+        "models-manifest-loader"
+      ],
+      "exports": [
+        "ModelPlacementManager"
+      ]
+    },
+    {
+      "moduleId": "audio-music-xml",
+      "name": "MusicXmlDriver",
+      "path": "src/audio/music-xml-driver.js",
+      "desc": "MusicXML解析・演奏駆動",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 44,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "MusicXmlDriver"
+      ]
+    },
+    {
+      "moduleId": "audio-spatial-engine",
+      "name": "SpatialAudioEngine",
+      "path": "src/audio/spatial-audio-engine.js",
+      "desc": "Web Audio HRTF空間音響",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 45,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "SpatialAudioEngine"
+      ]
+    },
+    {
+      "moduleId": "timemachine-service",
+      "name": "TimeMachineService",
+      "path": "src/time-machine/time-machine-service.js",
+      "desc": "現在西暦・時代切替サービス",
+      "areaId": "timemachine",
+      "type": "service",
+      "loadOrder": 50,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "TimeMachineService"
+      ]
+    },
+    {
+      "moduleId": "timemachine-aging",
+      "name": "AgingController",
+      "path": "src/time-machine/aging-controller.js",
+      "desc": "経年変化段階評価",
+      "areaId": "timemachine",
+      "type": "service",
+      "loadOrder": 51,
+      "dependsOn": [
+        "timemachine-service"
+      ],
+      "exports": [
+        "AgingController"
+      ]
+    },
+    {
+      "moduleId": "timemachine-encyclopedia",
+      "name": "EncyclopediaManager",
+      "path": "src/time-machine/encyclopedia-manager.js",
+      "desc": "歴史図鑑管理",
+      "areaId": "timemachine",
+      "type": "service",
+      "loadOrder": 52,
+      "dependsOn": [
+        "remote-event-bus"
+      ],
+      "exports": [
+        "EncyclopediaManager"
+      ]
+    },
+    {
+      "moduleId": "modeling-core",
+      "name": "ThreeAdapter",
+      "path": "src/modeling/core/ThreeAdapter.js",
+      "desc": "モデリング共通コア・Three.js描画アダプタ",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 60,
+      "dependsOn": [],
+      "exports": [
+        "ThreeAdapter"
+      ]
+    },
+    {
+      "moduleId": "modeling-craft",
+      "name": "CraftFramework",
+      "path": "src/modeling/craft/CraftFramework.js",
+      "desc": "職人エージェント共通基盤",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 61,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "CraftFramework"
+      ]
+    },
+    {
+      "moduleId": "modeling-craft2",
+      "name": "CommandExecutor",
+      "path": "src/modeling/craft/CommandExecutor.js",
+      "desc": "職人コマンド実行・Undo/Rollback",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 62,
+      "dependsOn": [
+        "modeling-craft"
+      ],
+      "exports": [
+        "CommandExecutor"
+      ]
+    },
+    {
+      "moduleId": "modeling-app-core",
+      "name": "ModelingManager",
+      "path": "src/modeling/app/ModelingManager.js",
+      "desc": "モデリング管理システム中核",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 63,
+      "dependsOn": [
+        "modeling-core",
+        "modeling-craft2"
+      ],
+      "exports": [
+        "ModelingManager"
+      ]
+    },
+    {
+      "moduleId": "modeling-app-ui",
+      "name": "ModelingApp",
+      "path": "src/modeling/app/ModelingApp.js",
+      "desc": "モデリングアプリ本体・UI",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 64,
+      "dependsOn": [
+        "modeling-app-core"
+      ],
+      "exports": [
+        "ModelingApp"
+      ]
+    },
+    {
+      "moduleId": "area-skate",
+      "name": "SkateArea",
+      "path": "src/areas/skate-area.js",
+      "desc": "フィギュアスケートエリア（ハブ）",
+      "areaId": "skate",
+      "type": "area",
+      "loadOrder": 100,
+      "dependsOn": [
+        "engine-area-manager"
+      ],
+      "exports": [
+        "SkateArea"
+      ]
+    },
+    {
+      "moduleId": "area-skate-tree-renderer",
+      "name": "skate-tree-renderer",
+      "path": "src/areas/skate-tree-renderer.js",
+      "desc": "スケート中央ツリー3D描画",
+      "areaId": "skate",
+      "type": "area",
+      "loadOrder": 101,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "buildSkateTreeGroup"
+      ]
+    },
+    {
+      "moduleId": "area-kaitaku",
+      "name": "KaitakuArea",
+      "path": "src/areas/kaitaku-area.js",
+      "desc": "開拓エリア",
+      "areaId": "kaitaku",
+      "type": "area",
+      "loadOrder": 110,
+      "dependsOn": [
+        "engine-area-manager"
+      ],
+      "exports": [
+        "KaitakuArea"
+      ]
+    },
+    {
+      "moduleId": "area-kaitaku-renderer",
+      "name": "kaitaku-renderer",
+      "path": "src/areas/kaitaku-renderer.js",
+      "desc": "開拓エリア3D描画",
+      "areaId": "kaitaku",
+      "type": "area",
+      "loadOrder": 111,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "buildKaitakuScene"
+      ]
+    },
+    {
+      "moduleId": "area-shop",
+      "name": "ShopArea",
+      "path": "src/areas/shop-area.js",
+      "desc": "店舗エリア",
+      "areaId": "shop",
+      "type": "area",
+      "loadOrder": 120,
+      "dependsOn": [
+        "engine-area-manager"
+      ],
+      "exports": [
+        "ShopArea"
+      ]
+    },
+    {
+      "moduleId": "area-shop-renderer",
+      "name": "shop-renderer",
+      "path": "src/areas/shop-renderer.js",
+      "desc": "店舗エリア3D描画",
+      "areaId": "shop",
+      "type": "area",
+      "loadOrder": 121,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "buildShopScene"
+      ]
+    },
+    {
+      "moduleId": "modeling-animal",
+      "name": "AnimalEngine",
+      "path": "src/modeling/engines/AnimalEngine.js",
+      "desc": "モデリングエンジン AnimalEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "AnimalEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-building",
+      "name": "BuildingEngine",
+      "path": "src/modeling/engines/BuildingEngine.js",
+      "desc": "モデリングエンジン BuildingEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "BuildingEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-character",
+      "name": "CharacterEngine",
+      "path": "src/modeling/engines/CharacterEngine.js",
+      "desc": "モデリングエンジン CharacterEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "CharacterEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-environment",
+      "name": "EnvironmentEngine",
+      "path": "src/modeling/engines/EnvironmentEngine.js",
+      "desc": "モデリングエンジン EnvironmentEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "EnvironmentEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-food",
+      "name": "FoodEngine",
+      "path": "src/modeling/engines/FoodEngine.js",
+      "desc": "モデリングエンジン FoodEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "FoodEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-furniture",
+      "name": "FurnitureEngine",
+      "path": "src/modeling/engines/FurnitureEngine.js",
+      "desc": "モデリングエンジン FurnitureEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "FurnitureEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-material",
+      "name": "MaterialEngine",
+      "path": "src/modeling/engines/MaterialEngine.js",
+      "desc": "モデリングエンジン MaterialEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "MaterialEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-nature",
+      "name": "NatureEngine",
+      "path": "src/modeling/engines/NatureEngine.js",
+      "desc": "モデリングエンジン NatureEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "NatureEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-physics",
+      "name": "PhysicsEngine",
+      "path": "src/modeling/engines/PhysicsEngine.js",
+      "desc": "モデリングエンジン PhysicsEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "PhysicsEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-props",
+      "name": "PropsEngine",
+      "path": "src/modeling/engines/PropsEngine.js",
+      "desc": "モデリングエンジン PropsEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "PropsEngine"
+      ]
+    },
+    {
+      "moduleId": "modeling-vehicle",
+      "name": "VehicleEngine",
+      "path": "src/modeling/engines/VehicleEngine.js",
+      "desc": "モデリングエンジン VehicleEngine",
+      "areaId": "modeling",
+      "type": "internal",
+      "loadOrder": 210,
+      "dependsOn": [
+        "modeling-core"
+      ],
+      "exports": [
+        "VehicleEngine"
+      ]
+    }
+  ]
+}

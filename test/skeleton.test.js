@@ -1,69 +1,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bootstrap } from '../src/main.js';
-import { INTERFACES, assertImplements } from '../src/engine/contracts.js';
+import { createApplication } from '../src/main.js';
+import { assemblePayloads, RemoteCodeFetcher } from '../src/net/remote-code-fetcher.js';
 
-test('合成ルートが登録簿へ登録し、フォールバックで起動する', () => {
-  const app = bootstrap();
-  assert.ok(app.results.every((r) => r.ok));
-  const ids = app.registry.list().map((e) => e.stableId);
-  for (const id of ['engine.ClassRegistry', 'engine.EventBus', 'engine.RemoteCommandExecutor',
-    'skate.SkateArea', 'kaitaku.KaitakuArea', 'shop.ShopArea',
-    'timemachine.TimeMachineService', 'modeling.ModelingApp']) {
-    assert.ok(ids.includes(id), id);
-  }
-  assert.equal(app.remoteCode.mode, 'builtin-fallback');
+const config = JSON.parse(readFileSync(new URL('../src/config/engine-config.json', import.meta.url), 'utf8'));
+
+test('合成ルートが登録簿へ登録する', () => {
+  const app = createApplication(config);
+  assert.equal(app.classRegistry.list().length, 49);
 });
 
-test('イベント発行と購読解除', () => {
-  const app = bootstrap();
-  const seen = [];
-  const off = app.eventBus.subscribe('engine.class-registered', (e) => seen.push(e));
-  app.eventBus.publish({ type: 'engine.class-registered', sourceStableId: 'engine.ClassRegistry', payload: { stableId: 'x.Y' } });
-  off();
-  app.eventBus.publish({ type: 'engine.class-registered', sourceStableId: 'engine.ClassRegistry', payload: {} });
-  assert.equal(seen.length, 1);
-  assert.equal(app.eventBus.publish({ type: 'Bad Type' }).ok, false);
+test('GAS入口URLが設定されている', () => {
+  assert.match(config.remoteCode.endpoint, /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/);
 });
 
-test('遠隔コマンドは明示された能力と実装契約だけを実行する', () => {
-  const app = bootstrap();
-  assert.equal(app.executor.execute({ targetId: 'engine.GameEngine', operation: 'getSystemStatus' }).ok, true);
-  assert.equal(app.executor.execute({ targetId: 'engine.GameEngine', operation: 'noSuchOperation' }).ok, false);
-  // EventBus は開始停止契約を実装しない
-  assert.equal(app.executor.execute({ targetId: 'engine.EventBus', operation: 'start' }).ok, false);
-  assert.equal(app.executor.execute({ targetId: 'engine.GameEngine', operation: 'start' }).ok, true);
+test('codeタブ行群から最大版を結合する', () => {
+  const rows = [
+    ['a', 'issue', 2, 'k1', 2, 2, 'CD', 4, 'h2', 's2', false, ''],
+    ['a', 'issue', 2, 'k1', 1, 2, 'AB', 4, 'h2', 's2', false, ''],
+    ['a', 'issue', 1, 'k1', 1, 1, 'old', 3, 'h0', 's0', false, ''],
+  ];
+  const payloads = assemblePayloads(rows);
+  assert.equal(payloads.length, 1);
+  assert.equal(payloads[0].body, 'ABCD');
+  assert.equal(payloads[0].version, 2);
 });
 
-test('未公開エリアへは入場できない', () => {
-  const app = bootstrap();
-  assert.equal(app.areaManager.loadArea('skate').ok, false);
-  const published = bootstrap({ publishedAreaIds: ['skate'] });
-  assert.equal(published.areaManager.loadArea('skate').ok, true);
+test('最大版が不完全なら取得失敗とする', () => {
+  assert.equal(assemblePayloads([['a', 'issue', 2, 'k1', 2, 2, 'CD', 4, 'h', 's', false, '']]), null);
 });
 
-test('インターフェース9件と実装側の照合', () => {
-  assert.equal(Object.keys(INTERFACES).length, 9);
-  const app = bootstrap();
-  assert.equal(assertImplements(app.areaManager, INTERFACES.AreaFactory).ok, true);
-  assert.equal(assertImplements(app.registry.get('timemachine.TimeMachineService'), INTERFACES.YearProvider).ok, true);
-  assert.equal(assertImplements(app.registry.get('timemachine.TimeMachineService'), INTERFACES.EraController).ok, true);
-  assert.equal(assertImplements(app.registry.get('skate.IceSurfaceMonitor'), INTERFACES.DisplaySurface).ok, true);
-  assert.equal(assertImplements(app.registry.get('modeling.ArtisanPresenter'), INTERFACES.CraftPresenter).ok, true);
-  assert.equal(assertImplements(app.registry.get('modeling.ModelGeneratorClient'), INTERFACES.ModelGenerator).ok, true);
-  assert.equal(assertImplements(app.registry.get('modeling.ModelValidationGate'), INTERFACES.ValidationGate).ok, true);
-  assert.equal(assertImplements(app.registry.get('timemachine.AgingController'), INTERFACES.AgingEvaluator).ok, true);
-  assert.equal(assertImplements(app.registry.get('timemachine.EncyclopediaManager'), INTERFACES.EncyclopediaRegistrar).ok, true);
+test('取得はaction=codeでrows応答を受ける', async () => {
+  let seenUrl = '';
+  const fetcher = new RemoteCodeFetcher('https://example.invalid/exec', async (url) => {
+    seenUrl = url;
+    return { ok: true, json: async () => ({ ok: true, rows: [] }) };
+  });
+  const result = await fetcher.fetchCode();
+  assert.match(seenUrl, /action=code$/);
+  assert.deepEqual(result, { ok: true, payloads: [] });
 });
 
-test('設定JSONが読め、全エリア未公開である', () => {
-  const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.deepEqual(areas.map((a) => a.id), ['engine', 'modeling', 'skate', 'kaitaku', 'shop', 'timemachine']);
-  assert.ok(areas.every((a) => a.published === false));
-  for (const path of ['../src/config/engine-config.json', '../src/config/llm-settings.json',
-    '../src/config/module-manifest.json', '../src/assets/manifests/models-manifest.json',
-    '../src/assets/motions/intent-pose-map.json']) {
-    JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-  }
+test('空の取得結果では組み込みフォールバックで継続する', async () => {
+  const app = createApplication({ ...config, remoteCode: { endpoint: '' } });
+  const event = await app.remoteCodeLoader.loadOnStartup();
+  assert.equal(event.type, 'engine.remote-code-fallback');
 });

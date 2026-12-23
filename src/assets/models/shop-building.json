@@ -1,0 +1,35 @@
+{
+  "modelId": "shop-building",
+  "name": "楽器工房店舗（2階建て）",
+  "type": "building",
+  "shape": "two-story-box",
+  "color1": "#d9cfc1",
+  "color2": "#6b4f3a",
+  "x": 0,
+  "z": 0,
+  "width": 12,
+  "height": 7.2,
+  "depth": 9,
+  "areaId": "shop",
+  "createdYear": 1965,
+  "parts": [
+    {
+      "id": "floor1",
+      "geometry": "box",
+      "color": "#d9cfc1",
+      "triangles": 120
+    },
+    {
+      "id": "floor2",
+      "geometry": "box",
+      "color": "#e8dfd2",
+      "triangles": 120
+    },
+    {
+      "id": "roof",
+      "geometry": "gable",
+      "color": "#6b4f3a",
+      "triangles": 64
+    }
+  ]
+}

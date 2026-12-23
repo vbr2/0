@@ -1,5 +1,7 @@
-// 初期化契約（InitializableContract）: §16.11。初期化を要するクラスだけが実装する。
-export const InitializableContract = Object.freeze({
-  name: 'InitializableContract',
-  operations: ['initialize'],
-});
+export const INITIALIZABLE_CONTRACT = 'InitializableContract';
+
+export function assertInitializableContract(instance) {
+  if (typeof instance?.initialize !== 'function') {
+    throw new TypeError('Missing InitializableContract method: initialize');
+  }
+}

@@ -1,5 +1,7 @@
-// 操作契約（OperationContract）: §16.11。実装は OperableBase（identity-contract.js）。
-export const OperationContract = Object.freeze({
-  name: 'OperationContract',
-  operations: ['listOperations', 'invokeOperation'],
-});
+export const OPERATION_CONTRACT = 'OperationContract';
+
+export function assertOperationContract(instance) {
+  if (typeof instance?.listOperations !== 'function' || typeof instance?.invokeOperation !== 'function') {
+    throw new TypeError('Missing OperationContract methods');
+  }
+}

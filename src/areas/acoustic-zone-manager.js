@@ -1,19 +1,34 @@
-// AcousticZoneManager: 骨格。空間音響本体は未実装。
-import { OperableBase } from '../remote/identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
-export class AcousticZoneManager extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'shop.AcousticZoneManager', className: 'AcousticZoneManager', systemId: 'shop',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
+export class AcousticZoneManager {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._zone = 'main';
+
+    attachContracts(this, {
+      stableId: 'shop.AcousticZoneManager',
+      className: 'AcousticZoneManager',
+      systemId: 'shop',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        updateListenerZone: { description: 'リスナーのゾーンを更新する（骨格）', run: (a) => this.updateListenerZone(a) },
-        getZoneParams: { description: 'ゾーンの音響パラメータを返す（骨格）', run: (a) => this.getZoneParams(a) }
+        setZone: {
+          params: [{ name: 'zoneId', type: 'string', required: true }],
+          handler: ({ zoneId }) => this.setZone(zoneId),
+        },
       },
+      snapshot: () => ({ zone: this._zone }),
     });
-
   }
-  updateListenerZone() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  getZoneParams() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  setZone(zoneId) {
+    this._zone = zoneId;
+    const event = {
+      type: 'shop.acoustic-zone-changed',
+      sourceId: 'shop.AcousticZoneManager',
+      zoneId,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
 }

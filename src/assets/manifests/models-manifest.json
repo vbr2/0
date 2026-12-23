@@ -1,5 +1,40 @@
 {
-  "version": 1,
-  "models": [],
-  "note": "骨格段階では登録モデルなし。モデルは生産・検証ゲート合格・サンプル承認を経て登録し、published が有効なものだけを読み込む。"
+  "version": "2",
+  "models": [
+    {
+      "modelId": "skate-tree",
+      "name": "スケート場シンボルツリー",
+      "type": "prop",
+      "areaId": "skate",
+      "definition": "src/assets/models/skate-tree.json",
+      "score": "src/assets/scores/sample-demo.musicxml",
+      "triangles": 240,
+      "createdYear": 1980,
+      "version": "1",
+      "published": true
+    },
+    {
+      "modelId": "kaitaku-music-ball",
+      "name": "演奏ボール",
+      "type": "instrument",
+      "areaId": "kaitaku",
+      "definition": "src/assets/models/kaitaku-music-ball.json",
+      "score": "src/assets/scores/sample-demo.musicxml",
+      "triangles": 80,
+      "createdYear": 2020,
+      "version": "1",
+      "published": true
+    },
+    {
+      "modelId": "shop-building",
+      "name": "楽器工房店舗（2階建て）",
+      "type": "building",
+      "areaId": "shop",
+      "definition": "src/assets/models/shop-building.json",
+      "triangles": 304,
+      "createdYear": 1965,
+      "version": "1",
+      "published": true
+    }
+  ]
 }

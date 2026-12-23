@@ -1,14 +1,88 @@
-// AnalyticsReporter: §16.11。同意した場合のみ記録する。骨格では送信を行わない。
-// 秘密情報・会話内容・個人情報・位置情報は収集しない。
-import { OperableBase } from '../remote/identity-contract.js';
-export class AnalyticsReporter extends OperableBase {
-  #consent=false; #pending=0;
-  constructor() { super({stableId:'engine.AnalyticsReporter',className:'AnalyticsReporter',systemId:'engine',
-    contracts:['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
-    operations:{ setConsent:{description:'同意状態を設定する',args:{granted:{type:'boolean',required:true}},run:(a)=>this.setConsent(a.granted)},
-                 flush:{description:'送信する（骨格では送信しない）',run:()=>this.flush()} }}); }
-  setConsent(granted) { this.#consent=!!granted; if (!this.#consent) this.#pending=0; return { ok:true, consent:this.#consent }; }
-  record(eventType, fields={}) { if (!this.#consent) return { ok:false, error:'no-consent' }; this.#pending++; return { ok:true, queued:this.#pending }; }
-  flush() { return { ok:false, error:'not-implemented-skeleton', pending:this.#pending }; }
-  getSnapshot() { return { ...super.getSnapshot(), consent:this.#consent, pending:this.#pending }; }
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
+
+export const ANALYTICS_MAX_BATCH_ROWS = 20;
+
+export class AnalyticsReporter {
+  constructor(eventBus = null, sessionToken = null, consentVersion = '1') {
+    this._eventBus = eventBus;
+    this._sessionToken = sessionToken || '';
+    this._consentVersion = consentVersion;
+    this._consentGranted = false;
+    this._queue = [];
+
+    attachContracts(this, {
+      stableId: 'engine.AnalyticsReporter',
+      className: 'AnalyticsReporter',
+      systemId: 'engine',
+      contracts: [EVENT_SOURCE_CONTRACT],
+      operations: {
+        setConsent: {
+          params: [{ name: 'granted', type: 'boolean', required: true }],
+          handler: ({ granted }) => this.setConsent(granted),
+        },
+        record: {
+          params: [
+            { name: 'eventType', type: 'string', required: true },
+            { name: 'fields', type: 'object', required: false },
+          ],
+          handler: ({ eventType, fields }) => this.record(eventType, fields),
+        },
+        flush: {
+          params: [],
+          handler: () => this.flush(),
+        },
+      },
+      snapshot: () => ({
+        consentGranted: this._consentGranted,
+        pendingCount: this._queue.length,
+      }),
+      onDispose: () => {
+        this._queue.length = 0;
+      },
+    });
+  }
+
+  setConsent(granted) {
+    this._consentGranted = Boolean(granted);
+    if (!this._consentGranted) {
+      this._queue.length = 0;
+    }
+    const event = {
+      type: 'engine.analytics-consent-changed',
+      sourceId: 'engine.AnalyticsReporter',
+      granted: this._consentGranted,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  record(eventType, fields = {}) {
+    if (!this._consentGranted) return false;
+    const now = new Date().toISOString();
+    this._queue.push({
+      schema_version: '1',
+      session_token: this._sessionToken,
+      consent_version: this._consentVersion,
+      device_class: fields.device_class || 'unknown',
+      event_type: eventType,
+      area_id: fields.area_id || '',
+      feature_id: fields.feature_id || '',
+      error_code: fields.error_code || '',
+      count: Math.max(1, Number(fields.count || 1)),
+      metric_name: fields.metric_name || '',
+      metric_value: fields.metric_value ?? '',
+      period_start: fields.period_start || now,
+      period_end: fields.period_end || now,
+    });
+    return true;
+  }
+
+  flush() {
+    if (!this._consentGranted || this._queue.length === 0) {
+      return { flushed: 0, batch: [] };
+    }
+    const batch = this._queue.splice(0, ANALYTICS_MAX_BATCH_ROWS);
+    return { flushed: batch.length, batch };
+  }
 }

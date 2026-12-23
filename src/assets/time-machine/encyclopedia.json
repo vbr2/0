@@ -1,5 +1,17 @@
 {
-  "version": 1,
-  "entries": [],
-  "note": "図鑑定義の定義元はタイムマシン データベース設計書のみ。骨格段階では実データを置かない。"
+  "version": "2",
+  "entries": [
+    {
+      "id": "skate-tree",
+      "label": "シンボルツリー",
+      "areaId": "skate",
+      "eraId": "modern"
+    },
+    {
+      "id": "kaitaku-music-ball",
+      "label": "演奏ボール",
+      "areaId": "kaitaku",
+      "eraId": "modern"
+    }
+  ]
 }

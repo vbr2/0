@@ -1,20 +1,54 @@
-// PhysicsCore: 骨格。Rapier物理本体は未実装。
-import { OperableBase } from '../remote/identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
-export class PhysicsCore extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'engine.PhysicsCore', className: 'PhysicsCore', systemId: 'engine',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','InitializableContract','DisposableContract'],
+export class PhysicsCore {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._status = 'fallback'; // ready | fallback
+    this._bodies = new Map();
+
+    attachContracts(this, {
+      stableId: 'engine.PhysicsCore',
+      className: 'PhysicsCore',
+      systemId: 'engine',
+      contracts: [EVENT_SOURCE_CONTRACT, INITIALIZABLE_CONTRACT],
       operations: {
-        addRigidBody: { description: '剛体を追加する（骨格）', run: (a) => this.addRigidBody(a) },
-        removeRigidBody: { description: '剛体を除去する（骨格）', run: (a) => this.removeRigidBody(a) }
+        addRigidBody: {
+          params: [{ name: 'definition', type: 'object', required: true }],
+          handler: ({ definition }) => this.addRigidBody(definition),
+        },
+        removeRigidBody: {
+          params: [{ name: 'id', type: 'string', required: true }],
+          handler: ({ id }) => this.removeRigidBody(id),
+        },
       },
+      snapshot: () => ({ status: this._status, bodyCount: this._bodies.size }),
+      onDispose: () => this._bodies.clear(),
     });
-    this._state='fallback'; // Rapier読み込み方式・版は未決（DB設計書 §3.4）のため骨格ではfallback
   }
-  addRigidBody() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  removeRigidBody() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  initialize() { this._state = 'fallback'; return { ok: true, physicsState: this._state }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({physicsState:this._state}) }; }
+
+  initialize() {
+    // Rapier WASM 未同梱環境では静止配置フォールバックへ移行し通知する
+    this._status = 'fallback';
+    const event = {
+      type: 'engine.physics-fallback',
+      sourceId: 'engine.PhysicsCore',
+      reason: 'RAPIER_NOT_BUNDLED',
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  step(_deltaTime) {}
+
+  addRigidBody(definition) {
+    const id = definition?.id || `body-${this._bodies.size + 1}`;
+    this._bodies.set(id, definition);
+    return id;
+  }
+
+  removeRigidBody(id) {
+    return this._bodies.delete(id);
+  }
 }

@@ -1,19 +1,34 @@
-// CirculationWalker: 骨格。回遊移動本体は未実装。
-import { OperableBase } from '../remote/identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
-export class CirculationWalker extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'shop.CirculationWalker', className: 'CirculationWalker', systemId: 'shop',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','DisposableContract'],
+export class CirculationWalker {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._topicTarget = null;
+
+    attachContracts(this, {
+      stableId: 'shop.CirculationWalker',
+      className: 'CirculationWalker',
+      systemId: 'shop',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        update: { description: '回遊位置を更新する（骨格）', run: (a) => this.update(a) },
-        setTopicTarget: { description: '話題連動の目標を設定する（骨格）', run: (a) => this.setTopicTarget(a) }
+        setTopicTarget: {
+          params: [{ name: 'targetId', type: 'string', required: true }],
+          handler: ({ targetId }) => this.setTopicTarget(targetId),
+        },
       },
+      snapshot: () => ({ topicTarget: this._topicTarget }),
     });
-
   }
-  update() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  setTopicTarget() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  setTopicTarget(targetId) {
+    this._topicTarget = targetId;
+    const event = {
+      type: 'shop.topic-target-changed',
+      sourceId: 'shop.CirculationWalker',
+      targetId,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
 }

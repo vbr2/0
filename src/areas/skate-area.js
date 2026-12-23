@@ -1,27 +1,76 @@
-// SkateArea（起動時ハブ）: 骨格。リンク・ツリー・演奏連動の本体は未実装。EraController/CraftPresenter への依存は合成ルートが注入する（次段階）。
 import { BaseArea } from './base-area.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
 export class SkateArea extends BaseArea {
-  constructor() {
-    super({
-      stableId: 'skate.SkateArea', className: 'SkateArea', systemId: 'skate',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','StartStopContract','DisposableContract'],
-      operations: {
-        enter: { description: '入場する（骨格）', run: (a) => this.enter(a) },
-        update: { description: '更新する（骨格）', run: (a) => this.update(a) },
-        exit: { description: '退場する（骨格）', run: (a) => this.exit(a) },
-        notifyIceSurfaceEvent: { description: '氷面イベントを通知する（骨格）', run: (a) => this.notifyIceSurfaceEvent(a) },
-        requestAreaEntry: { description: '他エリアへの入場を要求する（骨格）', run: (a) => this.requestAreaEntry(a) }
-      },
-    });
+  constructor(eraController = null, craftPresenter = null, eventBus = null) {
+    super('skate', 'hub', {}, {});
+    this._eraController = eraController;
+    this._craftPresenter = craftPresenter;
+    this._eventBus = eventBus;
+    this._treeLit = false;
 
+    attachContracts(this, {
+      stableId: 'skate.SkateArea',
+      className: 'SkateArea',
+      systemId: 'skate',
+      contracts: [EVENT_SOURCE_CONTRACT, START_STOP_CONTRACT],
+      operations: {
+        requestEraChange: {
+          params: [{ name: 'year', type: 'number', required: true }],
+          handler: ({ year }) => this.requestEraChange(year),
+        },
+        setTreeLit: {
+          params: [{ name: 'lit', type: 'boolean', required: true }],
+          handler: ({ lit }) => this.setTreeLit(lit),
+        },
+      },
+      snapshot: () => ({ areaId: this._areaId, active: this._active, treeLit: this._treeLit }),
+      onDispose: () => { this._treeLit = false; this._treeRenderer?.dispose?.(); super.dispose(); },
+    });
   }
-  enter() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  update() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  exit() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  notifyIceSurfaceEvent() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  requestAreaEntry() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  start() { return { ok: true, skeleton: true }; }
-  stop() { return { ok: true, skeleton: true }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  start() { this.enter(); }
+  stop() { this.exit(); }
+
+  enter(context = {}) {
+    super.enter(context);
+    const event = { type: 'skate.area-entered', sourceId: 'skate.SkateArea' };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  attachTreeRenderer(treeRenderer) {
+    this._treeRenderer = treeRenderer;
+    this._treeRenderer?.setLit?.(this._treeLit);
+  }
+
+  setTreeLit(lit) {
+    this._treeLit = Boolean(lit);
+    this._treeRenderer?.setLit?.(this._treeLit);
+    const event = {
+      type: this._treeLit ? 'skate.tree-lit' : 'skate.tree-unlit',
+      sourceId: 'skate.SkateArea',
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  requestEraChange(year) {
+    const event = {
+      type: 'skate.era-change-requested',
+      sourceId: 'skate.SkateArea',
+      year: Number(year),
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    this._eraController?.setCurrentYear?.(Number(year));
+  }
+
+  dispose() {
+    this._treeLit = false;
+    this._treeRenderer?.dispose?.();
+    super.dispose();
+  }
 }

@@ -1,10 +1,35 @@
-// BaseArea: 抽象基底。SkateArea/KaitakuArea/ShopArea の3クラスが継承する（§16.10）。
-// 抽象基底はインスタンスを持たないためクラス登録簿の登録対象にしない。
-import { OperableBase } from '../remote/identity-contract.js';
-export class BaseArea extends OperableBase {
-  enter() { return { ok:false, error:'not-implemented-skeleton' }; }
-  update(deltaTime) { return { ok:false, error:'not-implemented-skeleton' }; }
-  exit() { return { ok:false, error:'not-implemented-skeleton' }; }
-  start() { return this.enter(); }
-  stop() { return this.exit(); }
+/**
+ * 抽象基底 BaseArea（唯一のドメイン継承基底）。
+ * 継承対象は SkateArea / KaitakuArea / ShopArea の3クラスのみ。
+ * ClassRegistry への登録対象外。
+ */
+export class BaseArea {
+  constructor(areaId, areaType, config = {}, deps = {}) {
+    if (new.target === BaseArea) {
+      throw new TypeError('BaseArea is abstract and cannot be instantiated directly');
+    }
+    this._areaId = areaId;
+    this._areaType = areaType;
+    this._config = config;
+    this._deps = deps;
+    this._active = false;
+  }
+
+  getAreaId() {
+    return this._areaId;
+  }
+
+  enter(_context = {}) {
+    this._active = true;
+  }
+
+  update(_deltaTime) {}
+
+  exit() {
+    this._active = false;
+  }
+
+  dispose() {
+    this._active = false;
+  }
 }

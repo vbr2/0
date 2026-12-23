@@ -1,0 +1,29 @@
+{
+  "modelId": "skate-tree",
+  "name": "スケート場シンボルツリー",
+  "type": "prop",
+  "shape": "layered-cone",
+  "color1": "#1f5f3b",
+  "color2": "#f8e08e",
+  "x": 0,
+  "z": -6,
+  "width": 2.4,
+  "height": 5.2,
+  "depth": 2.4,
+  "areaId": "skate",
+  "createdYear": 1980,
+  "parts": [
+    {
+      "id": "trunk",
+      "geometry": "cylinder",
+      "color": "#5b3a29",
+      "triangles": 48
+    },
+    {
+      "id": "foliage",
+      "geometry": "cone-stack",
+      "color": "#1f5f3b",
+      "triangles": 192
+    }
+  ]
+}

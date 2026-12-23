@@ -1,5 +1,7 @@
-// 状態契約（SnapshotContract）: §16.11。getSnapshot() は秘密情報・会話内容を含めない。
-export const SnapshotContract = Object.freeze({
-  name: 'SnapshotContract',
-  operations: ['getSnapshot'],
-});
+export const SNAPSHOT_CONTRACT = 'SnapshotContract';
+
+export function assertSnapshotContract(instance) {
+  if (typeof instance?.getSnapshot !== 'function') {
+    throw new TypeError('Missing SnapshotContract method: getSnapshot');
+  }
+}

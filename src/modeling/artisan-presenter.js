@@ -1,24 +1,36 @@
-// ArtisanPresenter: CraftPresenter（§16.10）を実装する入口。職人表示・演奏優先制御の本体は未実装。
-import { OperableBase } from '../remote/identity-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
 
-export class ArtisanPresenter extends OperableBase {
-  constructor() {
-    super({
-      stableId: 'modeling.ArtisanPresenter', className: 'ArtisanPresenter', systemId: 'modeling',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','StartStopContract','DisposableContract'],
-      operations: {
-        startCrafting: { description: '制作依頼を開始する（骨格）', run: (a) => this.startCrafting(a) },
-        update: { description: '進行状態を更新する（骨格）', run: (a) => this.update(a) },
-        completeCrafting: { description: '制作完了を処理する（骨格）', run: (a) => this.completeCrafting(a) }
-      },
+export class ArtisanPresenter {
+  constructor(eventBus = null) {
+    this._eventBus = eventBus;
+    this._state = 'ready';
+    attachContracts(this, {
+      stableId: 'modeling.ArtisanPresenter',
+      className: 'ArtisanPresenter',
+      systemId: 'modeling',
+      contracts: [EVENT_SOURCE_CONTRACT, START_STOP_CONTRACT],
+      operations: {},
+      snapshot: () => ({ state: this._state }),
     });
-
   }
-  startCrafting() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  update() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  completeCrafting() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  start() { return { ok: true, skeleton: true }; }
-  stop() { return { ok: true, skeleton: true }; }
-  onPerformanceStateChanged(isActive, reason) { return { ok: false, error: 'not-implemented-skeleton' }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  start() { this._state = 'idle'; }
+  stop() { this._state = 'stopped'; }
+  startCrafting(request) {
+    this._state = 'crafting';
+    this._eventBus?.publish({ type: 'modeling.crafting-started', sourceId: 'modeling.ArtisanPresenter', request });
+  }
+  update(_dt) {}
+  onPerformanceStateChanged(isActive, _reason) {
+    if (isActive) {
+      this._state = 'paused';
+      this._eventBus?.publish({ type: 'modeling.crafting-paused', sourceId: 'modeling.ArtisanPresenter' });
+    }
+  }
+  completeCrafting(result) {
+    this._state = 'idle';
+    this._eventBus?.publish({ type: 'modeling.crafting-completed', sourceId: 'modeling.ArtisanPresenter', result });
+  }
 }

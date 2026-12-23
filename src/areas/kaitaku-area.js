@@ -1,27 +1,69 @@
-// KaitakuArea: 骨格。伐採・開拓・橋の本体は未実装。
 import { BaseArea } from './base-area.js';
+import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
+import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
+import { attachContracts } from '../remote/operable-base.js';
 
 export class KaitakuArea extends BaseArea {
-  constructor() {
-    super({
-      stableId: 'kaitaku.KaitakuArea', className: 'KaitakuArea', systemId: 'kaitaku',
-      contracts: ['IdentityContract','OperationContract','SnapshotContract','EventSourceContract','StartStopContract','DisposableContract'],
-      operations: {
-        enter: { description: '入場する（骨格）', run: (a) => this.enter(a) },
-        update: { description: '更新する（骨格）', run: (a) => this.update(a) },
-        exit: { description: '退場する（骨格）', run: (a) => this.exit(a) },
-        requestPlacement: { description: '配置を要求する（骨格）', run: (a) => this.requestPlacement(a) },
-        harvestWood: { description: '木材を収穫する（骨格）', run: (a) => this.harvestWood(a) }
-      },
-    });
+  constructor(validationGate = null, agingEvaluator = null, eventBus = null) {
+    super('kaitaku', 'area', {}, {});
+    this._validationGate = validationGate;
+    this._agingEvaluator = agingEvaluator;
+    this._eventBus = eventBus;
+    this._wood = 0;
+    this._stage = 1;
 
+    attachContracts(this, {
+      stableId: 'kaitaku.KaitakuArea',
+      className: 'KaitakuArea',
+      systemId: 'kaitaku',
+      contracts: [EVENT_SOURCE_CONTRACT, START_STOP_CONTRACT],
+      operations: {
+        harvestWood: {
+          params: [{ name: 'amount', type: 'number', required: true }],
+          handler: ({ amount }) => this.harvestWood(amount),
+        },
+        advanceStage: { params: [], handler: () => this.advanceStage() },
+      },
+      snapshot: () => ({ areaId: this._areaId, wood: this._wood, stage: this._stage }),
+      onDispose: () => super.dispose(),
+    });
   }
-  enter() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  update() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  exit() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  requestPlacement() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  harvestWood() { return { ok: false, error: 'not-implemented-skeleton' }; }
-  start() { return { ok: true, skeleton: true }; }
-  stop() { return { ok: true, skeleton: true }; }
-  getSnapshot() { return { ...super.getSnapshot(), ...({}) }; }
+
+  start() { this.enter(); }
+  stop() { this.exit(); }
+
+  enter(context = {}) {
+    super.enter(context);
+    const event = { type: 'kaitaku.area-entered', sourceId: 'kaitaku.KaitakuArea' };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  harvestWood(amount) {
+    this._wood += Math.max(0, Number(amount || 0));
+    const event = {
+      type: 'kaitaku.wood-harvested',
+      sourceId: 'kaitaku.KaitakuArea',
+      wood: this._wood,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return this._wood;
+  }
+
+  advanceStage() {
+    this._stage += 1;
+    const event = {
+      type: 'kaitaku.stage-advanced',
+      sourceId: 'kaitaku.KaitakuArea',
+      stage: this._stage,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return this._stage;
+  }
+
+  dispose() {
+    super.dispose();
+  }
 }

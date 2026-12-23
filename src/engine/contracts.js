@@ -1,70 +1,33 @@
-// §16.10 インターフェース9件の定義元。エンジン基盤と各エリアは具象クラスを直接参照せず、
-// 本インターフェース／コールバック／イベント購読に依存する。配線は合成ルート（src/main.js）のみ。
-// インターフェース自体はインスタンスを持たないためクラス登録簿の登録対象にしない。
-
-function notImplemented(name) { throw new Error(`not-implemented: ${name}`); }
+/**
+ * ゲームエンジン詳細設計書 §16.10 の9インターフェース契約定義。
+ * エンジン基盤は下位系統の具象クラスを直接参照せず、本契約へ依存する。
+ */
+export function assertContractMethods(impl, contractName, methods) {
+  for (const m of methods) {
+    if (typeof impl?.[m] !== 'function') {
+      throw new TypeError(`${contractName} requires method: ${m}`);
+    }
+  }
+}
 
 export class AreaFactory {
-  registerArea(areaId, factory) { notImplemented('AreaFactory.registerArea'); }
-  createArea(areaId) { notImplemented('AreaFactory.createArea'); }
+  constructor() {
+    this._factories = new Map();
+  }
+  registerArea(areaId, factory) {
+    this._factories.set(areaId, factory);
+  }
+  createArea(areaId) {
+    const factory = this._factories.get(areaId);
+    return factory ? factory() : null;
+  }
 }
 
-export class ValidationGate {
-  validateModelData(modelJson) { notImplemented('ValidationGate.validateModelData'); }
-  canPlaceInArea(modelJson, currentUsage) { notImplemented('ValidationGate.canPlaceInArea'); }
-  scoreGate(modelJson, gateId) { notImplemented('ValidationGate.scoreGate'); }
-}
-
-export class AgingEvaluator {
-  evaluateAgingStage(createdDate, currentYear) { notImplemented('AgingEvaluator.evaluateAgingStage'); }
-  applyAgingToInstances(instances, currentYear) { notImplemented('AgingEvaluator.applyAgingToInstances'); }
-}
-
-export class YearProvider {
-  getCurrentYear() { notImplemented('YearProvider.getCurrentYear'); }
-  onYearChange(listener) { notImplemented('YearProvider.onYearChange'); }
-}
-
-export class EraController {
-  updateLocalVehicle(input) { notImplemented('EraController.updateLocalVehicle'); }
-  setCurrentYear(year) { notImplemented('EraController.setCurrentYear'); }
-}
-
-export class CraftPresenter {
-  startCrafting(request) { notImplemented('CraftPresenter.startCrafting'); }
-  update(deltaTime) { notImplemented('CraftPresenter.update'); }
-  onPerformanceStateChanged(isActive, reason) { notImplemented('CraftPresenter.onPerformanceStateChanged'); }
-  completeCrafting(result) { notImplemented('CraftPresenter.completeCrafting'); }
-}
-
-export class DisplaySurface {
-  showSetupGuide() { notImplemented('DisplaySurface.showSetupGuide'); }
-  showCraftProgress(state) { notImplemented('DisplaySurface.showCraftProgress'); }
-  showChoices(options) { notImplemented('DisplaySurface.showChoices'); }
-  clear() { notImplemented('DisplaySurface.clear'); }
-}
-
-export class ModelGenerator {
-  requestGeneration(spec) { notImplemented('ModelGenerator.requestGeneration'); }
-  cancelJob(jobId) { notImplemented('ModelGenerator.cancelJob'); }
-  onGenerationComplete(callback) { notImplemented('ModelGenerator.onGenerationComplete'); }
-}
-
-export class EncyclopediaRegistrar {
-  loadDefinitions(data) { notImplemented('EncyclopediaRegistrar.loadDefinitions'); }
-  registerEntry(entryId) { notImplemented('EncyclopediaRegistrar.registerEntry'); }
-  getEntry(entryId) { notImplemented('EncyclopediaRegistrar.getEntry'); }
-  listEntries(filter) { notImplemented('EncyclopediaRegistrar.listEntries'); }
-}
-
-export const INTERFACES = Object.freeze({
-  AreaFactory, ValidationGate, AgingEvaluator, YearProvider, EraController,
-  CraftPresenter, DisplaySurface, ModelGenerator, EncyclopediaRegistrar,
-});
-
-/** 実装側がインターフェースの操作をすべて持つかを確認する（骨格の配線検証用）。 */
-export function assertImplements(instance, InterfaceClass) {
-  const methods = Object.getOwnPropertyNames(InterfaceClass.prototype).filter((m) => m !== 'constructor');
-  const missing = methods.filter((m) => typeof instance?.[m] !== 'function');
-  return missing.length === 0 ? { ok: true } : { ok: false, missing };
-}
+export const VALIDATION_GATE_METHODS = ['validateModelData', 'canPlaceInArea', 'scoreGate'];
+export const AGING_EVALUATOR_METHODS = ['evaluateAgingStage', 'applyAgingToInstances'];
+export const YEAR_PROVIDER_METHODS = ['getCurrentYear', 'onYearChange'];
+export const ERA_CONTROLLER_METHODS = ['updateLocalVehicle', 'setCurrentYear'];
+export const CRAFT_PRESENTER_METHODS = ['startCrafting', 'update', 'onPerformanceStateChanged', 'completeCrafting'];
+export const DISPLAY_SURFACE_METHODS = ['showSetupGuide', 'showCraftProgress', 'showChoices', 'clear'];
+export const MODEL_GENERATOR_METHODS = ['requestGeneration', 'cancelJob', 'onGenerationComplete'];
+export const ENCYCLOPEDIA_REGISTRAR_METHODS = ['loadDefinitions', 'registerEntry', 'getEntry', 'listEntries'];

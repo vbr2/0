@@ -1,0 +1,23 @@
+{
+  "modelId": "kaitaku-music-ball",
+  "name": "演奏ボール",
+  "type": "instrument",
+  "shape": "icosahedron",
+  "color1": "#38bdf8",
+  "color2": "#f472b6",
+  "x": 2,
+  "z": 1,
+  "width": 1.2,
+  "height": 1.2,
+  "depth": 1.2,
+  "areaId": "kaitaku",
+  "createdYear": 2020,
+  "parts": [
+    {
+      "id": "core",
+      "geometry": "icosahedron",
+      "color": "#38bdf8",
+      "triangles": 80
+    }
+  ]
+}

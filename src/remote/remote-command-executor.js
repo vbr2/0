@@ -1,48 +1,99 @@
-// RemoteCommandExecutor: §16.11。コマンド（対象ID・操作名・引数）を検証して実行し、記録を残す。
-// 開始・停止・初期化等の契約操作は、対象がその契約を実装していない場合は実行せず失敗を返す。
-import { OperableBase } from './identity-contract.js';
+import { EVENT_SOURCE_CONTRACT } from './event-source-contract.js';
+import { INITIALIZABLE_CONTRACT } from './initializable-contract.js';
+import { START_STOP_CONTRACT } from './start-stop-contract.js';
+import { DISPOSABLE_CONTRACT } from './disposable-contract.js';
+import { attachContracts } from './operable-base.js';
 
-const CONTRACT_OPERATIONS = { initialize: 'InitializableContract', start: 'StartStopContract', stop: 'StartStopContract' };
+const CONTRACT_OPS = {
+  initialize: INITIALIZABLE_CONTRACT,
+  start: START_STOP_CONTRACT,
+  stop: START_STOP_CONTRACT,
+  dispose: DISPOSABLE_CONTRACT,
+};
 
-export class RemoteCommandExecutor extends OperableBase {
-  #registry; #eventBus; #records = [];
+export class RemoteCommandExecutor {
+  constructor(classRegistry, eventBus) {
+    this._registry = classRegistry;
+    this._eventBus = eventBus;
+    this._records = [];
 
-  constructor({ registry, eventBus = null }) {
-    super({
-      stableId: 'engine.RemoteCommandExecutor', className: 'RemoteCommandExecutor', systemId: 'engine',
-      contracts: ['IdentityContract', 'OperationContract', 'SnapshotContract', 'EventSourceContract', 'DisposableContract'],
+    attachContracts(this, {
+      stableId: 'engine.RemoteCommandExecutor',
+      className: 'RemoteCommandExecutor',
+      systemId: 'engine',
+      contracts: [EVENT_SOURCE_CONTRACT],
       operations: {
-        execute: { description: 'コマンドを1件実行する', args: { targetId: { type: 'string', required: true }, operation: { type: 'string', required: true } },
-          run: (a) => this.execute(a) },
-        listRecords: { description: '実行記録の要約を返す', run: () => this.listRecords() },
+        execute: {
+          params: [{ name: 'command', type: 'object', required: true }],
+          handler: ({ command }) => this.execute(command),
+        },
+        executeAll: {
+          params: [{ name: 'commands', type: 'object', required: true }],
+          handler: ({ commands }) => this.executeAll(commands),
+        },
+        listRecords: {
+          params: [],
+          handler: () => this.listRecords(),
+        },
+      },
+      snapshot: () => ({
+        recordCount: this._records.length,
+        recent: this._records.slice(-10),
+      }),
+      onDispose: () => {
+        this._records.length = 0;
       },
     });
-    this.#registry = registry;
-    this.#eventBus = eventBus;
   }
 
   execute(command) {
-    const { targetId, operation, args = {} } = command ?? {};
-    const target = this.#registry.get(targetId);
-    let result;
+    const timestamp = new Date().toISOString();
+    const targetId = command?.targetId || '';
+    const operation = command?.operation || '';
+    const args = command?.args || {};
+
+    const target = this._registry.get(targetId);
+    let outcome;
     if (!target) {
-      result = { ok: false, error: `target-not-found: ${targetId}` };
-    } else if (CONTRACT_OPERATIONS[operation]) {
-      result = target.listContracts().includes(CONTRACT_OPERATIONS[operation]) && typeof target[operation] === 'function'
-        ? { ok: true, result: target[operation]() ?? null }
-        : { ok: false, error: `contract-not-implemented: ${CONTRACT_OPERATIONS[operation]}` };
+      outcome = { ok: false, error: 'TARGET_NOT_FOUND', targetId, operation };
+    } else if (operation in CONTRACT_OPS) {
+      const requiredContract = CONTRACT_OPS[operation];
+      const implemented = target.listContracts();
+      if (!implemented.includes(requiredContract)) {
+        outcome = { ok: false, error: `CONTRACT_NOT_IMPLEMENTED:${requiredContract}`, targetId, operation };
+      } else {
+        try {
+          const value = target[operation]();
+          outcome = { ok: true, value, targetId, operation };
+        } catch (err) {
+          outcome = { ok: false, error: err instanceof Error ? err.message : String(err), targetId, operation };
+        }
+      }
+    } else if (operation === 'getSnapshot') {
+      outcome = { ok: true, value: target.getSnapshot(), targetId, operation };
     } else {
-      result = target.invokeOperation(operation, args);
+      outcome = target.invokeOperation(operation, args);
     }
-    const record = { targetId, operation, ok: result.ok, at: new Date().toISOString() };
-    this.#records.push(record);
-    this.#eventBus?.publish({ type: 'engine.remote-command-executed', sourceStableId: this.getStableId(), payload: { targetId, operation, ok: result.ok } });
-    return result;
+
+    const record = { targetId, operation, ok: Boolean(outcome.ok), error: outcome.error || null, timestamp };
+    this._records.push(record);
+    const event = {
+      type: 'engine.remote-command-executed',
+      sourceId: 'engine.RemoteCommandExecutor',
+      targetId,
+      operation,
+      ok: record.ok,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return outcome;
   }
 
-  executeAll(commands) { return commands.map((c) => this.execute(c)); }
-  listRecords() { return [...this.#records]; }
-  start() { return { ok: true, skeleton: true }; }
-  stop() { return { ok: true, skeleton: true }; }
-  getSnapshot() { return { ...super.getSnapshot(), recordCount: this.#records.length }; }
+  executeAll(commands = []) {
+    return commands.map((cmd) => this.execute(cmd));
+  }
+
+  listRecords() {
+    return this._records.slice();
+  }
 }
