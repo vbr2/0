@@ -4,14 +4,16 @@
     {
       "name": "three",
       "version": "0.170.0",
-      "path": "src/vendor/three/",
-      "sha256": "PENDING_VENDOR_POPULATION"
+      "path": "src/vendor/three/three.module.min.js",
+      "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7",
+      "license": "MIT (src/vendor/three/LICENSE)"
     },
     {
       "name": "@dimforge/rapier3d-compat",
-      "version": "0.14.0",
-      "path": "src/vendor/rapier/",
-      "sha256": "PENDING_VENDOR_POPULATION"
+      "version": "0.21.0",
+      "path": "src/vendor/rapier/rapier.mjs",
+      "sha256": "02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0",
+      "license": "Apache-2.0 (src/vendor/rapier/LICENSE)"
     },
     {
       "name": "@wllama/wllama",

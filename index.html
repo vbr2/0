@@ -3,73 +3,169 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ai-game Phase 4</title>
+  <title>ai-game スケートリンク（本体実装 第1段階）</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #0b1220; color: #f1f5f9; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; max-width: 960px; }
-    .card { background: #132038; border: 1px solid #26395c; border-radius: 10px; padding: 14px; }
-    h1 { font-size: 20px; margin: 0 0 6px; }
-    h2 { font-size: 14px; margin: 0 0 10px; color: #7dd3fc; }
-    p { font-size: 13px; color: #cbd5e1; margin: 0 0 12px; }
-    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; margin: 0 6px 6px 0; font-size: 12px; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 12px; background: #0b1220; color: #f1f5f9; }
+    .header-bar { display: flex; align-items: center; justify-content: space-between; max-width: 960px; margin: 0 auto 8px; }
+    h1 { font-size: 15px; margin: 0; color: #e2e8f0; font-weight: 600; }
+    .year-pill { font-size: 12px; background: #1e293b; border: 1px solid #334155; padding: 2px 10px; border-radius: 9999px; color: #38bdf8; font-weight: 600; }
+    .stage-container { max-width: 960px; margin: 0 auto 8px; }
+    #stage { width: 100%; height: 62vh; display: block; border-radius: 8px; touch-action: none; background: #050811; }
+    .hint { font-size: 11px; color: #94a3b8; margin: 4px 0 8px; }
+    .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 960px; margin: 0 auto 12px; }
+    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 6px 11px; font-weight: 600; cursor: pointer; font-size: 12px; }
     button.secondary { background: #334155; color: #f1f5f9; }
+    .status-badge { font-size: 11px; color: #cbd5e1; background: #132038; border: 1px solid #26395c; padding: 5px 9px; border-radius: 6px; margin-left: auto; }
+    details { max-width: 960px; margin: 0 auto; background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 12px; }
+    summary { font-size: 12px; color: #94a3b8; cursor: pointer; font-weight: 600; outline: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 10px; }
+    .card { background: #132038; border: 1px solid #26395c; border-radius: 8px; padding: 12px; }
+    h2 { font-size: 13px; margin: 0 0 8px; color: #7dd3fc; }
     input[type="text"], input[type="range"] { width: 100%; margin: 4px 0 8px; }
     input[type="text"] { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
-    pre { background: #060b14; border: 1px solid #1e293b; padding: 10px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 200px; }
+    pre { background: #060b14; border: 1px solid #1e293b; padding: 8px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 160px; }
     .muted { font-size: 12px; color: #94a3b8; }
   </style>
 </head>
 <body>
-  <div style="max-width:960px; margin-bottom:14px;">
-    <h1>ai-game Phase 4 統合ダッシュボード</h1>
-    <p>全6系統49クラス・全67 EventBusイベント・IndexedDB 4ストア・GAS 3タブ対応（LLM初期モード: なし）</p>
+  <div class="header-bar">
+    <h1>ai-game スケートリンク（本体実装 第1段階）</h1>
+    <div class="year-pill">西暦: <span id="year-display">2026</span></div>
   </div>
-  <div class="grid">
-    <div class="card">
-      <h2>エリア切替 &amp; 状態スナップショット</h2>
-      <div>
-        <button id="btn-skate">skate</button>
-        <button id="btn-kaitaku">kaitaku</button>
-        <button id="btn-shop">shop</button>
-      </div>
-      <pre id="status">loading...</pre>
-    </div>
 
-    <div class="card">
-      <h2>タイムマシン（西暦操作）</h2>
-      <div class="muted">現在西暦: <strong id="year-label">2026</strong></div>
-      <input id="year-slider" type="range" min="1868" max="2100" value="2026" />
-      <div class="muted">モデル経年段階（skate-tree / 1980年作成）: <strong id="aging-label">weathered</strong></div>
-      <div style="margin-top:8px;">
-        <button id="btn-issue" class="secondary">テスト課題記録</button>
-        <button id="btn-consent" class="secondary">解析同意: OFF</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>チャット（LLMなし簡易応答）</h2>
-      <input id="chat-input" type="text" placeholder="メッセージを入力..." />
-      <button id="btn-chat">送信</button>
-      <pre id="chat-output">待機中...</pre>
-    </div>
-
-    <div class="card">
-      <h2>EventBus 観測ログ（最新12件）</h2>
-      <pre id="event-log"></pre>
-    </div>
+  <div class="stage-container">
+    <canvas id="stage"></canvas>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動</div>
   </div>
+
+  <div class="control-row">
+    <button id="btn-audio">音を開始</button>
+    <button id="btn-drop">物体を落とす</button>
+    <button id="btn-camera" class="secondary">カメラを戻す</button>
+    <button class="secondary" data-move="0,-2">↑</button>
+    <button class="secondary" data-move="0,2">↓</button>
+    <button class="secondary" data-move="-2,0">←</button>
+    <button class="secondary" data-move="2,0">→</button>
+    <div id="stage-status" class="status-badge">初期化中...</div>
+  </div>
+
+  <details>
+    <summary>統合ダッシュボード（補助表示）</summary>
+    <div class="grid">
+      <div class="card">
+        <h2>エリア切替 &amp; 状態スナップショット</h2>
+        <div>
+          <button id="btn-skate">skate</button>
+          <button id="btn-kaitaku">kaitaku</button>
+          <button id="btn-shop">shop</button>
+        </div>
+        <pre id="status">loading...</pre>
+      </div>
+
+      <div class="card">
+        <h2>タイムマシン（西暦操作）</h2>
+        <div class="muted">現在西暦: <strong id="year-label">2026</strong></div>
+        <input id="year-slider" type="range" min="1868" max="2100" value="2026" />
+        <div class="muted">モデル経年段階（skate-tree / 1980年作成）: <strong id="aging-label">weathered</strong></div>
+        <div style="margin-top:8px;">
+          <button id="btn-issue" class="secondary">テスト課題記録</button>
+          <button id="btn-consent" class="secondary">解析同意: OFF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>チャット（LLMなし簡易応答）</h2>
+        <input id="chat-input" type="text" placeholder="メッセージを入力..." />
+        <button id="btn-chat">送信</button>
+        <pre id="chat-output">待機中...</pre>
+      </div>
+
+      <div class="card">
+        <h2>EventBus 観測ログ（最新12件）</h2>
+        <pre id="event-log"></pre>
+      </div>
+    </div>
+  </details>
 
   <script type="module">
     import './src/main.js';
+    import { createSkateStage } from './src/render/skate-stage.js';
+    import { judgeAcousticZone, getZoneParams } from './src/audio/acoustic-zones.js';
+
     const app = window.__AI_GAME__;
+    const canvas = document.getElementById('stage');
+    const stageStatusEl = document.getElementById('stage-status');
+    const btnAudio = document.getElementById('btn-audio');
+    let currentFps = 0;
+    let audioStarted = false;
+    let currentZoneName = '-';
+
+    const stage = createSkateStage({
+      canvas,
+      physicsCore: app.physicsCore,
+      onStatus: (st) => { if (st.fps != null) currentFps = st.fps; },
+    });
+    stage.start();
+    window.__STAGE__ = stage;
+
+    function physicsText() {
+      const st = app.physicsCore.getStatus();
+      if (st === 'ready') return '物理: Rapier動作中';
+      if (st === 'fallback') return '物理: フォールバック（静止配置）';
+      return '物理: 初期化中';
+    }
+    function refreshAudioZone() {
+      const zoneId = judgeAcousticZone({
+        areaId: app.gameEngine.getSystemStatus().currentAreaId || 'skate',
+        position: stage.getListenerPosition(),
+        year: app.timeMachineService.getCurrentYear(),
+      });
+      currentZoneName = zoneId;
+      app.acousticZoneManager.setZone(zoneId);
+      app.spatialAudioEngine.setZoneParams(getZoneParams(zoneId));
+      app.spatialAudioEngine.updateListener(stage.getListenerPosition(), { x: 0, y: 0, z: -1 });
+    }
+    function updateStageStatus() {
+      stageStatusEl.textContent = `${physicsText()} | 音響ゾーン: ${currentZoneName} | ${currentFps} fps`;
+    }
+    setInterval(() => { if (audioStarted) refreshAudioZone(); updateStageStatus(); }, 500);
+    updateStageStatus();
+
+    btnAudio.addEventListener('click', async () => {
+      if (!audioStarted) {
+        const ok = await app.spatialAudioEngine.start();
+        if (!ok) { stageStatusEl.textContent = '音響: 開始できませんでした'; return; }
+        audioStarted = true;
+        btnAudio.textContent = '音を停止';
+        btnAudio.classList.add('secondary');
+        app.spatialAudioEngine.setSourcePosition({ x: 0, y: 1, z: 0 });
+        refreshAudioZone();
+      } else {
+        await app.spatialAudioEngine.stop();
+        audioStarted = false;
+        currentZoneName = '-';
+        btnAudio.textContent = '音を開始';
+        btnAudio.classList.remove('secondary');
+      }
+      updateStageStatus();
+    });
+    document.getElementById('btn-drop').addEventListener('click', () => stage.resetBodies());
+    document.getElementById('btn-camera').addEventListener('click', () => stage.resetCamera());
+    document.querySelectorAll('[data-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [dx, dz] = btn.getAttribute('data-move').split(',').map(Number);
+        stage.moveTarget(dx, dz);
+      });
+    });
+
+    // Phase 4 ダッシュボード（補助表示）配線
     const events = [];
     const aging = app.classRegistry.get('timemachine.AgingController');
-
     const watched = [
       'engine.area-switched', 'engine.area-entered', 'engine.area-exited',
       'timemachine.year-changed', 'engine.issue-reported',
-      'engine.analytics-consent-changed', 'engine.remote-code-fallback'
+      'engine.analytics-consent-changed', 'engine.remote-code-fallback',
     ];
     for (const type of watched) {
       app.eventBus.subscribe(type, (e) => {
@@ -78,9 +174,9 @@
         document.getElementById('event-log').textContent = events.join('\n');
       });
     }
-
     const render = () => {
       const year = app.timeMachineService.getCurrentYear();
+      document.getElementById('year-display').textContent = String(year);
       document.getElementById('year-label').textContent = String(year);
       document.getElementById('aging-label').textContent = aging.evaluateAgingStage(1980, year);
       document.getElementById('status').textContent = JSON.stringify({
@@ -88,10 +184,10 @@
         engine: app.gameEngine.getSystemStatus(),
         llmMode: app.llmChatService.getCurrentMode(),
         year,
+        physics: app.physicsCore.getStatus(),
         remoteCodeFallback: app.remoteCodeLoader.isFallback(),
       }, null, 2);
     };
-
     document.getElementById('btn-skate').onclick = () => { app.gameEngine.switchArea('skate'); render(); };
     document.getElementById('btn-kaitaku').onclick = () => { app.gameEngine.switchArea('kaitaku'); render(); };
     document.getElementById('btn-shop').onclick = () => { app.gameEngine.switchArea('shop'); render(); };

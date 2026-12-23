@@ -1,10 +1,14 @@
-# スケートハブ・オープンワールド（初期構成・骨格）
+# スケートハブ・オープンワールド（本体実装 第1段階・基盤）
 
 公開リポジトリ `vbr2/0` が `src` ファイルの正本です。GitHub Pages: https://vbr2.github.io/0/
 
-本コミットは初期構成（骨格）のみです。**3D表示・ゲーム本体・モデリング生産は未実装**であり、
-各エリアは `src/config/area-registry.json` で全て未公開（`published: false`）のため入場できません。
-ページを開くと、クラス登録簿への登録結果と組み込みフォールバックの状態だけが表示されます。
+本体実装第1段階（基盤）として、Three.js によるスケートリンク氷面の3D表示
+（ドラッグ/タッチ回転・ピンチ/ホイールズーム・キー/ボタン移動）、Rapier 物理
+（球・箱の落下と氷面反発、初期化失敗時はフォールバック表示）、空間音響の
+計8ゾーン判定骨格（ボタン操作後に開始）を実装しています。3Dモデル生産は未実装で、
+各エリアは `src/config/area-registry.json` で全て未公開（`published: false`）のままです。
+Three.js 0.170.0 と Rapier 0.21.0 は `src/vendor/` へ同梱し、版とSHA-256を
+`src/config/libraries.json` に記録しています（CDN不使用）。
 
 ## 構成
 
@@ -27,7 +31,7 @@
 
 ```sh
 node src/main.js   # 登録結果とフォールバック状態を表示
-node --test test/skeleton.test.js  # 最小動作テスト
+npm test  # 骨格テスト＋第1段階テスト
 python3 -m http.server 8000  # ブラウザで http://localhost:8000/ を開く
 ```
 

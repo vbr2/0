@@ -1,26 +1,78 @@
 {
-  "version": "1",
-  "defaultDistanceModel": "inverse",
+  "version": "2",
+  "note": "計8ゾーン・7値（エンジン詳細第10章手順1、店舗詳細第8章）。コード側正本は src/audio/acoustic-zones.js",
   "zones": {
-    "skate": {
-      "reverbDecaySec": 2.4,
-      "lowpassHz": 6000,
-      "gain": 0.85
+    "nokisaki": {
+      "dry": 0.9,
+      "wet": 0.15,
+      "lpHz": 16000,
+      "hpHz": 40,
+      "rt60": 0.6,
+      "delayMs": 20,
+      "delayFb": 0.1
+    },
+    "doma": {
+      "dry": 0.8,
+      "wet": 0.35,
+      "lpHz": 12000,
+      "hpHz": 30,
+      "rt60": 1.2,
+      "delayMs": 40,
+      "delayFb": 0.2
+    },
+    "stage": {
+      "dry": 0.7,
+      "wet": 0.5,
+      "lpHz": 14000,
+      "hpHz": 50,
+      "rt60": 1.8,
+      "delayMs": 60,
+      "delayFb": 0.3
+    },
+    "zashiki": {
+      "dry": 0.85,
+      "wet": 0.2,
+      "lpHz": 8000,
+      "hpHz": 40,
+      "rt60": 0.5,
+      "delayMs": 15,
+      "delayFb": 0.05
+    },
+    "engawa_garden": {
+      "dry": 0.95,
+      "wet": 0.05,
+      "lpHz": 20000,
+      "hpHz": 20,
+      "rt60": 0.4,
+      "delayMs": 10,
+      "delayFb": 0
     },
     "kaitaku": {
-      "reverbDecaySec": 0.9,
-      "lowpassHz": 12000,
-      "gain": 0.95
+      "dry": 0.9,
+      "wet": 0.1,
+      "lpHz": 18000,
+      "hpHz": 30,
+      "rt60": 0.7,
+      "delayMs": 25,
+      "delayFb": 0.1
     },
-    "shop-1f": {
-      "reverbDecaySec": 1.1,
-      "lowpassHz": 9000,
-      "gain": 0.8
+    "skate": {
+      "dry": 1,
+      "wet": 0,
+      "lpHz": 18000,
+      "hpHz": 20,
+      "rt60": 0.8,
+      "delayMs": 0,
+      "delayFb": 0
     },
-    "shop-2f": {
-      "reverbDecaySec": 1.6,
-      "lowpassHz": 7500,
-      "gain": 0.75
+    "shop_past": {
+      "dry": 0.8,
+      "wet": 0.3,
+      "lpHz": 10000,
+      "hpHz": 60,
+      "rt60": 1,
+      "delayMs": 35,
+      "delayFb": 0.15
     }
   }
 }

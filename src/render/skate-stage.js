@@ -1,0 +1,483 @@
+import * as THREE from '../vendor/three/three.module.min.js';
+
+export function createSkateStage({ canvas, physicsCore, onStatus }) {
+    let renderer, scene, camera;
+    let animationFrameId = null;
+    let isRunning = false;
+    let resizeObserver = null;
+
+    // カメラ・操作状態
+    const target = new THREE.Vector3(0, 0, 0);
+    // 縦長画面ではリンク全体が収まるよう初期距離を広げる
+    let cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 44 : 30;
+    let cameraAzimuth = 0;
+    let cameraElevation = 1.05; // 天頂からの角度
+    const minDistance = 8;
+    const maxDistance = 80;
+    const minElevation = 0.15;
+    const maxElevation = 1.45;
+
+    // インタラクション用
+    let isPointerDown = false;
+    let previousPointerPosition = { x: 0, y: 0 };
+    let initialPinchDistance = null;
+
+    // アバター・物理メッシュ・オブジェクト
+    let avatars = [];
+    let physicsMeshes = [];
+    const clock = new THREE.Clock();
+
+    // ステータス更新用タイマー
+    let lastStatusTime = 0;
+    let frameCount = 0;
+    let currentFps = 0;
+
+    try {
+        renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+        renderer.shadowMap.enabled = false;
+    } catch (e) {
+        if (onStatus) onStatus({ error: e.message || 'WebGL initialization failed' });
+        return {
+            start: () => false,
+            dispose: () => {},
+            resetBodies: () => {},
+            moveTarget: () => {},
+            resetCamera: () => {},
+            getListenerPosition: () => ({ x: 0, y: 0, z: 0 }),
+            getState: () => ({})
+        };
+    }
+
+    // シーン構築
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x16324f);
+    scene.fog = new THREE.FogExp2(0x16324f, 0.006);
+
+    // ライティング (テクスチャ不使用・色と形のみ)
+    const ambientLight = new THREE.HemisphereLight(0xffffff, 0xb0c4de, 0.7);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(20, 40, 20);
+    scene.add(dirLight);
+
+    // カメラ初期化
+    camera = new THREE.PerspectiveCamera(50, canvas.clientWidth / canvas.clientHeight, 0.1, 500);
+    updateCameraPosition();
+
+    // 氷面・リンク構築
+    // 大きな平面
+    const groundGeo = new THREE.PlaneGeometry(300, 300);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.9 });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.05;
+    scene.add(groundMesh);
+
+    // リンク面 (幅34m, 奥行34.3m, 北側ボードZ=-17.15に合わせる)
+    // ※ 南側寸法未確定 (将来的な拡張や実測値微調整の余地あり)
+    const rinkWidth = 34.0;
+    const rinkDepth = 34.3;
+    const rinkGeo = new THREE.BoxGeometry(rinkWidth, 0.1, rinkDepth);
+    const rinkMat = new THREE.MeshStandardMaterial({ color: 0xdff2fb, roughness: 0.08 });
+    const rinkMesh = new THREE.Mesh(rinkGeo, rinkMat);
+    // 北側ボードZ = -17.15 から奥行分配置
+    const rinkCenterX = 0;
+    const rinkCenterZ = -17.15 + rinkDepth / 2;
+    rinkMesh.position.set(rinkCenterX, -0.05, rinkCenterZ);
+    scene.add(rinkMesh);
+
+    // ボード（白い低い壁を四周）
+    const wallHeight = 1.0;
+    const wallThickness = 0.4;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+    
+    const northWall = new THREE.Mesh(new THREE.BoxGeometry(rinkWidth + wallThickness, wallHeight, wallThickness), wallMat);
+    northWall.position.set(0, wallHeight / 2, -17.15 - wallThickness / 2);
+    scene.add(northWall);
+
+    const southWall = new THREE.Mesh(new THREE.BoxGeometry(rinkWidth + wallThickness, wallHeight, wallThickness), wallMat);
+    southWall.position.set(0, wallHeight / 2, -17.15 + rinkDepth + wallThickness / 2);
+    scene.add(southWall);
+
+    const westWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, rinkDepth), wallMat);
+    westWall.position.set(-rinkWidth / 2 - wallThickness / 2, wallHeight / 2, rinkCenterZ);
+    scene.add(westWall);
+
+    const eastWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, rinkDepth), wallMat);
+    eastWall.position.set(rinkWidth / 2 + wallThickness / 2, wallHeight / 2, rinkCenterZ);
+    scene.add(eastWall);
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.4 });
+    for (const [w,d,x,z] of [[rinkWidth+wallThickness,wallThickness+0.04,0,-17.15-wallThickness/2],[rinkWidth+wallThickness,wallThickness+0.04,0,-17.15+rinkDepth+wallThickness/2],[wallThickness+0.04,rinkDepth,-rinkWidth/2-wallThickness/2,rinkCenterZ],[wallThickness+0.04,rinkDepth,rinkWidth/2+wallThickness/2,rinkCenterZ]]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), stripeMat);
+      stripe.position.set(x, wallHeight - 0.09, z);
+      scene.add(stripe);
+    }
+
+    // 楕円軌道ライン (a=10.0, b=6.5)
+    const ellipseA = 10.0;
+    const ellipseB = 6.5;
+    const curve = new THREE.EllipseCurve(0, 0, ellipseA, ellipseB, 0, 2 * Math.PI, false, 0);
+    const points = curve.getPoints(100);
+    const ellipseCurve3d = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0.03, p.y)), true);
+    const ellipseGeo = new THREE.TubeGeometry(ellipseCurve3d, 128, 0.06, 6, true);
+    const ellipseMat = new THREE.MeshBasicMaterial({ color: 0x1565c0 });
+    const ellipseLine = new THREE.Mesh(ellipseGeo, ellipseMat);
+    // 点列はXZ平面で生成済みのため回転しない
+    // リンク中心近傍に配置する場合調整可能だが、仕様に基づき原点または指定位置に
+    scene.add(ellipseLine);
+
+    // 氷面モニター平面の輪郭 (14.0 x 8.0m, 中心原点, y=0.01, 半透明)
+    const monitorGeo = new THREE.PlaneGeometry(14.0, 8.0);
+    const monitorMat = new THREE.MeshBasicMaterial({ color: 0x1e90ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+    const monitorMesh = new THREE.Mesh(monitorGeo, monitorMat);
+    monitorMesh.rotation.x = -Math.PI / 2;
+    monitorMesh.position.set(0, 0.01, 0);
+    scene.add(monitorMesh);
+
+    // 簡易アバター2体作成 (カプセル + 球の頭)
+    function createAvatar(color) {
+        const group = new THREE.Group();
+        const bodyGeo = new THREE.CapsuleGeometry(0.4, 1.0, 4, 8);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.9;
+        group.add(body);
+
+        const headGeo = new THREE.SphereGeometry(0.3, 16, 16);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.5 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = 1.7;
+        group.add(head);
+
+        scene.add(group);
+        return group;
+    }
+
+    avatars = [
+        { mesh: createAvatar(0xff4500), phaseOffset: 0.0 },     // 赤系
+        { mesh: createAvatar(0x1e90ff), phaseOffset: 0.22 }    // 青系
+    ];
+
+    // 物理物体作成 (球3個・箱2個)
+    const physicsObjectsConfig = [
+        { type: 'ball', x: -5, y: 4, z: 3, radius: 0.55, color: 0xff69b4, mass: 1 },
+        { type: 'ball', x: 0, y: 6, z: 4, radius: 0.5, color: 0xffd700, mass: 1 },
+        { type: 'ball', x: 5, y: 5, z: 2, radius: 0.6, color: 0x00fa9a, mass: 2 },
+        { type: 'box', x: -3, y: 3, z: -3, sx: 0.9, sy: 0.9, sz: 0.9, color: 0x9370db, mass: 1.5 },
+        { type: 'box', x: 3.5, y: 4, z: -2.5, sx: 1.0, sy: 0.9, sz: 1.0, color: 0xff8c00, mass: 1.5 }
+    ];
+
+    function initPhysicsBodies() {
+        if (!physicsCore) return;
+        // 地面追加 (氷面摩擦 0.02)
+        if (typeof physicsCore.addGround === 'function') {
+            physicsCore.addGround({ id: 'ice', halfExtents: { x: 17, y: 0.5, z: 17.15 }, position: { x: 0, y: -0.5, z: 0 }, friction: 0.02 }); // 氷面frictionは0に近い値（エンジン詳細第9章）
+        }
+
+        physicsMeshes = physicsObjectsConfig.map(config => {
+            let mesh;
+            let bodyId;
+            if (config.type === 'ball') {
+                const geo = new THREE.SphereGeometry(config.radius, 16, 16);
+                const mat = new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.3 });
+                mesh = new THREE.Mesh(geo, mat);
+                scene.add(mesh);
+                if (typeof physicsCore.addBall === 'function') {
+                    bodyId = physicsCore.addBall({
+                        position: { x: config.x, y: config.y, z: config.z },
+                        radius: config.radius,
+                        massKg: config.mass,
+                        restitution: 0.55
+                    });
+                }
+            } else {
+                const geo = new THREE.BoxGeometry(config.sx, config.sy, config.sz);
+                const mat = new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.3 });
+                mesh = new THREE.Mesh(geo, mat);
+                scene.add(mesh);
+                if (typeof physicsCore.addBox === 'function') {
+                    bodyId = physicsCore.addBox({
+                        position: { x: config.x, y: config.y, z: config.z },
+                        halfExtents: { x: config.sx / 2, y: config.sy / 2, z: config.sz / 2 },
+                        massKg: config.mass,
+                        restitution: 0.5
+                    });
+                }
+            }
+            return { mesh, bodyId, config };
+        });
+    }
+
+    initPhysicsBodies();
+
+    // カメラ位置計算関数
+    function updateCameraPosition() {
+        const x = target.x + cameraDistance * Math.sin(cameraElevation) * Math.sin(cameraAzimuth);
+        const y = target.y + cameraDistance * Math.cos(cameraElevation);
+        const z = target.z + cameraDistance * Math.sin(cameraElevation) * Math.cos(cameraAzimuth);
+        camera.position.set(x, y, z);
+        camera.lookAt(target);
+    }
+
+    // イベントリスナー (Pointer Events, Resize, キーボード)
+    canvas.style.touchAction = 'none';
+
+    const activePointers = new Map();
+    let lastPinchDistance = 0;
+    function onPointerDown(e) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        isPointerDown = true;
+        previousPointerPosition = { x: e.clientX, y: e.clientY };
+        if (activePointers.size === 2) {
+            const [a, b] = [...activePointers.values()];
+            lastPinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
+        }
+    }
+
+    function onPointerMove(e) {
+        if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+            const [a, b] = [...activePointers.values()];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (lastPinchDistance > 0) {
+                cameraDistance = Math.max(minDistance, Math.min(maxDistance, cameraDistance * (lastPinchDistance / d)));
+                updateCameraPosition();
+            }
+            lastPinchDistance = d;
+            return;
+        }
+        if (!isPointerDown) return;
+        const deltaX = e.clientX - previousPointerPosition.x;
+        const deltaY = e.clientY - previousPointerPosition.y;
+
+        cameraAzimuth -= deltaX * 0.005;
+        cameraElevation -= deltaY * 0.005;
+        cameraElevation = Math.max(minElevation, Math.min(maxElevation, cameraElevation));
+
+        previousPointerPosition = { x: e.clientX, y: e.clientY };
+        updateCameraPosition();
+    }
+
+    function onPointerUp(e) {
+        activePointers.delete(e.pointerId);
+        lastPinchDistance = 0;
+        isPointerDown = activePointers.size > 0;
+    }
+
+    function onWheel(e) {
+        e.preventDefault();
+        cameraDistance += e.deltaY * 0.05;
+        cameraDistance = Math.max(minDistance, Math.min(maxDistance, cameraDistance));
+        updateCameraPosition();
+    }
+
+    function onKeyDown(e) {
+        const step = 1.0;
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
+        const right = new THREE.Vector3(-forward.z, 0, forward.x);
+
+        switch (e.key.toLowerCase()) {
+            case 'w': case 'arrowup':
+                target.addScaledVector(forward, step);
+                break;
+            case 's': case 'arrowdown':
+                target.addScaledVector(forward, -step);
+                break;
+            case 'a': case 'arrowleft':
+                target.addScaledVector(right, -step);
+                break;
+            case 'd': case 'arrowright':
+                target.addScaledVector(right, step);
+                break;
+        }
+        updateCameraPosition();
+    }
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+
+    // リサイズ監視
+    if (window.ResizeObserver) {
+        resizeObserver = new ResizeObserver(entries => {
+            for (let entry of entries) {
+                const width = entry.contentRect.width;
+                const height = entry.contentRect.height;
+                if (width > 0 && height > 0) {
+                    camera.aspect = width / height;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(width, height, false);
+                }
+            }
+        });
+        resizeObserver.observe(canvas);
+    }
+
+    // メインループ
+    function animate() {
+        if (!isRunning) return;
+        animationFrameId = requestAnimationFrame(animate);
+
+        const dt = Math.min(clock.getDelta(), 0.1);
+        const elapsedTime = clock.getElapsedTime();
+
+        // アバターの滑走アニメーション (T=24.0秒, 反時計回り: x = a*cos(theta), z = -b*sin(theta))
+        const T = 24.0;
+        const baseTheta = (elapsedTime / T) * (2 * Math.PI);
+
+        avatars.forEach((avatar) => {
+            const theta = baseTheta + avatar.phaseOffset; // 位相差0.22rad（スケート詳細第11章）
+            const x = ellipseA * Math.cos(theta);
+            const z = -ellipseB * Math.sin(theta);
+
+            // 進行方向（接線ベクトル）の計算
+            // dx/dtheta = -a*sin(theta), dz/dtheta = -b*cos(theta)
+            const dx = -ellipseA * Math.sin(theta);
+            const dz = -ellipseB * Math.cos(theta);
+
+            avatar.mesh.position.set(x, 0, z);
+            const angle = Math.atan2(dx, dz);
+            avatar.mesh.rotation.y = angle;
+        });
+
+        // 物理ステップ実行とメッシュ同期
+        if (physicsCore && typeof physicsCore.step === 'function') {
+            physicsCore.step(dt);
+            if (typeof physicsCore.getBodyStates === 'function') {
+                const states = new Map(physicsCore.getBodyStates().map(st => [st.id, st]));
+                physicsMeshes.forEach(item => {
+                    const st = states.get(item.bodyId);
+                    if (st) {
+                        item.mesh.position.set(st.position.x, st.position.y, st.position.z);
+                        item.mesh.quaternion.set(st.rotation.x, st.rotation.y, st.rotation.z, st.rotation.w);
+                    }
+                });
+            }
+        }
+
+        renderer.render(scene, camera);
+
+        // ステータス・FPS計算 (約0.5秒ごと)
+        frameCount++;
+        const now = elapsedTime;
+        if (now - lastStatusTime >= 0.5) {
+            currentFps = Math.round((frameCount / (now - lastStatusTime)));
+            frameCount = 0;
+            lastStatusTime = now;
+
+            if (onStatus) {
+                onStatus({
+                    physicsStatus: physicsCore && typeof physicsCore.getStatus === 'function' ? physicsCore.getStatus() : 'active',
+                    fps: currentFps
+                });
+            }
+        }
+    }
+
+    // パブリックAPI
+    function start() {
+        if (isRunning) return true;
+        isRunning = true;
+        clock.start();
+        lastStatusTime = clock.getElapsedTime();
+        frameCount = 0;
+        animate();
+        return true;
+    }
+
+    function dispose() {
+        isRunning = false;
+        if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+        }
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        canvas.removeEventListener('wheel', onWheel);
+        window.removeEventListener('keydown', onKeyDown);
+
+        if (resizeObserver) {
+            resizeObserver.disconnect();
+        }
+
+        scene.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach(m => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        });
+
+        if (renderer) {
+            renderer.dispose();
+        }
+    }
+
+    function resetBodies() {
+        if (!physicsCore || typeof physicsCore.resetBodies !== 'function') {
+            // physicsCore側にリセット機能がない場合のフォールバックとして設定値から再配置
+            physicsMeshes.forEach(item => {
+                if (typeof physicsCore.setBodyState === 'function') {
+                    physicsCore.setBodyState(item.bodyId, item.config);
+                }
+            });
+            return;
+        }
+        physicsCore.resetBodies();
+    }
+
+    function moveTarget(dx, dz) {
+        target.x += dx;
+        target.z += dz;
+        updateCameraPosition();
+    }
+
+    function resetCamera() {
+        target.set(0, 0, 0);
+        cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 44 : 30;
+        cameraAzimuth = 0;
+        cameraElevation = 1.05;
+        updateCameraPosition();
+    }
+
+    function getListenerPosition() {
+        return {
+            x: camera.position.x,
+            y: camera.position.y,
+            z: camera.position.z
+        };
+    }
+
+    function getState() {
+        return {
+            cameraPosition: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+            target: { x: target.x, y: target.y, z: target.z },
+            avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z }))
+        };
+    }
+
+    return {
+        start,
+        dispose,
+        resetBodies,
+        moveTarget,
+        resetCamera,
+        getListenerPosition,
+        getState
+    };
+}

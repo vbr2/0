@@ -3,10 +3,16 @@ import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
 export class PhysicsCore {
-  constructor(eventBus = null) {
+  constructor(eventBus = null, options = {}) {
     this._eventBus = eventBus;
-    this._status = 'fallback'; // ready | fallback
+    this._loader = options.loader || (() => import('../vendor/rapier/rapier.mjs'));
+    this._timeoutMs = options.timeoutMs ?? 20000; // エンジン詳細第9章
+    this._status = 'idle'; // idle | initializing | ready | fallback
     this._bodies = new Map();
+    this._rapier = null;
+    this._world = null;
+    this._accumulator = 0;
+    this._fixedTimeStep = 1 / 60; // 固定刻み 1/60 秒
 
     attachContracts(this, {
       stableId: 'engine.PhysicsCore',
@@ -23,32 +29,255 @@ export class PhysicsCore {
           handler: ({ id }) => this.removeRigidBody(id),
         },
       },
-      snapshot: () => ({ status: this._status, bodyCount: this._bodies.size }),
-      onDispose: () => this._bodies.clear(),
+      snapshot: () => ({
+        status: this._status,
+        bodyCount: this._bodies.size,
+      }),
+      onDispose: () => {
+        this._bodies.clear();
+        this._world = null;
+        this._rapier = null;
+        this._status = 'idle';
+      },
     });
   }
 
-  initialize() {
-    // Rapier WASM 未同梱環境では静止配置フォールバックへ移行し通知する
-    this._status = 'fallback';
-    const event = {
-      type: 'engine.physics-fallback',
-      sourceId: 'engine.PhysicsCore',
-      reason: 'RAPIER_NOT_BUNDLED',
-    };
-    this._emitDirectEvent(event);
-    this._eventBus?.publish(event);
+  _normalizeVector(val, fallback) {
+    if (!val) return fallback;
+    if (Array.isArray(val)) {
+      return [val[0] ?? fallback[0], val[1] ?? fallback[1], val[2] ?? fallback[2]];
+    }
+    if (typeof val === 'object') {
+      return [val.x ?? fallback[0], val.y ?? fallback[1], val.z ?? fallback[2]];
+    }
+    return fallback;
   }
 
-  step(_deltaTime) {}
+  async initialize() {
+    if (this._status === 'ready' || this._status === 'fallback') {
+      return this._status;
+    }
+
+    this._status = 'initializing';
+
+    try {
+      const timeoutPromise = new Promise((_, reject) =>
+        (() => { const t = setTimeout(() => reject(new Error('Physics initialization timeout')), this._timeoutMs); t.unref?.(); return t; })()
+      );
+
+      const initPromise = (async () => {
+        const RAPIER = await this._loader();
+        if (RAPIER && typeof RAPIER.init === 'function') {
+          await RAPIER.init();
+        }
+        return RAPIER;
+      })();
+
+      const RAPIER = await Promise.race([initPromise, timeoutPromise]);
+
+      if (!RAPIER || !RAPIER.World) {
+        throw new Error('RAPIER module invalid or World not found');
+      }
+
+      this._rapier = RAPIER;
+      // 重力 (0, -9.81, 0)
+      const gravity = new this._rapier.Vector3(0, -9.81, 0);
+      this._world = new this._rapier.World(gravity);
+      this._status = 'ready';
+
+      // 既存定義されたボディを物理ワールドへ反映
+      for (const [id, def] of this._bodies.entries()) {
+        this._createRapierBody(id, def);
+      }
+
+      const event = {
+        type: 'engine.physics-ready',
+        sourceId: 'engine.PhysicsCore',
+      };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+
+      return this._status;
+    } catch (err) {
+      this._status = 'fallback';
+      const event = {
+        type: 'engine.physics-fallback',
+        sourceId: 'engine.PhysicsCore',
+        reason: err?.message || 'RAPIER_INIT_FAILED',
+      };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+
+      return this._status;
+    }
+  }
+
+  addGround({ id, halfExtents, position, friction } = {}) {
+    const bodyId = id || `ground-${this._bodies.size + 1}`;
+    // 摩擦係数既定: 0.02 (氷面用 / エンジン詳細第9章物理属性記法)
+    const def = {
+      type: 'ground',
+      halfExtents: this._normalizeVector(halfExtents, [10, 0.5, 10]),
+      position: this._normalizeVector(position, [0, 0, 0]),
+      friction: friction !== undefined ? friction : 0.02,
+    };
+
+    this._bodies.set(bodyId, def);
+    if (this._status === 'ready' && this._world && this._rapier) {
+      this._createRapierBody(bodyId, def);
+    }
+    return bodyId;
+  }
+
+  addBall({ id, radius, position, restitution, friction, massKg } = {}) {
+    const bodyId = id || `ball-${this._bodies.size + 1}`;
+    // restitution既定0.0, friction既定0.5, massKg既定1.0
+    const def = {
+      type: 'ball',
+      radius: radius || 0.5,
+      position: this._normalizeVector(position, [0, 5, 0]),
+      restitution: restitution !== undefined ? restitution : 0.0,
+      friction: friction !== undefined ? friction : 0.5,
+      massKg: massKg !== undefined ? massKg : 1.0,
+    };
+
+    this._bodies.set(bodyId, def);
+    if (this._status === 'ready' && this._world && this._rapier) {
+      this._createRapierBody(bodyId, def);
+    }
+    return bodyId;
+  }
+
+  addBox({ id, halfExtents, position, restitution, friction, massKg } = {}) {
+    const bodyId = id || `box-${this._bodies.size + 1}`;
+    // restitution既定0.0, friction既定0.5, massKg既定1.0
+    const def = {
+      type: 'box',
+      halfExtents: this._normalizeVector(halfExtents, [0.5, 0.5, 0.5]),
+      position: this._normalizeVector(position, [0, 5, 0]),
+      restitution: restitution !== undefined ? restitution : 0.0,
+      friction: friction !== undefined ? friction : 0.5,
+      massKg: massKg !== undefined ? massKg : 1.0,
+    };
+
+    this._bodies.set(bodyId, def);
+    if (this._status === 'ready' && this._world && this._rapier) {
+      this._createRapierBody(bodyId, def);
+    }
+    return bodyId;
+  }
 
   addRigidBody(definition) {
-    const id = definition?.id || `body-${this._bodies.size + 1}`;
-    this._bodies.set(id, definition);
-    return id;
+    if (!definition) return null;
+    const type = definition.type || 'box';
+    if (type === 'ground') {
+      return this.addGround(definition);
+    } else if (type === 'ball') {
+      return this.addBall(definition);
+    } else {
+      return this.addBox(definition);
+    }
   }
 
   removeRigidBody(id) {
+    const bodyData = this._bodies.get(id);
+    if (bodyData && bodyData._rapierBody && this._world) {
+      this._world.removeRigidBody(bodyData._rapierBody);
+    }
     return this._bodies.delete(id);
+  }
+
+  step(deltaTime) {
+    if (this._status !== 'ready' || !this._world) {
+      return; // fallback時や準備未完了時は無操作
+    }
+
+    const dt = Math.min(Number(deltaTime) || 0, 0.1);
+    this._accumulator += dt;
+
+    while (this._accumulator >= this._fixedTimeStep) {
+      this._world.step();
+      this._accumulator -= this._fixedTimeStep;
+    }
+  }
+
+  getBodyStates() {
+    const states = [];
+    for (const [id, def] of this._bodies.entries()) {
+      if (def._rapierBody && this._status === 'ready') {
+        const pos = def._rapierBody.translation();
+        const rot = def._rapierBody.rotation();
+        states.push({
+          id,
+          position: { x: pos.x, y: pos.y, z: pos.z },
+          rotation: { x: rot.x, y: rot.y, z: rot.z, w: rot.w },
+        });
+      } else {
+        // fallback時、またはRapier未紐付け時は初期配置を静止配置として返す
+        const p = this._normalizeVector(def.position, [0, 0, 0]);
+        states.push({
+          id,
+          position: { x: p[0], y: p[1], z: p[2] },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        });
+      }
+    }
+    return states;
+  }
+
+  resetBodies() {
+    for (const [id, def] of this._bodies.entries()) {
+      if (def._rapierBody && this._status === 'ready') {
+        const p = this._normalizeVector(def.position, [0, 0, 0]);
+        def._rapierBody.setTranslation(new this._rapier.Vector3(p[0], p[1], p[2]), true);
+        def._rapierBody.setLinvel(new this._rapier.Vector3(0, 0, 0), true);
+        def._rapierBody.setAngvel(new this._rapier.Vector3(0, 0, 0), true);
+        def._rapierBody.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      }
+    }
+  }
+
+  getStatus() {
+    return this._status;
+  }
+
+  _createRapierBody(id, def) {
+    if (!this._world || !this._rapier) return;
+
+    let rigidBodyDesc;
+    const p = this._normalizeVector(def.position, [0, 0, 0]);
+    const isFixed = def.type === 'ground';
+
+    if (isFixed) {
+      rigidBodyDesc = this._rapier.RigidBodyDesc.fixed().setTranslation(p[0], p[1], p[2]);
+    } else {
+      const mass = def.massKg !== undefined ? def.massKg : 1.0;
+      rigidBodyDesc = this._rapier.RigidBodyDesc.dynamic()
+        .setTranslation(p[0], p[1], p[2])
+        .setAdditionalMass(mass);
+    }
+
+    const body = this._world.createRigidBody(rigidBodyDesc);
+
+    let colliderDesc;
+    const friction = def.friction !== undefined ? def.friction : (isFixed ? 0.02 : 0.5);
+    const restitution = def.restitution !== undefined ? def.restitution : 0.0;
+
+    if (def.type === 'ground') {
+      const he = this._normalizeVector(def.halfExtents, [10, 0.5, 10]);
+      colliderDesc = this._rapier.ColliderDesc.cuboid(he[0], he[1], he[2]);
+    } else if (def.type === 'ball') {
+      const radius = def.radius || 0.5;
+      colliderDesc = this._rapier.ColliderDesc.ball(radius);
+    } else {
+      const he = this._normalizeVector(def.halfExtents, [0.5, 0.5, 0.5]);
+      colliderDesc = this._rapier.ColliderDesc.cuboid(he[0], he[1], he[2]);
+    }
+
+    colliderDesc.setFriction(friction);
+    colliderDesc.setRestitution(restitution);
+
+    this._world.createCollider(colliderDesc, body);
+    def._rapierBody = body;
   }
 }

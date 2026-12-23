@@ -1,1 +1,10 @@
-{"description":"スケートハブ・オープンワールド初期構成（骨格）。本体実装は未実装。","name":"0","private":true,"scripts":{"start":"node src/main.js","test":"node --test test/skeleton.test.js"},"type":"module"}
+{
+  "description": "スケートハブ・オープンワールド。本体実装第1段階（Three.js氷面・Rapier物理・空間音響8ゾーン骨格）。全エリア未公開。",
+  "name": "0",
+  "private": true,
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/skeleton.test.js test/stage1.test.js"
+  },
+  "type": "module"
+}

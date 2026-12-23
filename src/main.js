@@ -206,6 +206,10 @@ export function createApplication(config = {}) {
     issueTabReporter,
     analyticsReporter,
     llmChatService,
+    physicsCore,
+    spatialAudioEngine,
+    acousticZoneManager,
+    cameraController,
   };
 }
 

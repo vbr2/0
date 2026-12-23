@@ -2,6 +2,7 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
+// MIDIノート番号を周波数に変換するヘルパー関数
 export function midiToFrequency(midiNote) {
   return 440 * Math.pow(2, (Number(midiNote) - 69) / 12);
 }
@@ -12,9 +13,47 @@ export class SpatialAudioEngine {
     this._eventBus = eventBus;
     this._audioCtx = null;
     this._initialized = false;
-    this._listener = { position: { x: 0, y: 1.6, z: 0 }, orientation: { x: 0, y: 0, z: -1 } };
+    this._running = false;
+    
+    // リスナー位置と向き
+    this._listener = {
+      position: { x: 0, y: 1.6, z: 0 },
+      orientation: { x: 0, y: 0, z: -1, upX: 0, upY: 1, upZ: 0 }
+    };
+    
+    // 音源の初期位置
+    this._sourcePosition = { x: 0, y: 0, z: -2 };
+
+    // ゾーンパラメータ（7値: lpHz, hpHz, wet, dry, rt60, delayMs, delayFb）
+    this._zoneParams = {
+      lpHz: 20000,
+      hpHz: 20,
+      wet: 0.2,
+      dry: 0.8,
+      rt60: 1.5,
+      delayMs: 150,
+      delayFb: 0.3
+    };
+
+    // オーディオノード群
+    this._sourceBus = null;
+    this._hpNode = null;
+    this._lpNode = null;
+    this._pannerNode = null;
+    this._dryGainNode = null;
+    this._wetGainNode = null;
+    this._delayNode = null;
+    this._delayFbNode = null;
+    this._convolverNode = null;
+
+    // デモ用オシレーター
+    this._demoOsc1 = null;
+    this._demoOsc2 = null;
+    this._demoGain = null;
+
     this._activeVoices = new Set();
 
+    // コントラクトの適用
     attachContracts(this, {
       stableId: 'engine.SpatialAudioEngine',
       className: 'SpatialAudioEngine',
@@ -25,65 +64,410 @@ export class SpatialAudioEngine {
       },
       snapshot: () => ({
         initialized: this._initialized,
+        running: this._running,
         activeVoices: this._activeVoices.size,
         listenerPosition: { ...this._listener.position },
+        sourcePosition: { ...this._sourcePosition },
+        zoneParams: { ...this._zoneParams },
       }),
-      onDispose: () => this.stopAllNotes(),
+      onDispose: () => {
+        this.stop();
+      },
     });
   }
 
-  initialize(audioContext = null) {
-    if (audioContext) {
-      this._audioCtx = audioContext;
-    } else if (typeof globalThis.AudioContext !== 'undefined') {
-      this._audioCtx = new globalThis.AudioContext();
+  // 直接イベントを発行する内部ヘルパー
+  _emitDirectEvent(event) {
+    if (typeof this._onDirectEvent === 'function') {
+      this._onDirectEvent(event);
     }
+  }
+
+  // 外部からの直接イベント登録用
+  set onDirectEvent(callback) {
+    this._onDirectEvent = callback;
+  }
+
+  // 初期化：AudioContextは作らず、フラグとイベントのみ発行
+  initialize(/* audioContext = null */) {
+    if (this._initialized) return;
     this._initialized = true;
+
     const event = { type: 'engine.audio-initialized', sourceId: 'engine.SpatialAudioEngine' };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
   }
 
-  updateListener(position, orientation) {
-    if (position) this._listener.position = { ...position };
-    if (orientation) this._listener.orientation = { ...orientation };
-    const listener = this._audioCtx?.listener;
-    if (listener?.positionX) {
-      listener.positionX.value = this._listener.position.x;
-      listener.positionY.value = this._listener.position.y;
-      listener.positionZ.value = this._listener.position.z;
+  // ユーザー操作後に呼ぶ：AudioContext生成/resumeとグラフ構築
+  async start() {
+    if (!this._initialized) {
+      this.initialize();
+    }
+    if (this._running) return true;
+
+    try {
+      if (!this._audioCtx) {
+        const AudioCtxClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!AudioCtxClass) return false;
+        this._audioCtx = new AudioCtxClass();
+      }
+
+      if (this._audioCtx.state === 'suspended') {
+        await this._audioCtx.resume();
+      }
+
+      this._buildAudioGraph();
+      this._startDemoSound();
+
+      this._running = true;
+      const event = { type: 'engine.audio-started', sourceId: 'engine.SpatialAudioEngine' };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+
+      return true;
+    } catch (e) {
+      console.error('Failed to start SpatialAudioEngine:', e);
+      return false;
     }
   }
 
+  // 停止：音源停止・グラフ切断・ctx.suspend()
+  async stop() {
+    if (!this._running) return;
+
+    this.stopAllNotes();
+    this._stopDemoSound();
+    this._teardownAudioGraph();
+
+    if (this._audioCtx && this._audioCtx.state === 'running') {
+      try {
+        await this._audioCtx.suspend();
+      } catch (e) {
+        console.error('Failed to suspend AudioContext:', e);
+      }
+    }
+
+    this._running = false;
+    const event = { type: 'engine.audio-stopped', sourceId: 'engine.SpatialAudioEngine' };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+  }
+
+  isRunning() {
+    return this._running && this._audioCtx?.state === 'running';
+  }
+
+  // オーディオグラフの構築
+  _buildAudioGraph() {
+    const ctx = this._audioCtx;
+
+    // ソース合流バス
+    this._sourceBus = ctx.createGain();
+    this._sourceBus.gain.value = 1.0;
+
+    // ハイパス・ローパスフィルタ
+    this._hpNode = ctx.createBiquadFilter();
+    this._hpNode.type = 'highpass';
+    this._hpNode.frequency.value = this._zoneParams.hpHz;
+
+    this._lpNode = ctx.createBiquadFilter();
+    this._lpNode.type = 'lowpass';
+    this._lpNode.frequency.value = this._zoneParams.lpHz;
+
+    // 3D Panner (HRTF, inverse)
+    this._pannerNode = ctx.createPanner();
+    this._pannerNode.panningModel = 'HRTF';
+    this._pannerNode.distanceModel = 'inverse';
+    this._pannerNode.refDistance = 1;
+    this._pannerNode.maxDistance = 10000;
+    this._pannerNode.rolloffFactor = 1;
+    this._updatePannerPosition();
+
+    // Dry / Wet ゲイン
+    this._dryGainNode = ctx.createGain();
+    this._dryGainNode.gain.value = this._zoneParams.dry;
+
+    this._wetGainNode = ctx.createGain();
+    this._wetGainNode.gain.value = this._zoneParams.wet;
+
+    // ディレイ系
+    this._delayNode = ctx.createDelay(5.0);
+    this._delayNode.delayTime.value = this._zoneParams.delayMs / 1000;
+
+    this._delayFbNode = ctx.createGain();
+    this._delayFbNode.gain.value = this._zoneParams.delayFb;
+
+    // コンボルバー（リバーブ）
+    this._convolverNode = ctx.createConvolver();
+    this._updateConvolverIR();
+
+    // ルーティング接続
+    // sourceBus -> hp -> lp -> panner
+    this._sourceBus.connect(this._hpNode);
+    this._hpNode.connect(this._lpNode);
+    this._lpNode.connect(this._pannerNode);
+
+    // panner -> dryGain -> destination
+    this._pannerNode.connect(this._dryGainNode);
+    this._dryGainNode.connect(ctx.destination);
+
+    // panner -> wetGain (リバーブ用) -> destination
+    this._pannerNode.connect(this._convolverNode);
+    this._convolverNode.connect(this._wetGainNode);
+    this._wetGainNode.connect(ctx.destination);
+
+    // panner -> delay -> wetGain (ディレイライン + フィードバック)
+    this._pannerNode.connect(this._delayNode);
+    this._delayNode.connect(this._wetGainNode);
+    this._delayNode.connect(this._delayFbNode);
+    this._delayFbNode.connect(this._delayNode);
+
+    // 初期リスナー位置反映
+    this.updateListener(this._listener.position, this._listener.orientation);
+  }
+
+  // オーディオグラフの破棄・切断
+  _teardownAudioGraph() {
+    try {
+      this._sourceBus?.disconnect();
+      this._hpNode?.disconnect();
+      this._lpNode?.disconnect();
+      this._pannerNode?.disconnect();
+      this._dryGainNode?.disconnect();
+      this._wetGainNode?.disconnect();
+      this._delayNode?.disconnect();
+      this._delayFbNode?.disconnect();
+      this._convolverNode?.disconnect();
+    } catch (e) {
+      // ignore
+    }
+    this._sourceBus = null;
+    this._hpNode = null;
+    this._lpNode = null;
+    this._pannerNode = null;
+    this._dryGainNode = null;
+    this._wetGainNode = null;
+    this._delayNode = null;
+    this._delayFbNode = null;
+    this._convolverNode = null;
+  }
+
+  // 静かな持続音デモ音源の開始
+  _startDemoSound() {
+    if (!this._audioCtx || !this._sourceBus) return;
+    const ctx = this._audioCtx;
+
+    try {
+      this._demoOsc1 = ctx.createOscillator();
+      this._demoOsc2 = ctx.createOscillator();
+      this._demoGain = ctx.createGain();
+
+      // 安定したハーモニーの持続音（例: 220Hz と 330Hz）
+      this._demoOsc1.type = 'sine';
+      this._demoOsc1.frequency.value = 110; // A2
+      this._demoOsc2.type = 'triangle';
+      this._demoOsc2.frequency.value = 220; // A3
+
+      // 音量はごく小さく (0.05程度)
+      this._demoGain.gain.value = 0.05;
+
+      this._demoOsc1.connect(this._demoGain);
+      this._demoOsc2.connect(this._demoGain);
+      this._demoGain.connect(this._sourceBus);
+
+      this._demoOsc1.start();
+      this._demoOsc2.start();
+    } catch (e) {
+      console.error('Failed to start demo sound:', e);
+    }
+  }
+
+  // デモ音源の停止
+  _stopDemoSound() {
+    try {
+      this._demoOsc1?.stop();
+      this._demoOsc1?.disconnect();
+      this._demoOsc2?.stop();
+      this._demoOsc2?.disconnect();
+      this._demoGain?.disconnect();
+    } catch (e) {
+      // ignore
+    }
+    this._demoOsc1 = null;
+    this._demoOsc2 = null;
+    this._demoGain = null;
+  }
+
+  // ゾーンパラメータの設定 (lpHz, hpHz, wet, dry, rt60, delayMs, delayFb)
+  setZoneParams(params) {
+    if (!params) return;
+    this._zoneParams = { ...this._zoneParams, ...params };
+
+    if (!this._running || !this._audioCtx) return;
+
+    const { lpHz, hpHz, wet, dry, rt60, delayMs, delayFb } = this._zoneParams;
+
+    if (this._lpNode) this._lpNode.frequency.setTargetAtTime(lpHz, this._audioCtx.currentTime, 0.05);
+    if (this._hpNode) this._hpNode.frequency.setTargetAtTime(hpHz, this._audioCtx.currentTime, 0.05);
+    if (this._dryGainNode) this._dryGainNode.gain.setTargetAtTime(dry, this._audioCtx.currentTime, 0.05);
+    if (this._wetGainNode) this._wetGainNode.gain.setTargetAtTime(wet, this._audioCtx.currentTime, 0.05);
+    if (this._delayNode) this._delayNode.delayTime.setTargetAtTime(Math.max(0, delayMs / 1000), this._audioCtx.currentTime, 0.05);
+    if (this._delayFbNode) this._delayFbNode.gain.setTargetAtTime(Math.min(0.95, Math.max(0, delayFb)), this._audioCtx.currentTime, 0.05);
+
+    // rt60変更時はIR再生成
+    if (params.rt60 !== undefined) {
+      this._updateConvolverIR();
+    }
+  }
+
+  // rt60秒の減衰ノイズバッファ（最大3秒にクランプ）によるIR生成
+  _updateConvolverIR() {
+    if (!this._audioCtx || !this._convolverNode) return;
+
+    const rt60 = Math.min(3.0, Math.max(0.1, Number(this._zoneParams.rt60) || 1.5));
+    const sampleRate = this._audioCtx.sampleRate;
+    const length = Math.floor(sampleRate * rt60);
+    const impulse = this._audioCtx.createBuffer(2, length, sampleRate);
+    const leftChannel = impulse.getChannelData(0);
+    const rightChannel = impulse.getChannelData(1);
+
+    for (let i = 0; i < length; i++) {
+      const t = i / sampleRate;
+      // 指数関数的に減衰するホワイトノイズ
+      const decay = Math.exp(-6.91 * (t / rt60)); // -60dB = ln(0.001) ≈ -6.91
+      leftChannel[i] = (Math.random() * 2 - 1) * decay;
+      rightChannel[i] = (Math.random() * 2 - 1) * decay;
+    }
+
+    this._convolverNode.buffer = impulse;
+  }
+
+  // 音源位置の設定
+  setSourcePosition(position) {
+    if (position) {
+      this._sourcePosition = { ...this._sourcePosition, ...position };
+      this._updatePannerPosition();
+    }
+  }
+
+  _updatePannerPosition() {
+    if (!this._pannerNode) return;
+    const pos = this._sourcePosition;
+    const panner = this._pannerNode;
+
+    if (panner.positionX) {
+      panner.positionX.value = Number(pos.x || 0);
+      panner.positionY.value = Number(pos.y || 0);
+      panner.positionZ.value = Number(pos.z || 0);
+    } else if (typeof panner.setPosition === 'function') {
+      panner.setPosition(Number(pos.x || 0), Number(pos.y || 0), Number(pos.z || 0));
+    }
+  }
+
+  // リスナー位置・向きの更新
+  updateListener(position, orientation) {
+    if (position) this._listener.position = { ...this._listener.position, ...position };
+    if (orientation) this._listener.orientation = { ...this._listener.orientation, ...orientation };
+
+    const listener = this._audioCtx?.listener;
+    if (!listener) return;
+
+    const pos = this._listener.position;
+    const ori = this._listener.orientation;
+
+    if (listener.positionX) {
+      listener.positionX.value = Number(pos.x || 0);
+      listener.positionY.value = Number(pos.y || 0);
+      listener.positionZ.value = Number(pos.z || 0);
+    } else if (typeof listener.setPosition === 'function') {
+      listener.setPosition(Number(pos.x || 0), Number(pos.y || 0), Number(pos.z || 0));
+    }
+
+    const forwardX = Number(ori.x || 0);
+    const forwardY = Number(ori.y || 0);
+    const forwardZ = Number(ori.z || -1);
+    const upX = Number(ori.upX || 0);
+    const upY = Number(ori.upY || 1);
+    const upZ = Number(ori.upZ || 0);
+
+    if (listener.forwardX) {
+      listener.forwardX.value = forwardX;
+      listener.forwardY.value = forwardY;
+      listener.forwardZ.value = forwardZ;
+      listener.upX.value = upX;
+      listener.upY.value = upY;
+      listener.upZ.value = upZ;
+    } else if (typeof listener.setOrientation === 'function') {
+      listener.setOrientation(forwardX, forwardY, forwardZ, upX, upY, upZ);
+    }
+  }
+
+  // ノートトリガー：出力先を sourceBus へ（未開始時はfalse）
   triggerNote(pitch, velocity = 100, worldPosition = { x: 0, y: 0, z: 0 }) {
-    if (!this._initialized) return false;
+    if (!this._initialized || !this._running || !this._audioCtx || !this._sourceBus) return false;
+
+    const ctx = this._audioCtx;
     const voice = { pitch, stopped: false };
-    if (this._audioCtx?.createOscillator && this._audioCtx?.createGain && this._audioCtx?.createPanner) {
-      const osc = this._audioCtx.createOscillator();
-      const gain = this._audioCtx.createGain();
-      const panner = this._audioCtx.createPanner();
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const panner = ctx.createPanner();
+
       panner.panningModel = 'HRTF';
       panner.distanceModel = 'inverse';
+      panner.refDistance = 1;
+      panner.maxDistance = 10000;
+      panner.rolloffFactor = 1;
+
       if (panner.positionX) {
         panner.positionX.value = Number(worldPosition.x || 0);
         panner.positionY.value = Number(worldPosition.y || 0);
         panner.positionZ.value = Number(worldPosition.z || 0);
+      } else if (typeof panner.setPosition === 'function') {
+        panner.setPosition(Number(worldPosition.x || 0), Number(worldPosition.y || 0), Number(worldPosition.z || 0));
       }
+
       osc.frequency.value = midiToFrequency(pitch);
-      gain.gain.value = Math.min(1, Math.max(0, Number(velocity) / 127)) * 0.25;
+      
+      const velNormalized = Math.min(1, Math.max(0, Number(velocity) / 127));
+      gain.gain.value = velNormalized * 0.25;
+
+      // 接続: osc -> gain -> panner -> sourceBus
       osc.connect(gain);
       gain.connect(panner);
-      panner.connect(this._audioCtx.destination);
-      osc.start?.();
-      voice.stop = () => { osc.stop?.(); osc.disconnect?.(); gain.disconnect?.(); panner.disconnect?.(); };
+      panner.connect(this._sourceBus);
+
+      osc.start();
+
+      voice.stop = () => {
+        if (voice.stopped) return;
+        voice.stopped = true;
+        try {
+          osc.stop();
+          osc.disconnect();
+          gain.disconnect();
+          panner.disconnect();
+        } catch (e) {
+          // ignore
+        }
+      };
+
+      this._activeVoices.add(voice);
+      return true;
+    } catch (e) {
+      console.error('Failed to trigger note:', e);
+      return false;
     }
-    this._activeVoices.add(voice);
-    return true;
   }
 
   stopAllNotes() {
     for (const v of this._activeVoices) {
-      v.stop?.();
+      try {
+        v.stop?.();
+      } catch (e) {
+        // ignore
+      }
     }
     this._activeVoices.clear();
   }
