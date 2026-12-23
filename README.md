@@ -5,7 +5,11 @@
 本体実装第1段階（基盤）として、Three.js によるスケートリンク氷面の3D表示
 （ドラッグ/タッチ回転・ピンチ/ホイールズーム・キー/ボタン移動）、Rapier 物理
 （球・箱の落下と氷面反発、初期化失敗時はフォールバック表示）、空間音響の
-計8ゾーン判定骨格（ボタン操作後に開始）を実装しています。3Dモデル生産は未実装で、
+計8ゾーン判定骨格を実装しています。音は自動再生せず、「音を開始」ボタンを
+押すとリンク中央の音源から確認用チャイム（C5→E5→G5のサイン波、減衰
+エンベロープ付き）が約1.6秒ごとに鳴り、カメラ移動で音量・定位が変化します
+（距離減衰はカメラ距離約30mでも聞こえるよう refDistance=12 /
+rolloffFactor=0.6）。「音を停止」でチャイムも止まります。3Dモデル生産は未実装で、
 各エリアは `src/config/area-registry.json` で全て未公開（`published: false`）のままです。
 Three.js 0.170.0 と Rapier 0.21.0 は `src/vendor/` へ同梱し、版とSHA-256を
 `src/config/libraries.json` に記録しています（CDN不使用）。
@@ -37,11 +41,11 @@ python3 -m http.server 8000  # ブラウザで http://localhost:8000/ を開く
 
 ## 未実装範囲
 
-- 3D表示（Three.js）、物理（Rapier）、空間音響、MIDI入力、P2P同期、LLMチャットの本体
+- MIDI入力、P2P同期、LLMチャットの本体（3D表示・物理・空間音響は第1段階の骨格と確認用チャイムまで）
 - スケート／開拓／店舗エリアのゲーム本体、タイムマシンの時代投影・経年変化
 - モデリング生産（生成エンジン11種、職人、検証ゲートの実判定）とモデル登録・公開
 - 課題報告・アクセス解析・遠隔操作コードの取得（骨格では実取得せず、組み込みフォールバックのみ。署名検証の公開鍵埋め込みと鍵運用手順は未決）
 - ライブラリの読み込み方式・参照URL・版選定（未決のため `engine-config.json` では null）
-- `src/avatar/`、`src/models/`、`src/audio/`、`src/modeling/app/`（ModelingApp 以外）・`core/`・`engines/`・`craft/`、`src/assets/models/`・`scores/` の本体モジュール（空スタブは置かず、次段階で追加）
+- `src/avatar/`、`src/models/`、`src/modeling/app/`（ModelingApp 以外）・`core/`・`engines/`・`craft/`、`src/assets/models/`・`scores/` の本体モジュール（空スタブは置かず、次段階で追加）
 
 秘密情報・トークンは含めません。APIキーは端末側 IndexedDB のみに保存する設計です。

@@ -11,7 +11,16 @@ import {
 } from '../src/audio/acoustic-zones.js';
 import { AcousticZoneManager } from '../src/areas/acoustic-zone-manager.js';
 import { PhysicsCore } from '../src/engine/physics-core.js';
-import { SpatialAudioEngine } from '../src/audio/spatial-audio-engine.js';
+import {
+  SpatialAudioEngine,
+  CHIME_FREQUENCIES_HZ,
+  CHIME_INTERVAL_MS,
+  CHIME_PEAK_GAIN,
+  CHIME_ATTACK_SECONDS,
+  CHIME_DECAY_SECONDS,
+  PANNER_REF_DISTANCE,
+  PANNER_ROLLOFF_FACTOR,
+} from '../src/audio/spatial-audio-engine.js';
 
 test('8ゾーン判定（店舗5ゾーンは1階・2階共用）', () => {
   assert.equal(ACOUSTIC_ZONE_IDS.length, 8);
@@ -92,4 +101,216 @@ test('空間音響は初期化だけでは開始しない（自動再生なし�
   const engine = new SpatialAudioEngine(null, null);
   engine.initialize();
   assert.equal(engine.isRunning(), false);
+});
+
+// --- 空間音響チャイム用モック AudioContext ---
+class MockAudioParam {
+  constructor(value = 0) {
+    this.value = value;
+    this.calls = [];
+  }
+  setValueAtTime(value, time) { this.calls.push(['setValueAtTime', value, time]); this.value = value; }
+  linearRampToValueAtTime(value, time) { this.calls.push(['linearRampToValueAtTime', value, time]); }
+  exponentialRampToValueAtTime(value, time) { this.calls.push(['exponentialRampToValueAtTime', value, time]); }
+  setTargetAtTime(value, time, tc) { this.calls.push(['setTargetAtTime', value, time, tc]); this.value = value; }
+}
+class MockNode {
+  constructor() {
+    this.connections = [];
+    this.disconnected = false;
+  }
+  connect(node) { this.connections.push(node); }
+  disconnect() { this.disconnected = true; }
+}
+class MockOscillator extends MockNode {
+  constructor() {
+    super();
+    this.type = 'sine';
+    this.frequency = new MockAudioParam(440);
+    this.startCalls = [];
+    this.stopCalls = [];
+    this.onended = null;
+  }
+  start(when) { this.startCalls.push(when); }
+  stop(when) { this.stopCalls.push(when); }
+}
+class MockGain extends MockNode {
+  constructor() { super(); this.gain = new MockAudioParam(1); }
+}
+class MockPanner extends MockNode {
+  constructor() {
+    super();
+    this.positionX = new MockAudioParam(0);
+    this.positionY = new MockAudioParam(0);
+    this.positionZ = new MockAudioParam(0);
+  }
+}
+function createMockAudioContextClass(initialState) {
+  const instances = [];
+  class MockAudioContext {
+    constructor() {
+      this.state = initialState;
+      this.currentTime = 10;
+      this.sampleRate = 48000;
+      this.destination = new MockNode();
+      this.listener = {
+        positionX: new MockAudioParam(0), positionY: new MockAudioParam(0), positionZ: new MockAudioParam(0),
+        forwardX: new MockAudioParam(0), forwardY: new MockAudioParam(0), forwardZ: new MockAudioParam(-1),
+        upX: new MockAudioParam(0), upY: new MockAudioParam(1), upZ: new MockAudioParam(0),
+      };
+      this.oscillators = [];
+      this.gains = [];
+      this.panners = [];
+      this.resumeCalls = 0;
+      this.suspendCalls = 0;
+      instances.push(this);
+    }
+    async resume() { this.resumeCalls += 1; this.state = 'running'; }
+    async suspend() { this.suspendCalls += 1; this.state = 'suspended'; }
+    createGain() { const n = new MockGain(); this.gains.push(n); return n; }
+    createOscillator() { const n = new MockOscillator(); this.oscillators.push(n); return n; }
+    createPanner() { const n = new MockPanner(); this.panners.push(n); return n; }
+    createBiquadFilter() { const n = new MockNode(); n.type = ''; n.frequency = new MockAudioParam(0); return n; }
+    createDelay() { const n = new MockNode(); n.delayTime = new MockAudioParam(0); return n; }
+    createConvolver() { const n = new MockNode(); n.buffer = null; return n; }
+    createBuffer(channels, length) {
+      return { getChannelData: () => new Float32Array(length) };
+    }
+  }
+  return { MockAudioContext, instances };
+}
+// AudioContext とタイマーを差し替え、後始末関数と観測用オブジェクトを返す
+function installAudioMocks(initialState) {
+  const { MockAudioContext, instances } = createMockAudioContextClass(initialState);
+  const timers = { callback: null, intervalMs: null, setCalls: 0, clearedIds: [] };
+  const saved = {
+    AudioContext: globalThis.AudioContext,
+    setInterval: globalThis.setInterval,
+    clearInterval: globalThis.clearInterval,
+  };
+  globalThis.AudioContext = MockAudioContext;
+  globalThis.setInterval = (cb, ms) => {
+    timers.callback = cb;
+    timers.intervalMs = ms;
+    timers.setCalls += 1;
+    return 4242;
+  };
+  globalThis.clearInterval = (id) => { timers.clearedIds.push(id); };
+  const restore = () => {
+    if (saved.AudioContext === undefined) delete globalThis.AudioContext;
+    else globalThis.AudioContext = saved.AudioContext;
+    globalThis.setInterval = saved.setInterval;
+    globalThis.clearInterval = saved.clearInterval;
+  };
+  return { instances, timers, restore };
+}
+
+test('チャイムと距離減衰の定数がカメラ距離でも聞こえる水準', () => {
+  assert.deepEqual([...CHIME_FREQUENCIES_HZ], [523.25, 659.25, 783.99]); // C5→E5→G5
+  assert.equal(CHIME_INTERVAL_MS, 1600);
+  assert.equal(CHIME_PEAK_GAIN, 0.25);
+  assert.equal(PANNER_REF_DISTANCE, 12);
+  assert.equal(PANNER_ROLLOFF_FACTOR, 0.6);
+  // 逆距離減衰: ref / (ref + rolloff * (距離 - ref))
+  const attenuation = (d) => PANNER_REF_DISTANCE
+    / (PANNER_REF_DISTANCE + PANNER_ROLLOFF_FACTOR * (d - PANNER_REF_DISTANCE));
+  assert.ok(Math.abs(attenuation(29.5) - 0.5333) < 0.001, `attenuation=${attenuation(29.5)}`);
+  assert.ok(CHIME_PEAK_GAIN * attenuation(29.5) > 0.1); // ピーク約0.133（約-17.5dBFS）
+  assert.ok(CHIME_PEAK_GAIN * attenuation(43.5) > 0.09); // 縦長時も約0.097
+});
+
+test('空間音響は初期化だけではAudioContextもチャイムも作らない', () => {
+  const { instances, timers, restore } = installAudioMocks('suspended');
+  try {
+    const engine = new SpatialAudioEngine(null, null);
+    engine.initialize();
+    assert.equal(engine.isRunning(), false);
+    assert.equal(instances.length, 0);
+    assert.equal(timers.setCalls, 0);
+  } finally {
+    restore();
+  }
+});
+
+test('startでチャイムがC5→E5→G5とスケジュールされstopで止まる', async () => {
+  for (const initialState of ['suspended', 'interrupted']) {
+    const { instances, timers, restore } = installAudioMocks(initialState);
+    try {
+      const engine = new SpatialAudioEngine(null, null);
+      engine.initialize();
+      assert.equal(await engine.start(), true, initialState);
+      const ctx = instances[0];
+      // suspended / interrupted のどちらでも resume される（iOS対応）
+      assert.equal(ctx.resumeCalls, 1, initialState);
+      assert.equal(ctx.state, 'running');
+      assert.equal(engine.isRunning(), true);
+
+      // 距離減衰定数がメインパナーに効いている
+      assert.equal(engine._pannerNode.refDistance, PANNER_REF_DISTANCE);
+      assert.equal(engine._pannerNode.rolloffFactor, PANNER_ROLLOFF_FACTOR);
+
+      // 最初の音（C5）がすぐスケジュールされ、タイマーは約1.6秒間隔
+      assert.equal(timers.intervalMs, CHIME_INTERVAL_MS);
+      assert.equal(ctx.oscillators.length, 1);
+      const first = ctx.oscillators[0];
+      assert.equal(first.type, 'sine');
+      assert.equal(first.frequency.value, 523.25);
+      assert.deepEqual(first.startCalls, [ctx.currentTime]);
+      assert.deepEqual(first.stopCalls, [ctx.currentTime + CHIME_DECAY_SECONDS + 0.05]);
+      // 減衰エンベロープ: 0 → ピーク0.25 → 0.0001
+      const chimeGain = first.connections[0];
+      assert.deepEqual(chimeGain.gain.calls, [
+        ['setValueAtTime', 0, ctx.currentTime],
+        ['linearRampToValueAtTime', CHIME_PEAK_GAIN, ctx.currentTime + CHIME_ATTACK_SECONDS],
+        ['exponentialRampToValueAtTime', 0.0001, ctx.currentTime + CHIME_DECAY_SECONDS],
+      ]);
+      // sourceBus 経由（ゾーンパラメータと定位が効く経路）
+      assert.deepEqual(chimeGain.connections, [engine._sourceBus]);
+
+      // タイマー発火で E5 → G5 → C5 と順に鳴る
+      timers.callback();
+      timers.callback();
+      timers.callback();
+      assert.deepEqual(
+        ctx.oscillators.map((o) => o.frequency.value),
+        [523.25, 659.25, 783.99, 523.25],
+      );
+      assert.ok(ctx.oscillators.every((o) => o.type === 'sine'));
+
+      // triggerNote 側のパナーも同じ距離減衰定数を使う
+      assert.equal(engine.triggerNote(69, 100, { x: 0, y: 1, z: 0 }), true);
+      const notePanner = ctx.panners[ctx.panners.length - 1];
+      assert.equal(notePanner.refDistance, PANNER_REF_DISTANCE);
+      assert.equal(notePanner.rolloffFactor, PANNER_ROLLOFF_FACTOR);
+
+      // 割り込み後の再startは resume のみで、チャイムを二重に始めない
+      ctx.state = 'interrupted';
+      const oscCount = ctx.oscillators.length;
+      assert.equal(await engine.start(), true);
+      assert.equal(ctx.resumeCalls, 2);
+      assert.equal(timers.setCalls, 1);
+      assert.equal(ctx.oscillators.length, oscCount);
+
+      // stopでタイマーと鳴動中のチャイムが止まり、以後スケジュールされない
+      await engine.stop();
+      assert.deepEqual(timers.clearedIds, [4242]);
+      assert.equal(engine.isRunning(), false);
+      assert.equal(ctx.suspendCalls, 1);
+      const chimeOscs = ctx.oscillators.slice(0, 4);
+      assert.ok(chimeOscs.every((o) => o.stopCalls.includes(undefined) && o.disconnected));
+      const afterStop = ctx.oscillators.length;
+      timers.callback();
+      assert.equal(ctx.oscillators.length, afterStop);
+
+      // 停止後の再startでチャイムが最初（C5）から再開する
+      assert.equal(await engine.start(), true);
+      assert.equal(timers.setCalls, 2);
+      assert.equal(ctx.oscillators.length, afterStop + 1);
+      assert.equal(ctx.oscillators[ctx.oscillators.length - 1].frequency.value, 523.25);
+      await engine.stop();
+      assert.deepEqual(timers.clearedIds, [4242, 4242]);
+    } finally {
+      restore();
+    }
+  }
 });

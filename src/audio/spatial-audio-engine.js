@@ -7,6 +7,22 @@ export function midiToFrequency(midiNote) {
   return 440 * Math.pow(2, (Number(midiNote) - 69) / 12);
 }
 
+// 確認用チャイム（C5→E5→G5）。リンク中央の音源位置から鳴らし、
+// sourceBus 経由でゾーンパラメータ（dry/wet/フィルタ）と定位を効かせる。
+export const CHIME_FREQUENCIES_HZ = Object.freeze([523.25, 659.25, 783.99]);
+export const CHIME_INTERVAL_MS = 1600;
+export const CHIME_PEAK_GAIN = 0.25;
+export const CHIME_ATTACK_SECONDS = 0.02;
+export const CHIME_DECAY_SECONDS = 1.4;
+
+// PannerNode の距離減衰。リスナー（カメラ）は音源から約30m離れるため、
+// refDistance=1 / rolloffFactor=1 では約0.034倍まで落ちて聞こえなかった。
+// refDistance=12 / rolloffFactor=0.6 では約29.5mで約0.53倍、縦長時の
+// 約43.5mでも約0.39倍に収まり、移動による音量・定位の変化は残る。
+export const PANNER_REF_DISTANCE = 12;
+export const PANNER_ROLLOFF_FACTOR = 0.6;
+export const PANNER_MAX_DISTANCE = 10000;
+
 export class SpatialAudioEngine {
   constructor(cameraController = null, eventBus = null) {
     this._cameraController = cameraController;
@@ -46,10 +62,10 @@ export class SpatialAudioEngine {
     this._delayFbNode = null;
     this._convolverNode = null;
 
-    // デモ用オシレーター
-    this._demoOsc1 = null;
-    this._demoOsc2 = null;
-    this._demoGain = null;
+    // 確認用チャイムのタイマーと鳴動中のボイス
+    this._chimeTimer = null;
+    this._chimeIndex = 0;
+    this._chimeVoices = new Set();
 
     this._activeVoices = new Set();
 
@@ -103,8 +119,6 @@ export class SpatialAudioEngine {
     if (!this._initialized) {
       this.initialize();
     }
-    if (this._running) return true;
-
     try {
       if (!this._audioCtx) {
         const AudioCtxClass = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -112,12 +126,16 @@ export class SpatialAudioEngine {
         this._audioCtx = new AudioCtxClass();
       }
 
-      if (this._audioCtx.state === 'suspended') {
-        await this._audioCtx.resume();
+      // iOS では suspended のほか interrupted でも止まるため、running 以外は
+      // すべて resume する。開始済みでも割り込み後に再開できるよう、
+      // _running の早期リターンより前に行う。
+      if (this._audioCtx.state !== 'running') {
+        await this._audioCtx.resume?.();
       }
+      if (this._running && this._sourceBus) return true;
 
       this._buildAudioGraph();
-      this._startDemoSound();
+      this._startChime();
 
       this._running = true;
       const event = { type: 'engine.audio-started', sourceId: 'engine.SpatialAudioEngine' };
@@ -133,10 +151,11 @@ export class SpatialAudioEngine {
 
   // 停止：音源停止・グラフ切断・ctx.suspend()
   async stop() {
+    // チャイムのタイマーは suspend を待たず即座に止める
+    this._stopChime();
     if (!this._running) return;
 
     this.stopAllNotes();
-    this._stopDemoSound();
     this._teardownAudioGraph();
 
     if (this._audioCtx && this._audioCtx.state === 'running') {
@@ -178,9 +197,9 @@ export class SpatialAudioEngine {
     this._pannerNode = ctx.createPanner();
     this._pannerNode.panningModel = 'HRTF';
     this._pannerNode.distanceModel = 'inverse';
-    this._pannerNode.refDistance = 1;
-    this._pannerNode.maxDistance = 10000;
-    this._pannerNode.rolloffFactor = 1;
+    this._pannerNode.refDistance = PANNER_REF_DISTANCE;
+    this._pannerNode.maxDistance = PANNER_MAX_DISTANCE;
+    this._pannerNode.rolloffFactor = PANNER_ROLLOFF_FACTOR;
     this._updatePannerPosition();
 
     // Dry / Wet ゲイン
@@ -252,50 +271,87 @@ export class SpatialAudioEngine {
     this._convolverNode = null;
   }
 
-  // 静かな持続音デモ音源の開始
-  _startDemoSound() {
+  // 確認用チャイムの開始：最初の音をすぐ鳴らし、以後は一定間隔で繰り返す。
+  // 音源位置は _pannerNode（setSourcePosition）側で決まるため、ここでは
+  // sourceBus へ流すだけで定位とゾーンパラメータが効く。
+  _startChime() {
+    if (!this._audioCtx || !this._sourceBus || this._chimeTimer != null) return;
+    this._chimeIndex = 0;
+    this._scheduleChimeNote();
+    this._chimeTimer = globalThis.setInterval(
+      () => this._scheduleChimeNote(),
+      CHIME_INTERVAL_MS,
+    );
+  }
+
+  // チャイム1音（柔らかいサイン波＋減衰エンベロープ）のスケジュール
+  _scheduleChimeNote() {
     if (!this._audioCtx || !this._sourceBus) return;
     const ctx = this._audioCtx;
+    const frequency = CHIME_FREQUENCIES_HZ[this._chimeIndex % CHIME_FREQUENCIES_HZ.length];
+    this._chimeIndex += 1;
 
     try {
-      this._demoOsc1 = ctx.createOscillator();
-      this._demoOsc2 = ctx.createOscillator();
-      this._demoGain = ctx.createGain();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = frequency;
 
-      // 安定したハーモニーの持続音（例: 220Hz と 330Hz）
-      this._demoOsc1.type = 'sine';
-      this._demoOsc1.frequency.value = 110; // A2
-      this._demoOsc2.type = 'triangle';
-      this._demoOsc2.frequency.value = 220; // A3
+      const now = ctx.currentTime;
+      const param = gain.gain;
+      if (typeof param.setValueAtTime === 'function'
+        && typeof param.linearRampToValueAtTime === 'function'
+        && typeof param.exponentialRampToValueAtTime === 'function') {
+        param.setValueAtTime(0, now);
+        param.linearRampToValueAtTime(CHIME_PEAK_GAIN, now + CHIME_ATTACK_SECONDS);
+        param.exponentialRampToValueAtTime(0.0001, now + CHIME_DECAY_SECONDS);
+      } else {
+        param.value = CHIME_PEAK_GAIN;
+      }
 
-      // 音量はごく小さく (0.05程度)
-      this._demoGain.gain.value = 0.05;
+      osc.connect(gain);
+      gain.connect(this._sourceBus);
 
-      this._demoOsc1.connect(this._demoGain);
-      this._demoOsc2.connect(this._demoGain);
-      this._demoGain.connect(this._sourceBus);
+      const voice = { osc, gain };
+      this._chimeVoices.add(voice);
+      osc.onended = () => {
+        this._chimeVoices.delete(voice);
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch (e) {
+          // ignore
+        }
+      };
 
-      this._demoOsc1.start();
-      this._demoOsc2.start();
+      osc.start(now);
+      osc.stop(now + CHIME_DECAY_SECONDS + 0.05);
     } catch (e) {
-      console.error('Failed to start demo sound:', e);
+      console.error('Failed to schedule chime note:', e);
     }
   }
 
-  // デモ音源の停止
-  _stopDemoSound() {
-    try {
-      this._demoOsc1?.stop();
-      this._demoOsc1?.disconnect();
-      this._demoOsc2?.stop();
-      this._demoOsc2?.disconnect();
-      this._demoGain?.disconnect();
-    } catch (e) {
-      // ignore
+  // チャイムの停止：タイマーと鳴動中のボイスを止める
+  _stopChime() {
+    if (this._chimeTimer != null) {
+      globalThis.clearInterval(this._chimeTimer);
+      this._chimeTimer = null;
     }
-    this._demoOsc1 = null;
-    this._demoOsc2 = null;
-    this._demoGain = null;
+    this._chimeIndex = 0;
+    for (const voice of this._chimeVoices) {
+      try {
+        voice.osc.stop();
+      } catch (e) {
+        // ignore（既に停止済みなど）
+      }
+      try {
+        voice.osc.disconnect();
+        voice.gain.disconnect();
+      } catch (e) {
+        // ignore
+      }
+    }
+    this._chimeVoices.clear();
   }
 
   // ゾーンパラメータの設定 (lpHz, hpHz, wet, dry, rt60, delayMs, delayFb)
@@ -416,9 +472,9 @@ export class SpatialAudioEngine {
 
       panner.panningModel = 'HRTF';
       panner.distanceModel = 'inverse';
-      panner.refDistance = 1;
-      panner.maxDistance = 10000;
-      panner.rolloffFactor = 1;
+      panner.refDistance = PANNER_REF_DISTANCE;
+      panner.maxDistance = PANNER_MAX_DISTANCE;
+      panner.rolloffFactor = PANNER_ROLLOFF_FACTOR;
 
       if (panner.positionX) {
         panner.positionX.value = Number(worldPosition.x || 0);
