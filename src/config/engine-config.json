@@ -1,6 +1,10 @@
 {
   "version": 1,
   "note": "骨格段階の設定雛形。ライブラリの読み込み方式・参照URL・版選定は未決（ゲームエンジン データベース設計書 §3.4）のため null とする。",
+  "remoteCode": {
+    "endpoint": "https://script.google.com/macros/s/AKfycbxTaeJBfkCJo1o3wj9euCbE4iVM-vU3tBFjlsMtqPXBtk0KvgT1SzpyqOCYEmA8m_6KWA/exec",
+    "note": "GAS Webアプリの入口一点URL。コード取得・課題追記・解析追記・healthを同一URLで受ける。スプレッドシートIDはGAS側にのみ置き、ここへは置かない。"
+  },
   "libraries": {
     "three": {
       "url": null,
