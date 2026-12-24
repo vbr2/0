@@ -130,8 +130,9 @@ export class TimeMachineService {
 
     if (input.speed != null && this._targetYear == null) {
       this._vehicle.speed = Number(input.speed) || 0;
+      if (dt > 0) this._vehicle.updateDoors(dt);
     } else if (dt > 0) {
-      this._vehicle.update(dt, { throttle, brake });
+      this._vehicle.update(dt, { throttle, brake, steer: input.steer });
     }
 
     const speed = this._vehicle.speed;
@@ -155,6 +156,19 @@ export class TimeMachineService {
   }
 
   update(deltaTime) { return this.updateLocalVehicle({}, deltaTime); }
+
+  // バタフライドア開閉（停車時のみ開く。発進時は自動閉鎖後に発進）。
+  toggleDoors() {
+    const res = this._vehicle.toggleDoors();
+    this._lastMessage = res.ok ? '' : res.message;
+    return res;
+  }
+
+  setDoorTarget(open, side = 'both') {
+    const res = this._vehicle.setDoorTarget(open, side);
+    this._lastMessage = res.ok ? '' : res.message;
+    return res;
+  }
 
   _commitYear(force) {
     const nextYear = Math.trunc(clampYear(this._exactYear));

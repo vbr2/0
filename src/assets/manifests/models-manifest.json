@@ -1,5 +1,5 @@
 {
-  "version": "4",
+  "version": "5",
   "models": [
     {
       "modelId": "skate-tree",
@@ -89,6 +89,23 @@
         "approver": "Bacon",
         "score": 4.0,
         "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
+      }
+    },
+    {
+      "modelId": "sports-car",
+      "name": "スポーツカー（一体成形・バタフライドア）",
+      "type": "vehicle",
+      "areaId": "skate",
+      "definition": "src/assets/models/sports-car.json",
+      "triangles": 116676,
+      "createdYear": null,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-24",
+        "approver": "Bacon",
+        "score": 4.5,
+        "note": "一体成形方式で承認"
       }
     }
   ]

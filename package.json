@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第4段階＋モデリングエンジン部品リスト生成器（屋根プリズム拡張含む）。全エリア未公開。",
+  "description": "スケートハブ・オープンワールド。本体実装第4段階＋承認モデル登録（ツリー・しまなみ・日本建築・道路・スポーツカー一体成形）。全エリア未公開。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js test/sea-flicker-road-terminus.test.js test/japanese-building-model.test.js test/japanese-building-registration.test.js test/road-registration.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js test/sea-flicker-road-terminus.test.js test/japanese-building-model.test.js test/japanese-building-registration.test.js test/road-registration.test.js test/sports-car-registration.test.js"
   },
   "type": "module"
 }

@@ -35,6 +35,13 @@ export const VEHICLE_MAX_SPEED_MPS = 15.0; // 開発用暫定値（高速帯飽�
 export const VEHICLE_ACCEL_MPS2 = 6.0; // 開発用暫定値
 export const VEHICLE_BRAKE_MPS2 = 10.0; // 開発用暫定値
 export const VEHICLE_DRAG_MPS2 = 2.0; // 開発用暫定値（入力なし時の自然減速）
+// スポーツカー承認登録（2026-12-24、評点4.5・一体成形方式）の初期確定値。
+export const VEHICLE_PARKING = { x: -18, y: 0, z: 25.5, heading: 'east' };
+export const VEHICLE_WHEEL_RADIUS_M = 0.34;
+export const VEHICLE_STEER_MAX_RAD = 0.45;
+export const DOOR_OPEN_SEC = 1.8;
+export const DOOR_CLOSE_SEC = 1.5;
+export const DOOR_OPEN_MAX_SPEED_MPS = 0.5; // 停車時のみ開閉（0.5m/s以上では開けない）
 const LANE_OFFSET_M = 1.5; // 2車線の車線中心（道路幅6.0mの1/4）
 
 export class VehicleController {
@@ -58,10 +65,46 @@ export class VehicleController {
   }
 
   reset() {
-    // 駐車位置 (16, 0, +24) 東向き（スケート詳細12.2節の初期確定配置）
-    this.x = 16;
+    // 駐車位置は西側平坦部X=-18・東向き・Z=25.5を初期確定値として採用
+    // （2026-12-24スポーツカー承認登録。旧・橋西端X=16配置を置き換える）。
+    this.x = VEHICLE_PARKING.x;
     this.direction = 1; // +1 東向き / -1 西向き（転回部で反転）
     this.speed = 0; // 進行方向への速度 m/s（前進が正・後退が負）
+    this.travelDistanceM = 0; // 前進方向の累積走行距離（車輪回転用、同期対象外）
+    this.steerRad = 0; // 前輪操舵角（表示用、直線道路のため進路は変えない）
+    this.doorOpen = { left: 0, right: 0 }; // バタフライドア開度0..1
+    this.doorTarget = { left: 0, right: 0 };
+  }
+
+  get doorsClosed() {
+    return this.doorOpen.left <= 0 && this.doorOpen.right <= 0
+      && this.doorTarget.left <= 0 && this.doorTarget.right <= 0;
+  }
+
+  // ドア開閉要求。開くのは停車時（速度0.5m/s未満）のみ。
+  setDoorTarget(open, side = 'both') {
+    const target = open ? 1 : 0;
+    if (target === 1 && Math.abs(this.speed) >= DOOR_OPEN_MAX_SPEED_MPS) {
+      return { ok: false, reason: 'moving', message: '走行中はドアを開けられません（停車してください）。' };
+    }
+    if (side === 'both' || side === 'left') this.doorTarget.left = target;
+    if (side === 'both' || side === 'right') this.doorTarget.right = target;
+    return { ok: true, doorTarget: { ...this.doorTarget } };
+  }
+
+  toggleDoors() {
+    const opening = this.doorTarget.left <= 0 && this.doorTarget.right <= 0;
+    return this.setDoorTarget(opening, 'both');
+  }
+
+  updateDoors(dt) {
+    for (const side of ['left', 'right']) {
+      const cur = this.doorOpen[side];
+      const target = this.doorTarget[side];
+      if (cur === target) continue;
+      const rate = dt / (target > cur ? DOOR_OPEN_SEC : DOOR_CLOSE_SEC);
+      this.doorOpen[side] = target > cur ? Math.min(target, cur + rate) : Math.max(target, cur - rate);
+    }
   }
 
   get position() {
@@ -72,11 +115,27 @@ export class VehicleController {
     return this.direction > 0 ? 0 : Math.PI;
   }
 
-  // input: { throttle: -1..1（前進/後退）, brake: boolean }
+  // input: { throttle: -1..1（前進/後退）, brake: boolean, steer: -1..1 }
   update(dtSec, input = {}) {
     const dt = Math.min(0.25, Math.max(0, Number(dtSec) || 0));
     if (dt === 0) return this.getState();
-    const throttle = Math.max(-1, Math.min(1, Number(input.throttle) || 0));
+    let throttle = Math.max(-1, Math.min(1, Number(input.throttle) || 0));
+    // ドア開放中は発進しない。発進操作時は自動で閉鎖完了してから発進する。
+    if (throttle !== 0 && !this.doorsClosed) {
+      this.doorTarget.left = 0;
+      this.doorTarget.right = 0;
+      throttle = 0;
+    }
+    this.updateDoors(dt);
+    if (this.doorOpen.left > 0 || this.doorOpen.right > 0) throttle = 0;
+    // 前輪操舵（表示用）。入力が無ければ中立へ戻る。
+    if (input.steer != null) {
+      const steer = Math.max(-1, Math.min(1, Number(input.steer) || 0));
+      this.steerRad = steer * VEHICLE_STEER_MAX_RAD;
+    } else if (this.steerRad !== 0) {
+      const dec = VEHICLE_STEER_MAX_RAD * dt / 0.4;
+      this.steerRad = Math.abs(this.steerRad) <= dec ? 0 : this.steerRad - Math.sign(this.steerRad) * dec;
+    }
     if (input.brake) {
       const dec = VEHICLE_BRAKE_MPS2 * dt;
       this.speed = Math.abs(this.speed) <= dec ? 0 : this.speed - Math.sign(this.speed) * dec;
@@ -87,6 +146,7 @@ export class VehicleController {
       this.speed = Math.abs(this.speed) <= dec ? 0 : this.speed - Math.sign(this.speed) * dec;
     }
     this.speed = Math.max(-VEHICLE_MAX_SPEED_MPS, Math.min(VEHICLE_MAX_SPEED_MPS, this.speed));
+    this.travelDistanceM += this.speed * dt;
     this.x += this.direction * this.speed * dt;
     // 転回部（両端）で向きを変える骨格。後退で端に達した場合も反転する。
     if (this.x > this.xMax) {
@@ -112,6 +172,12 @@ export class VehicleController {
       speedMps: this.speed,
       bridgeAvailable: this.bridgeAvailable,
       roadSlope: roadSlopeAt(this.x, this.bridgeAvailable),
+      travelDistanceM: this.travelDistanceM,
+      wheelSpinRad: -this.travelDistanceM / VEHICLE_WHEEL_RADIUS_M,
+      steerRad: this.steerRad,
+      doorOpen: { ...this.doorOpen },
+      doorTarget: { ...this.doorTarget },
+      doorsClosed: this.doorsClosed,
     };
   }
 }

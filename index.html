@@ -122,6 +122,13 @@
         <button id="btn-car-reverse" class="secondary">後退（減速・逆行）</button>
         <button id="btn-car-brake" class="secondary">ブレーキ</button>
         <button id="btn-car-stop" class="secondary">停止</button>
+        <button id="btn-car-door" class="secondary">バタフライドア開閉</button>
+      </div>
+      <div class="row">
+        <span class="muted">前輪操舵:</span>
+        <button id="btn-car-steer-left" class="secondary">左</button>
+        <button id="btn-car-steer-center" class="secondary">中立</button>
+        <button id="btn-car-steer-right" class="secondary">右</button>
       </div>
       <div class="row">
         <input id="tm-target-year" type="text" inputmode="numeric" placeholder="目標年（例: 1800 / -500 / 2500）" style="flex:1" />
@@ -765,6 +772,7 @@
     const tm = app.timeMachineService;
     let carThrottle = 0;
     let carBrake = false;
+    let carSteer = 0;
     const encounteredIds = new Set();
     function refreshUnlock() {
       const devMode = document.getElementById('dev-entry').checked;
@@ -817,6 +825,7 @@
       const bandLabel = { dwell: '滞留帯・西暦は進みません', slow: '緩速帯・1年/秒', high: '高速帯' }[v.speedBand];
       document.getElementById('tm-vehicle').textContent =
         `速度 ${v.speedMps.toFixed(1)} m/s（${bandLabel} / 西暦進行 ${v.yearRate.toFixed(1)} 年/秒）位置 x=${v.position.x.toFixed(0)}` +
+        ` / ドア開度 ${Math.round(Math.max(v.doorOpen?.left || 0, v.doorOpen?.right || 0) * 100)}%` +
         (v.targetYear != null ? ` / 目標 ${formatYear(v.targetYear)} へ走行中` : '');
       if (v.message) document.getElementById('tm-msg').textContent = v.message;
       const fade = document.getElementById('era-fade');
@@ -826,9 +835,11 @@
     }
     setInterval(() => {
       const before = tm.getCurrentYear();
-      tm.updateLocalVehicle({ throttle: carThrottle, brake: carBrake }, 0.1);
-      if (carThrottle !== 0 || carBrake || tm.getVehicleState().targetYear != null
-          || tm.getVehicleState().fadeRemainingSec > 0 || Math.abs(tm.getVehicleState().speedMps) > 0) {
+      tm.updateLocalVehicle({ throttle: carThrottle, brake: carBrake, steer: carSteer }, 0.1);
+      const vehicleNow = tm.getVehicleState();
+      if (carThrottle !== 0 || carBrake || vehicleNow.targetYear != null
+          || vehicleNow.fadeRemainingSec > 0 || Math.abs(vehicleNow.speedMps) > 0
+          || !vehicleNow.doorsClosed || vehicleNow.doorOpen.left > 0 || vehicleNow.doorOpen.right > 0) {
         refreshVehicleUi();
         if (tm.getCurrentYear() !== before) { refreshEra(); render(); }
       }
@@ -837,6 +848,16 @@
     document.getElementById('btn-car-reverse').onclick = () => { carThrottle = -1; carBrake = false; refreshUnlock(); };
     document.getElementById('btn-car-brake').onclick = () => { carThrottle = 0; carBrake = true; };
     document.getElementById('btn-car-stop').onclick = () => { carThrottle = 0; carBrake = false; tm.updateLocalVehicle({ brake: true }, 0.1); refreshVehicleUi(); };
+    document.getElementById('btn-car-door').onclick = () => {
+      const res = tm.toggleDoors();
+      document.getElementById('tm-msg').textContent = res.ok
+        ? 'バタフライドアを開閉します（停車時のみ開き、発進時は自動で閉じてから発進します）。'
+        : res.message;
+      refreshVehicleUi();
+    };
+    document.getElementById('btn-car-steer-left').onclick = () => { carSteer = -1; refreshVehicleUi(); };
+    document.getElementById('btn-car-steer-center').onclick = () => { carSteer = 0; refreshVehicleUi(); };
+    document.getElementById('btn-car-steer-right').onclick = () => { carSteer = 1; refreshVehicleUi(); };
     document.getElementById('btn-car-target').onclick = () => {
       refreshUnlock();
       const raw = document.getElementById('tm-target-year').value.trim();

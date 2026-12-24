@@ -112,8 +112,8 @@ export class ThreeAdapter {
     const geometries = [];
 
     for (const part of modelDef.parts || []) {
-      // 部品リスト生成器の出力（layers / instances / star / params付きcylinder）
-      if (part.layers || part.instances || part.geometry === 'star' || (part.geometry === 'cylinder' && part.params)) {
+      // 部品リスト生成器の出力（mesh / layers / instances / star / params付きcylinder）
+      if (part.mesh || part.layers || part.instances || part.geometry === 'star' || (part.geometry === 'cylinder' && part.params)) {
         this._addGeneratedPart(group, part, meshes, materials, geometries);
         continue;
       }
@@ -148,13 +148,41 @@ export class ThreeAdapter {
 
   _partMaterial(part, colorOverride = null) {
     const T = this._THREE;
+    const opacity = part.opacity ?? 1;
     return new T.MeshStandardMaterial({
       color: colorOverride || part.color || '#888888',
       roughness: part.roughness ?? 0.75,
       metalness: part.metalness ?? 0.05,
       emissive: part.emissive === 'instance-color' ? (colorOverride || '#000000') : (part.emissive || '#000000'),
       emissiveIntensity: part.emissiveIntensity ?? 0,
+      transparent: opacity < 1,
+      opacity,
+      // 透明ガラスは室内を隠さないよう深度書き込みを切る（描画順は呼び出し側で後段にする）
+      depthWrite: opacity >= 1,
+      side: (part.mesh || opacity < 1) ? T.DoubleSide : T.FrontSide,
     });
+  }
+
+  // 生成済みmesh（vertices/faces、任意でfaceColors）をBufferGeometryへ変換する。
+  // 一体成形シェル・曲面パネル・ホイールアーチ・サイドミラー等の登録拡張に対応。
+  _meshGeometry(part) {
+    const T = this._THREE;
+    const { vertices, faces, faceColors } = part.mesh;
+    const positions = [];
+    const colors = faceColors ? [] : null;
+    const tmpColor = faceColors ? new T.Color() : null;
+    faces.forEach((face, fi) => {
+      for (const vi of face) positions.push(...vertices[vi]);
+      if (colors) {
+        tmpColor.set(faceColors[fi] || part.color || '#888888');
+        for (let k = 0; k < 3; k++) colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+      }
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    if (colors) geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    return geo;
   }
 
   // 屋根プリズム単位形状（2026-12-24）：底面長方形、棟はX方向。ridgeRatio=1切妻／<1寄棟／0四角錐
@@ -185,7 +213,12 @@ export class ThreeAdapter {
       group.add(mesh); meshes.push(mesh); materials.push(mat); geometries.push(geo);
       return mesh;
     };
-    if (part.layers) {
+    if (part.mesh) {
+      const mat = this._partMaterial(part);
+      if (part.mesh.faceColors) { mat.vertexColors = true; mat.color = new T.Color('#ffffff'); }
+      const mesh = add(this._meshGeometry(part), mat);
+      if ((part.opacity ?? 1) < 1) mesh.renderOrder = 10;
+    } else if (part.layers) {
       for (const layer of part.layers) {
         add(new T.ConeGeometry(layer.radius, layer.height, layer.segments || 24), this._partMaterial(part), 0, layer.centerY, 0);
       }
@@ -204,7 +237,7 @@ export class ThreeAdapter {
         let geo;
         if (part.geometry === 'box-instances') geo = new T.BoxGeometry(1, 1, 1);
         else if (part.geometry === 'cylinder-instances') geo = new T.CylinderGeometry(1, 1, 1, part.params?.segments || 10);
-        else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, 10, 8);
+        else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 24, part.params?.ballSegments?.[1] || 16);
         else if (part.geometry === 'frustum-instances') geo = new T.CylinderGeometry(list[0].topRatio ?? 0.65, 1, 1, part.params?.segments || 24);
         else if (part.geometry === 'cone-instances') geo = new T.ConeGeometry(1, 1, part.params?.segments || 10);
         else if (part.geometry === 'prism-instances') geo = this._prismGeometry(list[0].ridgeRatio ?? 1);

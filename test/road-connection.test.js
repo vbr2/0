@@ -87,7 +87,7 @@ test('橋なし時代は西岸までで転回し、橋が消えたら西岸へ�
 test('現在西暦1999年を境に橋の有無が車両へ反映される', () => {
   const tm = new TimeMachineService(null, 2026);
   assert.equal(tm.getVehicleState().bridgeAvailable, true);
-  assert.equal(tm.getVehicleState().position.y, 3.0); // 駐車位置は橋西端・橋面上
+  assert.deepEqual(tm.getVehicleState().position, { x: -18, y: 0, z: 25.5 }); // 駐車位置は西側平坦部（初期確定値）
   tm.setCurrentYear(1998);
   assert.equal(tm.getVehicleState().bridgeAvailable, false);
   assert.equal(tm.getVehicleState().position.y, 0);

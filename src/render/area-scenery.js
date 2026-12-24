@@ -2,6 +2,7 @@ import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
 import { buildShimanami, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
+import { buildSportsCar, SPORTS_CAR } from './sports-car-model.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
 // 車道は西岸の転回部（中心X=12・半径4.5m）で止まり、海面西端X=26へは
@@ -133,27 +134,15 @@ export function buildHubScenery(THREE) {
         WEST_FLAT_ROAD.centerZ, 0xD9C9A3, undefined, footpathGroup);
     footpathGroup.visible = false;
 
-    // スポーツカー 駐車位置(16, 0, +24) 東向き
-    // 全長4.50m全幅1.85m全高1.25m 車輪径0.65m
-    const carGroup = new THREE.Group();
-    carGroup.position.set(16, 3.0, 25.5); // 橋西端・橋面上
+    // --- スポーツカー（承認済みモデル定義 sports-car、一体成形方式） ---
+    // 駐車位置は西側平坦部X=-18・東向き・Z=25.5を初期確定値として採用。
+    // 存在開始年は時代投影対象外（createdYear=null）で全時代に配置し、
+    // 橋・道路の有無は走行範囲側で制御する。2026-12-24承認（評点4.5）。
+    // 旧簡易形状（赤い箱＋キャビン＋円柱車輪）は本物へ差し替え済み。
+    const sportsCar = buildSportsCar(THREE);
+    const carGroup = sportsCar.group;
+    carGroup.position.set(...SPORTS_CAR.parking);
     group.add(carGroup);
-    // 車体赤（車両ローカル座標。走行で carGroup が道路上を移動する）
-    addBox(4.5, 0.7, 1.85, 0, 0.5, 0, 0xEF4444, undefined, carGroup);
-    // キャビン
-    addBox(2.2, 0.55, 1.6, -0.3, 1.05, 0, 0x111111, undefined, carGroup);
-    // 車輪4個 (径0.65, 幅0.3)
-    const wheelOffset = [
-        [1.3, 0.95], [1.3, -0.95], [-1.3, 0.95], [-1.3, -0.95]
-    ];
-    wheelOffset.forEach(([wx, wz]) => {
-        const cylGeom = new THREE.CylinderGeometry(0.325, 0.325, 0.3, 16);
-        geometries.push(cylGeom);
-        const wMesh = new THREE.Mesh(cylGeom, getMat(0x1F2937));
-        wMesh.rotation.z = Math.PI / 2;
-        wMesh.position.set(wx, 0.325, wz);
-        carGroup.add(wMesh);
-    });
 
     // --- 巨大クリスマスツリー（承認済みモデル定義 skate-tree） ---
     // 配置(22, 0.02, -22)。2026-12-24承認（評点3.5・設計寸法維持）。
@@ -221,6 +210,12 @@ export function buildHubScenery(THREE) {
                 // 取付勾配では路面勾配に合わせてピッチする
                 const pitch = Math.atan(vehicle.roadSlope || 0);
                 carGroup.rotation.z = vehicle.direction < 0 ? -pitch : pitch;
+                // バタフライドア開閉・車輪回転・前輪操舵
+                if (vehicle.doorOpen) sportsCar.setDoorOpen(vehicle.doorOpen);
+                sportsCar.setWheelState({
+                    spinRad: vehicle.wheelSpinRad || 0,
+                    steerRad: vehicle.steerRad || 0,
+                });
             }
         },
         // 検証用: しまなみモデルの時代状態・三角形数・飛び石数
@@ -244,6 +239,14 @@ export function buildHubScenery(THREE) {
         getJapaneseBuildingState() {
             return japaneseBuilding.getState();
         },
+        // 検証用: スポーツカーの配置・ドア・車輪・三角形数
+        getSportsCarState() {
+            return {
+                ...sportsCar.getState(),
+                position: [carGroup.position.x, carGroup.position.y, carGroup.position.z],
+                rotationY: carGroup.rotation.y,
+            };
+        },
         // 検証用: ツリーの点灯係数と配置
         getTreeState() {
             return {
@@ -258,6 +261,7 @@ export function buildHubScenery(THREE) {
             shimanami.dispose();
             skateRoad.dispose();
             skateTree.dispose();
+            sportsCar.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());
             matCache.clear();
