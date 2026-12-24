@@ -90,10 +90,10 @@ test('目標年指定: 自動制御で到達し減速停止、0.6秒フェード
   assert.equal(tm.getCurrentYear(), 2026);
 });
 
-test('時代投影: 作成前・消滅以降は配置せず、橋なし時代は浅瀬、日本建築なし時代は店舗入場停止', () => {
+test('時代投影: 作成前・消滅以降は配置せず、橋なし時代は飛び石、日本建築なし時代は店舗入場停止', () => {
   const past = projectEra(1800);
   assert.equal(past.hasJapaneseBuilding, false);
-  assert.equal(past.kaitakuEntrance, 'shoal');
+  assert.equal(past.kaitakuEntrance, 'stepping-stones');
   assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year: 1800 }).allowed, false);
   assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: true, year: 1800 }).allowed, true);
   const present = projectEra(2026);

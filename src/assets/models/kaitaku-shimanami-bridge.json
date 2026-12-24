@@ -1,0 +1,2034 @@
+{
+  "modelId": "kaitaku-shimanami-bridge",
+  "name": "しまなみ海道モデル 連続橋",
+  "type": "structure",
+  "areaId": "skate",
+  "width": 150,
+  "height": 10,
+  "depth": 7,
+  "position": [
+    91,
+    0,
+    24
+  ],
+  "published": true,
+  "version": "2",
+  "reference": {
+    "main": "A 来島海峡型（連続橋・塔比率）",
+    "sub": "B 多々羅型斜張橋／C 大三島型アーチ橋／D 島景観"
+  },
+  "strait": {
+    "width": 130,
+    "xMin": 26,
+    "xMax": 156,
+    "islandsX": [
+      46,
+      76,
+      106,
+      136
+    ]
+  },
+  "bridgeTypes": [
+    "cable-stayed",
+    "suspension",
+    "cable-stayed",
+    "arch",
+    "suspension"
+  ],
+  "vehicle": {
+    "width": 1.9,
+    "length": 4.5,
+    "height": 1.25,
+    "carriagewayWidth": 3.6,
+    "deckGradePercent": 0,
+    "approachRunMin": 30
+  },
+  "era": {
+    "createdYear": 1999,
+    "note": "1999年以降のみ存在。それ以前は飛び石68個＋島通過の徒歩のみ"
+  },
+  "parts": [
+    {
+      "id": "deck",
+      "geometry": "box-instances",
+      "color": "#3c4147",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              0,
+              2.875,
+              0
+            ],
+            "size": [
+              150,
+              0.25,
+              6
+            ]
+          }
+        ]
+      },
+      "roughness": 0.9
+    },
+    {
+      "id": "center-marking",
+      "geometry": "box-instances",
+      "color": "#e8e8e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "deck-markings",
+        "xMin": -74.5,
+        "xMax": 74.5,
+        "y": 3.01,
+        "z": 0,
+        "dash": 2,
+        "gap": 2,
+        "width": 0.15
+      }
+    },
+    {
+      "id": "edge-markings",
+      "geometry": "box-instances",
+      "color": "#e8e8e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              0,
+              3.01,
+              -1.8
+            ],
+            "size": [
+              150,
+              0.02,
+              0.15
+            ]
+          },
+          {
+            "position": [
+              0,
+              3.01,
+              1.8
+            ],
+            "size": [
+              150,
+              0.02,
+              0.15
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "girder",
+      "geometry": "box-instances",
+      "color": "#9db3a8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              0,
+              2.25,
+              -2.9
+            ],
+            "size": [
+              150,
+              0.9,
+              0.22
+            ]
+          },
+          {
+            "position": [
+              0,
+              2.25,
+              2.9
+            ],
+            "size": [
+              150,
+              0.9,
+              0.22
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "girder-diagonals-left",
+      "geometry": "box-instances",
+      "color": "#9db3a8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "truss-diagonals",
+        "xMin": -75,
+        "xMax": 75,
+        "panel": 3,
+        "yBottom": 1.85,
+        "yTop": 2.65,
+        "z": -2.9,
+        "thickness": 0.1
+      }
+    },
+    {
+      "id": "girder-diagonals-right",
+      "geometry": "box-instances",
+      "color": "#9db3a8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "truss-diagonals",
+        "xMin": -75,
+        "xMax": 75,
+        "panel": 3,
+        "yBottom": 1.85,
+        "yTop": 2.65,
+        "z": 2.9,
+        "thickness": 0.1
+      }
+    },
+    {
+      "id": "piers",
+      "geometry": "box-instances",
+      "color": "#8a8d90",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -59.5,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              -45,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              -30,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              -15,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              0,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              15,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              30,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              45,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          },
+          {
+            "position": [
+              59.5,
+              0.9,
+              0
+            ],
+            "size": [
+              1.2,
+              1.8,
+              5.6
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "abutments",
+      "geometry": "box-instances",
+      "color": "#8a8d90",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -75,
+              1.5,
+              0
+            ],
+            "size": [
+              2,
+              3,
+              6.4
+            ]
+          },
+          {
+            "position": [
+              75,
+              1.5,
+              0
+            ],
+            "size": [
+              2,
+              3,
+              6.4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tower-legs",
+      "geometry": "box-instances",
+      "color": "#e8ecec",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -45,
+              5,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              10,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -45,
+              5,
+              3.2
+            ],
+            "size": [
+              0.4,
+              10,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -36,
+              2.95,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -36,
+              2.95,
+              3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -24,
+              2.95,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -24,
+              2.95,
+              3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -6,
+              3.75,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              7.5,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              -6,
+              3.75,
+              3.2
+            ],
+            "size": [
+              0.4,
+              7.5,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              6,
+              3.75,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              7.5,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              6,
+              3.75,
+              3.2
+            ],
+            "size": [
+              0.4,
+              7.5,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              54,
+              2.95,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              54,
+              2.95,
+              3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              65,
+              2.95,
+              -3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          },
+          {
+            "position": [
+              65,
+              2.95,
+              3.2
+            ],
+            "size": [
+              0.4,
+              5.9,
+              0.4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tower-beams",
+      "geometry": "box-instances",
+      "color": "#e8ecec",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -45,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -45,
+              9.3,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -36,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -36,
+              5.2,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -24,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -24,
+              5.2,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -6,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              -6,
+              6.8,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              6,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              6,
+              6.8,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              54,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              54,
+              5.2,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              65,
+              3.6,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          },
+          {
+            "position": [
+              65,
+              5.2,
+              0
+            ],
+            "size": [
+              0.35,
+              0.45,
+              6.8
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tower-foundations",
+      "geometry": "box-instances",
+      "color": "#8a8d90",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -45,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              -36,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              -24,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              -6,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              6,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              54,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          },
+          {
+            "position": [
+              65,
+              0.7,
+              0
+            ],
+            "size": [
+              2,
+              1.4,
+              7.8
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stays-1-west-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -45,
+        "towerY0": 6,
+        "towerY1": 9.6,
+        "deckX0": -57,
+        "deckX1": -48,
+        "deckY": 3,
+        "count": 7,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-1-east-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -45,
+        "towerY0": 6,
+        "towerY1": 9.6,
+        "deckX0": -33,
+        "deckX1": -42,
+        "deckY": 3,
+        "count": 7,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "main-cable-2-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-parabola-span",
+        "x0": -36,
+        "x1": -24,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "z": -3.2,
+        "radius": 0.1,
+        "segmentsCount": 24,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-2-west-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          -40,
+          3
+        ],
+        "to": [
+          -36,
+          5.9
+        ],
+        "z": -3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-2-east-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          -24,
+          5.9
+        ],
+        "to": [
+          -20,
+          3
+        ],
+        "z": -3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "hangers-2-left",
+      "geometry": "cylinder-instances",
+      "color": "#c8d2d6",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "hangers-span",
+        "x0": -36,
+        "x1": -24,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": -3.2,
+        "radius": 0.04,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-west-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": -15,
+        "deckX1": -8,
+        "deckY": 3,
+        "count": 6,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-mid-west-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": 2,
+        "deckX1": -4,
+        "deckY": 3,
+        "count": 6,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-mid-east-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": 6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": -2,
+        "deckX1": 4,
+        "deckY": 3,
+        "count": 6,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-east-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": 6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": 15,
+        "deckX1": 8,
+        "deckY": 3,
+        "count": 6,
+        "z": -3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "arch-rib-left",
+      "geometry": "cylinder-instances",
+      "color": "#e8ecec",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "arch-rib",
+        "x0": 24,
+        "x1": 36,
+        "yTop": 5.8,
+        "yEnd": 3,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": -3.2,
+        "radius": 0.14,
+        "hangerRadius": 0.04,
+        "segmentsCount": 24,
+        "segments": 8
+      }
+    },
+    {
+      "id": "main-cable-5-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-parabola-span",
+        "x0": 54,
+        "x1": 65,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "z": -3.2,
+        "radius": 0.1,
+        "segmentsCount": 22,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-5-west-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          50,
+          3
+        ],
+        "to": [
+          54,
+          5.9
+        ],
+        "z": -3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-5-east-left",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          65,
+          5.9
+        ],
+        "to": [
+          69,
+          3
+        ],
+        "z": -3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "hangers-5-left",
+      "geometry": "cylinder-instances",
+      "color": "#c8d2d6",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "hangers-span",
+        "x0": 54,
+        "x1": 65,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": -3.2,
+        "radius": 0.04,
+        "segments": 6
+      }
+    },
+    {
+      "id": "railing-left",
+      "geometry": "cylinder-instances",
+      "color": "#b8bec2",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "straight-railing",
+        "xMin": -75,
+        "xMax": 75,
+        "postSpacing": 3,
+        "deckY": 3,
+        "height": 1.1,
+        "postRadius": 0.05,
+        "railRadius": 0.05,
+        "railHeights": [
+          0.55,
+          1.1
+        ],
+        "z": -2.85,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-1-west-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -45,
+        "towerY0": 6,
+        "towerY1": 9.6,
+        "deckX0": -57,
+        "deckX1": -48,
+        "deckY": 3,
+        "count": 7,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-1-east-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -45,
+        "towerY0": 6,
+        "towerY1": 9.6,
+        "deckX0": -33,
+        "deckX1": -42,
+        "deckY": 3,
+        "count": 7,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "main-cable-2-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-parabola-span",
+        "x0": -36,
+        "x1": -24,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "z": 3.2,
+        "radius": 0.1,
+        "segmentsCount": 24,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-2-west-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          -40,
+          3
+        ],
+        "to": [
+          -36,
+          5.9
+        ],
+        "z": 3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-2-east-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          -24,
+          5.9
+        ],
+        "to": [
+          -20,
+          3
+        ],
+        "z": 3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "hangers-2-right",
+      "geometry": "cylinder-instances",
+      "color": "#c8d2d6",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "hangers-span",
+        "x0": -36,
+        "x1": -24,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": 3.2,
+        "radius": 0.04,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-west-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": -15,
+        "deckX1": -8,
+        "deckY": 3,
+        "count": 6,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-mid-west-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": -6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": 2,
+        "deckX1": -4,
+        "deckY": 3,
+        "count": 6,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-mid-east-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": 6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": -2,
+        "deckX1": 4,
+        "deckY": 3,
+        "count": 6,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "stays-3-east-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "stay-cables",
+        "towerX": 6,
+        "towerY0": 4.8,
+        "towerY1": 7.2,
+        "deckX0": 15,
+        "deckX1": 8,
+        "deckY": 3,
+        "count": 6,
+        "z": 3.2,
+        "radius": 0.05,
+        "segments": 6
+      }
+    },
+    {
+      "id": "arch-rib-right",
+      "geometry": "cylinder-instances",
+      "color": "#e8ecec",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "arch-rib",
+        "x0": 24,
+        "x1": 36,
+        "yTop": 5.8,
+        "yEnd": 3,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": 3.2,
+        "radius": 0.14,
+        "hangerRadius": 0.04,
+        "segmentsCount": 24,
+        "segments": 8
+      }
+    },
+    {
+      "id": "main-cable-5-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-parabola-span",
+        "x0": 54,
+        "x1": 65,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "z": 3.2,
+        "radius": 0.1,
+        "segmentsCount": 22,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-5-west-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          50,
+          3
+        ],
+        "to": [
+          54,
+          5.9
+        ],
+        "z": 3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "side-cable-5-east-right",
+      "geometry": "cylinder-instances",
+      "color": "#dfe6e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "cable-line",
+        "from": [
+          65,
+          5.9
+        ],
+        "to": [
+          69,
+          3
+        ],
+        "z": 3.2,
+        "radius": 0.1,
+        "segments": 8
+      }
+    },
+    {
+      "id": "hangers-5-right",
+      "geometry": "cylinder-instances",
+      "color": "#c8d2d6",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "hangers-span",
+        "x0": 54,
+        "x1": 65,
+        "yTop": 5.9,
+        "yCenter": 4.2,
+        "deckY": 3,
+        "spacing": 1.5,
+        "z": 3.2,
+        "radius": 0.04,
+        "segments": 6
+      }
+    },
+    {
+      "id": "railing-right",
+      "geometry": "cylinder-instances",
+      "color": "#b8bec2",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "straight-railing",
+        "xMin": -75,
+        "xMax": 75,
+        "postSpacing": 3,
+        "deckY": 3,
+        "height": 1.1,
+        "postRadius": 0.05,
+        "railRadius": 0.05,
+        "railHeights": [
+          0.55,
+          1.1
+        ],
+        "z": 2.85,
+        "segments": 6
+      }
+    },
+    {
+      "id": "lamp-posts",
+      "geometry": "cylinder-instances",
+      "color": "#b8bec2",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -72,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -72,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -60,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -60,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -48,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -48,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -36,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -36,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -24,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -24,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -12,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              -12,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              0,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              0,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              12,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              12,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              24,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              24,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              36,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              36,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              48,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              48,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              60,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              60,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              72,
+              4.5,
+              -2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          },
+          {
+            "position": [
+              72,
+              4.5,
+              2.7
+            ],
+            "radius": 0.06,
+            "height": 3
+          }
+        ],
+        "segments": 6
+      }
+    },
+    {
+      "id": "lamp-heads",
+      "geometry": "box-instances",
+      "color": "#e8e8e8",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "rule": "explicit",
+        "instances": [
+          {
+            "position": [
+              -72,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -72,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -60,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -60,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -48,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -48,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -36,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -36,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -24,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -24,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -12,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              -12,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              0,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              0,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              12,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              12,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              24,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              24,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              36,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              36,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              48,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              48,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              60,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              60,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              72,
+              6.05,
+              -2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          },
+          {
+            "position": [
+              72,
+              6.05,
+              2.4840000000000004
+            ],
+            "size": [
+              0.5,
+              0.12,
+              0.25
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+  },
+  "createdYear": 1999
+}

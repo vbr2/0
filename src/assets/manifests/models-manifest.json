@@ -1,5 +1,5 @@
 {
-  "version": "2",
+  "version": "3",
   "models": [
     {
       "modelId": "skate-tree",
@@ -34,6 +34,39 @@
       "createdYear": 1965,
       "version": "1",
       "published": true
+    },
+    {
+      "modelId": "kaitaku-shimanami-bridge",
+      "name": "しまなみ海道モデル 連続橋",
+      "type": "structure",
+      "areaId": "skate",
+      "definition": "src/assets/models/kaitaku-shimanami-bridge.json",
+      "triangles": 13416,
+      "createdYear": 1999,
+      "version": "2",
+      "published": true,
+      "approval": {
+        "date": "2026-12-24",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+      }
+    },
+    {
+      "modelId": "kaitaku-shimanami-strait",
+      "name": "しまなみ海道モデル 海峡・島・集落・飛び石",
+      "type": "terrain",
+      "areaId": "skate",
+      "definition": "src/assets/models/kaitaku-shimanami-strait.json",
+      "triangles": 16044,
+      "version": "2",
+      "published": true,
+      "approval": {
+        "date": "2026-12-24",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+      }
     }
   ]
 }

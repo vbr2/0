@@ -1,6 +1,6 @@
 {
-  "version": "3",
-  "note": "時代差分・年表・経年段階表・図鑑・絶滅動物の定義元はタイムマシン データベース設計書。存在開始年等は開発用暫定値。",
+  "version": "4",
+  "note": "時代差分・年表・経年段階表・図鑑・絶滅動物の定義元はタイムマシン データベース設計書。しまなみ海道モデルは2026-12-24承認（存在開始年1999年、海峡・島は常時存在）。その他の存在開始年等は開発用暫定値。",
   "eras": [
     {
       "id": "ancient",
@@ -45,11 +45,19 @@
       "disappearedYear": null
     },
     {
+      "id": "shimanami-strait",
+      "label": "しまなみ海道モデル 海峡・島",
+      "areaId": "skate",
+      "kind": "terrain",
+      "createdYear": null,
+      "disappearedYear": null
+    },
+    {
       "id": "bridge",
-      "label": "川の橋（開拓入口）",
+      "label": "しまなみ海道モデル 連続橋（開拓入口）",
       "areaId": "skate",
       "kind": "bridge",
-      "createdYear": 1950,
+      "createdYear": 1999,
       "disappearedYear": null
     },
     {
@@ -107,12 +115,12 @@
       "label": "日本建築の存在開始（開発用暫定値）"
     },
     {
-      "year": 1950,
-      "label": "橋の存在開始（開発用暫定値）。それ以前は浅瀬を渡る"
-    },
-    {
       "year": 1980,
       "label": "シンボルツリーの作成（開発用暫定値）"
+    },
+    {
+      "year": 1999,
+      "label": "しまなみ海道モデル連続橋の存在開始。それ以前は飛び石と島を渡る徒歩のみ"
     },
     {
       "year": 2026,

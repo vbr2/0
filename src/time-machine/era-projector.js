@@ -17,12 +17,13 @@ export const DEFAULT_ERAS = [
   { id: 'future', label: '未来', startYear: 2051, endYear: 3000, sky: '#2b2350', ground: '#3d4a6b' },
 ];
 
-// 投影オブジェクト（簡易形状・差し替え可能。生産・サンプル承認は別工程）
-// createdYear / disappearedYear は開発用暫定値（日本建築1900年は
-// src/areas/area-navigation.js の既存暫定値と一致させる）。
+// 投影オブジェクト。しまなみ海道モデルは2026-12-24承認済み（存在開始年1999年）。
+// 海峡・島は常時存在（createdYear: null）。その他の createdYear は開発用暫定値
+// （日本建築1900年は src/areas/area-navigation.js の既存暫定値と一致させる）。
 export const DEFAULT_ERA_OBJECTS = [
   { id: 'japanese-building', label: '日本建築（店舗入口）', areaId: 'skate', kind: 'building', createdYear: 1900, disappearedYear: null },
-  { id: 'bridge', label: '川の橋（開拓入口）', areaId: 'skate', kind: 'bridge', createdYear: 1950, disappearedYear: null },
+  { id: 'shimanami-strait', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', kind: 'terrain', createdYear: null, disappearedYear: null },
+  { id: 'bridge', label: 'しまなみ海道モデル 連続橋（開拓入口）', areaId: 'skate', kind: 'bridge', createdYear: 1999, disappearedYear: null },
   { id: 'symbol-tree', label: 'シンボルツリー', areaId: 'skate', kind: 'tree', createdYear: 1980, disappearedYear: null },
   { id: 'mammoth', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', kind: 'animal', createdYear: -3000, disappearedYear: -2000 },
   { id: 'dodo', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', kind: 'animal', createdYear: 1500, disappearedYear: 1682 },
@@ -36,8 +37,8 @@ export const DEFAULT_CHRONICLE = [
   { year: 1603, label: '江戸時代の始まり' },
   { year: 1868, label: '近代の始まり' },
   { year: 1900, label: '日本建築の存在開始（開発用暫定値）' },
-  { year: 1950, label: '橋の存在開始（開発用暫定値）。それ以前は浅瀬を渡る' },
   { year: 1980, label: 'シンボルツリーの作成（開発用暫定値）' },
+  { year: 1999, label: 'しまなみ海道モデル連続橋の存在開始。それ以前は飛び石と島を渡る徒歩のみ' },
   { year: 2026, label: '現在' },
   { year: 2100, label: '未来の塔の作成（開発用暫定値）' },
 ];
@@ -73,8 +74,8 @@ export function projectEra(year, data = {}) {
     visibleObjects: visible,
     hasJapaneseBuilding: visibleIds.includes('japanese-building'),
     hasBridge,
-    // 橋が無い時代は浅瀬を渡って開拓へ入る（全時代入場できる）
-    kaitakuEntrance: hasBridge ? 'bridge' : 'shoal',
+    // 橋が無い時代は飛び石68個＋島通過の徒歩で開拓へ入る（全時代入場できる）
+    kaitakuEntrance: hasBridge ? 'bridge' : 'stepping-stones',
     animals: visible.filter((o) => o.kind === 'animal'),
   };
 }

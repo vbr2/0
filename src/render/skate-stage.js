@@ -133,11 +133,12 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
 
     // 氷面・リンク構築
     // 大きな平面
-    const groundGeo = new THREE.PlaneGeometry(300, 300);
+    // 地面はしまなみ海道（橋東端X=166・東側取付道路X=196）まで覆う
+    const groundGeo = new THREE.PlaneGeometry(440, 300);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.9 });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.position.y = -0.05;
+    groundMesh.position.set(40, -0.05, 0);
     scene.add(groundMesh);
 
     // リンク面 (幅34m, 奥行34.3m, 北側ボードZ=-17.15に合わせる)

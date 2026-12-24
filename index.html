@@ -46,7 +46,7 @@
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東の川の橋から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠。開発者確認モードでは確認用に解錠扱い）。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東のしまなみ海道（1999年以前は飛び石と島を渡る徒歩）から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠。開発者確認モードでは確認用に解錠扱い）。</div>
   </div>
 
   <div class="control-row">
@@ -69,7 +69,7 @@
         開発者確認モード（未公開エリアへ確認用に入場する。公開状態は変更しません）</label>
       <div class="row">
         <button id="btn-enter-shop">日本建築の入口から店舗へ</button>
-        <button id="btn-enter-kaitaku">川の橋から開拓へ</button>
+        <button id="btn-enter-kaitaku">しまなみ海道から開拓へ</button>
         <button id="btn-return-hub" class="secondary">ハブへ帰還</button>
       </div>
       <div class="muted" id="area-msg">入口に近づいて入る操作の代替として、ボタンで入口判定と入場を行います。</div>
@@ -799,7 +799,7 @@
       document.getElementById('tm-year').textContent = formatYear(year);
       document.getElementById('tm-era').textContent = proj.eraLabel;
       document.getElementById('year-display').textContent = formatYear(year);
-      const entranceLabel = proj.kaitakuEntrance === 'bridge' ? '橋' : '浅瀬（橋が無い時代）';
+      const entranceLabel = proj.kaitakuEntrance === 'bridge' ? '連続橋' : '飛び石＋島通過徒歩（橋が無い時代）';
       const animalLabel = proj.animals.length ? proj.animals.map((a) => a.label).join('、') : 'なし';
       document.getElementById('tm-projection').textContent =
         `時代投影: 日本建築 ${proj.hasJapaneseBuilding ? 'あり' : 'なし（店舗入場停止）'} / 開拓入口 ${entranceLabel} / ツリー ${proj.visibleIds.includes('symbol-tree') ? 'あり（経年 ' + treeAging.stage + '）' : 'なし'} / 絶滅動物 ${animalLabel}`;

@@ -16,7 +16,7 @@ test('入口判定: 未公開は入場停止、開発者確認モードで入場
   const era = judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year: 1800 });
   assert.equal(era.allowed, false);
   assert.match(era.message, /日本建築が無い/);
-  // 橋／浅瀬は全時代入場できる
+  // 橋／飛び石は全時代入場できる
   assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: true, year: 1800 }).allowed, true);
   // 帰還は公開状態で止めない
   assert.equal(judgeReturn({ areaId: 'shop' }).allowed, true);

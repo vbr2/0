@@ -1,4 +1,5 @@
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
+import { buildShimanami, EAST_APPROACH_ROAD } from './shimanami-model.js';
 
 export function buildHubScenery(THREE) {
     const group = new THREE.Group();
@@ -95,30 +96,26 @@ export function buildHubScenery(THREE) {
     addCyl(0.1, 0.1, 2.5, signX, 1.25, signZ, 0x8B5A2B);
     addBox(1.2, 0.8, 0.1, signX, 2.5, signZ, 0xFFFFFF);
 
-    // --- 川と橋（開拓所有・入口） ---
-    // 川: 南北帯 X:26〜32, Z:-30〜+20 の青い平面 (中心X=29, Z=-5, 幅6, 長さ50)
-    addPlane(6, 50, 29, 0.02, -5, 0x3B82F6);
-    // 橋: Z=-4で東西に架かる木の橋 (X: 25〜33, 幅2)。時代投影で出現・消失
-    const bridgeGroup = new THREE.Group();
-    group.add(bridgeGroup);
-    // 3分割アーチ状 (西側、中央高、東側)
-    addBox(2.6, 0.3, 2, 27, 0.4, -4, 0x8B5A2B, undefined, bridgeGroup);
-    addBox(2.6, 0.5, 2, 29, 0.6, -4, 0x8B5A2B, undefined, bridgeGroup);
-    addBox(2.6, 0.3, 2, 31, 0.4, -4, 0x8B5A2B, undefined, bridgeGroup);
-    // 欄干2本
-    addCyl(0.05, 0.05, 0.8, 29, 1.0, -5, 0x5C4033, undefined, bridgeGroup);
-    addCyl(0.05, 0.05, 0.8, 29, 1.0, -3, 0x5C4033, undefined, bridgeGroup);
-    addBox(8, 0.1, 0.1, 29, 1.3, -5, 0x5C4033, undefined, bridgeGroup);
-    addBox(8, 0.1, 0.1, 29, 1.3, -3, 0x5C4033, undefined, bridgeGroup);
-    // 橋の西端(25, -4)に案内標識
-    addCyl(0.1, 0.1, 2.5, 25, 1.25, -4, 0x8B5A2B);
-    addBox(1.2, 0.8, 0.1, 25, 2.5, -4, 0xFFFFFF);
-    // 浅瀬 (Z=+6付近に浅い水色帯と飛び石)。橋が無い時代に使う入口
-    const shoalGroup = new THREE.Group();
-    group.add(shoalGroup);
-    addPlane(6, 4, 29, 0.03, 6, 0x93C5FD, undefined, shoalGroup);
-    for (let tz = 4; tz <= 8; tz += 1.5) {
-        addCyl(0.4, 0.4, 0.2, 29 + (tz % 2 === 0 ? 0.8 : -0.8), 0.1, tz, 0x9CA3AF, undefined, shoalGroup);
+    // --- しまなみ海道モデル（承認済みモデル定義 kaitaku-shimanami-*） ---
+    // 海峡幅130.0m（X26〜156）・島4島＋付随小島2・連続橋150.0m（X16〜166、
+    // 中心線Z=+24.0）。2026-12-24承認（評点4.0・存在開始年1999年）。
+    // 海峡・島は常時、橋は1999年以降のみ、それ以前は飛び石68個＋島通過徒歩のみ。
+    // 旧簡易形状（川X26〜32・木橋・浅瀬）は本物へ差し替え済み。
+    const shimanami = buildShimanami(THREE);
+    group.add(shimanami.group);
+    // 橋西端(16, +24)脇に案内標識（開拓入口）
+    addCyl(0.1, 0.1, 2.5, 16, 1.25, 20, 0x8B5A2B);
+    addBox(1.2, 0.8, 0.1, 16, 2.5, 20, 0xFFFFFF);
+    // 東側取付道路: 橋東端X=166からX=196まで（中心線Z=+24・幅6.0m）を反映。
+    // 取付段差（橋面Y=3.00m）の緩和勾配と開拓側の道路網・西境界X=156以東の
+    // 地形接続は道路セット申し送り（車両走行範囲X=-42〜+42も不変）。
+    const eastApproachGroup = new THREE.Group();
+    group.add(eastApproachGroup);
+    const eastRoadLen = EAST_APPROACH_ROAD.xMax - EAST_APPROACH_ROAD.xMin;
+    addPlane(eastRoadLen, EAST_APPROACH_ROAD.width,
+        (EAST_APPROACH_ROAD.xMin + EAST_APPROACH_ROAD.xMax) / 2, 0.01, EAST_APPROACH_ROAD.centerZ, 0x4B5563, undefined, eastApproachGroup);
+    for (let tx = EAST_APPROACH_ROAD.xMin + 1.5; tx <= EAST_APPROACH_ROAD.xMax - 1.5; tx += 3) {
+        addPlane(1.5, 0.3, tx, 0.02, EAST_APPROACH_ROAD.centerZ, 0xFFFFFF, undefined, eastApproachGroup);
     }
 
     // --- 道路とスポーツカー（スケート所有） ---
@@ -196,9 +193,9 @@ export function buildHubScenery(THREE) {
             if (proj) {
                 const vis = new Set(proj.visibleIds || []);
                 buildingGroup.visible = vis.has('japanese-building');
-                bridgeGroup.visible = vis.has('bridge');
-                // 橋が無い時代は浅瀬を目立たせる（常時表示だが橋ありでは薄くしない簡易表現）
-                shoalGroup.visible = true;
+                // しまなみ: 橋は1999年以降のみ、それ以前は飛び石68個＋島通過徒歩のみ
+                shimanami.setEraState({ hasBridge: vis.has('bridge') });
+                eastApproachGroup.visible = vis.has('bridge'); // 取付道路は橋と同時に存在
                 treeGroup.visible = vis.has('symbol-tree');
                 dodoGroup.visible = vis.has('dodo');
                 towerGroup.visible = vis.has('future-tower');
@@ -214,6 +211,15 @@ export function buildHubScenery(THREE) {
                 carGroup.rotation.y = vehicle.direction < 0 ? Math.PI : 0;
             }
         },
+        // 検証用: しまなみモデルの時代状態・三角形数・飛び石数
+        getShimanamiState() {
+            return {
+                ...shimanami.getState(),
+                bridgeTriangles: shimanami.bridgeGenerated.triangles,
+                straitTriangles: shimanami.straitGenerated.triangles,
+                steppingStoneCount: shimanami.steppingStoneCount,
+            };
+        },
         // 検証用: ツリーの点灯係数と配置
         getTreeState() {
             return {
@@ -224,6 +230,7 @@ export function buildHubScenery(THREE) {
             };
         },
         dispose() {
+            shimanami.dispose();
             skateTree.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());
