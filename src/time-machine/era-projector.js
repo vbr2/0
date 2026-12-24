@@ -18,8 +18,8 @@ export const DEFAULT_ERAS = [
 ];
 
 // 投影オブジェクト。しまなみ海道モデルは2026-12-24承認済み（存在開始年1999年）。
-// 海峡・島は常時存在（createdYear: null）。その他の createdYear は開発用暫定値
-// （日本建築1900年は src/areas/area-navigation.js の既存暫定値と一致させる）。
+// 日本建築も2026-12-24承認済み（存在開始年1900年、それ以前は店舗入場停止）。
+// 海峡・島は常時存在（createdYear: null）。その他の createdYear は開発用暫定値。
 export const DEFAULT_ERA_OBJECTS = [
   { id: 'japanese-building', label: '日本建築（店舗入口）', areaId: 'skate', kind: 'building', createdYear: 1900, disappearedYear: null },
   { id: 'shimanami-strait', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', kind: 'terrain', createdYear: null, disappearedYear: null },
@@ -36,7 +36,7 @@ export const DEFAULT_CHRONICLE = [
   { year: 1500, label: 'ドードーの生息年代（代替）' },
   { year: 1603, label: '江戸時代の始まり' },
   { year: 1868, label: '近代の始まり' },
-  { year: 1900, label: '日本建築の存在開始（開発用暫定値）' },
+  { year: 1900, label: '日本建築の存在開始（2026-12-24承認）' },
   { year: 1980, label: 'シンボルツリーの作成（開発用暫定値）' },
   { year: 1999, label: 'しまなみ海道モデル連続橋の存在開始。それ以前は飛び石と島を渡る徒歩のみ' },
   { year: 2026, label: '現在' },

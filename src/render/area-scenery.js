@@ -1,5 +1,6 @@
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
 import { buildShimanami, EAST_APPROACH_ROAD, WEST_APPROACH_RAMP, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
+import { buildJapaneseBuilding } from './japanese-building-model.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
 // 車道は西岸の転回部（中心X=12・半径4.5m）で止まり、海面西端X=26へは
@@ -73,38 +74,21 @@ export function buildHubScenery(THREE) {
         return mesh;
     }
 
-    // --- 日本建築（店舗所有・入口） ---
-    // リンク北西、中心(-27, 0, -20)。時代投影で出現・消失する（作成年は開発用暫定値）
-    const buildingGroup = new THREE.Group();
+    // --- 日本建築（店舗所有・入口、承認済みモデル定義 shop-building） ---
+    // ハブ北西、配置(-27, 0, -14)、正面（土間入口）は+Z側でリンク向き。
+    // うなぎの寝床型（土間間口10.80m×奥行21.00m、左右中庭、屋内廊下、
+    // くの字階段、舞台＋回り舞台、2階ベランダ）。2026-12-24承認
+    // （評点4.0・存在開始年1900年）。1900年以前は配置せず店舗入場停止。
+    // 旧仮形状（幅12m・1965年）は本物へ差し替え済み。
+    const japaneseBuilding = buildJapaneseBuilding(THREE);
+    const buildingGroup = japaneseBuilding.group;
     group.add(buildingGroup);
-    const jpX = -27, jpZ = -20;
-    // 白壁 1階
-    addBox(8, 4, 6, jpX, 2, jpZ, 0xEEEEEE, undefined, buildingGroup);
-    // 白壁 2階
-    addBox(7, 3, 5, jpX, 5.5, jpZ, 0xDDDDDD, undefined, buildingGroup);
-    // 瓦屋根 (回転Box2枚で三角プリズム代替)
-    const roofMat = getMat(0x333333);
-    const roof1 = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 3.5), roofMat);
-    roof1.position.set(jpX, 7.2, jpZ + 1);
-    roof1.rotation.x = 0.4;
-    buildingGroup.add(roof1);
-    geometries.push(roof1.geometry);
-    const roof2 = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 3.5), roofMat);
-    roof2.position.set(jpX, 7.2, jpZ - 1);
-    roof2.rotation.x = -0.4;
-    buildingGroup.add(roof2);
-    geometries.push(roof2.geometry);
-    // 入口の暗い開口
-    addBox(1.5, 2.2, 0.2, jpX, 1.1, jpZ + 3.05, 0x111111, undefined, buildingGroup);
-    // 暖簾の青い板
-    addBox(1.4, 0.8, 0.1, jpX, 1.8, jpZ + 3.1, 0x2563EB, undefined, buildingGroup);
-    // 軒
-    addBox(8.6, 0.3, 1.0, jpX, 4.1, jpZ + 3.3, 0x5C4033, undefined, buildingGroup);
 
-    // 入口前案内標識 (-21, -20)
-    const signX = -21, signZ = -20;
-    addCyl(0.1, 0.1, 2.5, signX, 1.25, signZ, 0x8B5A2B);
-    addBox(1.2, 0.8, 0.1, signX, 2.5, signZ, 0xFFFFFF);
+    // 入口前案内標識（土間入口正面脇 -23.5, -10）。建物と同時に存在する
+    const buildingSignGroup = new THREE.Group();
+    group.add(buildingSignGroup);
+    addCyl(0.1, 0.1, 2.5, -23.5, 1.25, -10, 0x8B5A2B, undefined, buildingSignGroup);
+    addBox(1.2, 0.8, 0.1, -23.5, 2.5, -10, 0xFFFFFF, undefined, buildingSignGroup);
 
     // --- しまなみ海道モデル（承認済みモデル定義 kaitaku-shimanami-*） ---
     // 海峡幅130.0m（X26〜156）・島4島＋付随小島2・連続橋150.0m（X16〜166、
@@ -267,7 +251,8 @@ export function buildHubScenery(THREE) {
             const proj = state && state.eraProjection;
             if (proj) {
                 const vis = new Set(proj.visibleIds || []);
-                buildingGroup.visible = vis.has('japanese-building');
+                japaneseBuilding.setEraState({ present: vis.has('japanese-building') });
+                buildingSignGroup.visible = vis.has('japanese-building');
                 // しまなみ: 橋は1999年以降のみ、それ以前は飛び石68個＋島通過徒歩のみ
                 shimanami.setEraState({ hasBridge: vis.has('bridge') });
                 eastApproachGroup.visible = vis.has('bridge'); // 取付勾配は橋と同時に存在
@@ -300,6 +285,10 @@ export function buildHubScenery(THREE) {
                 steppingStoneCount: shimanami.steppingStoneCount,
             };
         },
+        // 検証用: 日本建築の時代状態・配置・三角形数
+        getJapaneseBuildingState() {
+            return japaneseBuilding.getState();
+        },
         // 検証用: ツリーの点灯係数と配置
         getTreeState() {
             return {
@@ -310,6 +299,7 @@ export function buildHubScenery(THREE) {
             };
         },
         dispose() {
+            japaneseBuilding.dispose();
             shimanami.dispose();
             skateTree.dispose();
             geometries.forEach(g => g.dispose());

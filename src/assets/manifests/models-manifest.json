@@ -26,14 +26,20 @@
     },
     {
       "modelId": "shop-building",
-      "name": "楽器工房店舗（2階建て）",
+      "name": "日本建築（うなぎの寝床型・店舗）",
       "type": "building",
       "areaId": "shop",
       "definition": "src/assets/models/shop-building.json",
-      "triangles": 304,
-      "createdYear": 1965,
-      "version": "1",
-      "published": true
+      "triangles": 15380,
+      "createdYear": 1900,
+      "version": "8",
+      "published": true,
+      "approval": {
+        "date": "2026-12-24",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認（存在開始年1900年案含む）"
+      }
     },
     {
       "modelId": "kaitaku-shimanami-bridge",

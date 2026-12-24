@@ -14,7 +14,7 @@ export const DEFAULT_ENCYCLOPEDIA_ENTRIES = [
   { id: 'mammoth', name: 'マンモス（絶滅動物・代替形状）', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', position: { x: -14, z: -2 }, createdYear: -3000, disappearedYear: -2000, creator: '公式（代替形状）', recordKind: 'encountered' },
   { id: 'dodo', name: 'ドードー（絶滅動物・代替形状）', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', position: { x: 18, z: -14 }, createdYear: 1500, disappearedYear: 1682, creator: '公式（代替形状）', recordKind: 'encountered' },
   { id: 'music-ball-housing', name: 'ミュージックボール筐体', label: 'ミュージックボール筐体', areaId: 'kaitaku', position: { x: 0, z: 6 }, createdYear: 2026, disappearedYear: null, creator: 'プレイヤー', recordKind: 'created' },
-  { id: 'japanese-building', name: '日本建築（店舗入口）', label: '日本建築（店舗入口）', areaId: 'skate', position: { x: -27, z: -20 }, createdYear: 1900, disappearedYear: null, creator: '公式（代替形状）', recordKind: 'encountered' },
+  { id: 'japanese-building', name: '日本建築（店舗入口）', label: '日本建築（店舗入口）', areaId: 'skate', position: { x: -27, z: -14 }, createdYear: 1900, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
   { id: 'shimanami-strait', name: 'しまなみ海道モデル 海峡・島', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', position: { x: 91, z: 24 }, createdYear: null, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
   { id: 'bridge', name: 'しまなみ海道モデル 連続橋（開拓入口）', label: 'しまなみ海道モデル 連続橋（開拓入口）', areaId: 'skate', position: { x: 91, z: 24 }, createdYear: 1999, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
 ];
