@@ -137,6 +137,25 @@ function boxInstances(part) {
         color: colors[i % colors.length],
       });
     }
+  } else if (p.rule === 'truss-diagonals') {
+    // 補剛トラス斜材: xMin..xMax を panel 間隔で区切り、上下弦間を交互に結ぶ
+    const n = Math.round((p.xMax - p.xMin) / p.panel);
+    for (let i = 0; i < n; i++) {
+      const x0 = p.xMin + i * p.panel, x1 = x0 + p.panel;
+      const y0 = i % 2 === 0 ? p.yBottom : p.yTop;
+      const y1 = i % 2 === 0 ? p.yTop : p.yBottom;
+      instances.push({
+        position: [(x0 + x1) / 2, (y0 + y1) / 2, p.z],
+        size: [Math.hypot(x1 - x0, y1 - y0), p.thickness, p.thickness],
+        rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0)],
+        color: colors[0],
+      });
+    }
+  } else if (p.rule === 'deck-markings') {
+    // 車線標示: 破線を橋面上面に置く
+    for (let x = p.xMin + p.dash / 2; x < p.xMax; x += p.dash + p.gap) {
+      instances.push({ position: [x, p.y, p.z], size: [p.dash, 0.02, p.width], rotation: [0, 0, 0], color: colors[0] });
+    }
   } else {
     throw new TypeError(`unsupported box-instances rule: ${p.rule}`);
   }
@@ -176,6 +195,58 @@ function cylinderInstances(part) {
           color: colors[0],
         });
       }
+    }
+  } else if (p.rule === 'cable-parabola' || p.rule === 'cable-line' || p.rule === 'hangers') {
+    // 主ケーブル放物線 y = yCenter + (yTop-yCenter)*(x/halfSpan)^2（主径間）
+    const cableY = (x) => p.yCenter + (p.yTop - p.yCenter) * Math.pow(x / p.halfSpan, 2);
+    if (p.rule === 'cable-parabola') {
+      const n = p.segmentsCount || 48;
+      for (let i = 0; i < n; i++) {
+        const x0 = -p.halfSpan + (2 * p.halfSpan * i) / n;
+        const x1 = -p.halfSpan + (2 * p.halfSpan * (i + 1)) / n;
+        const y0 = cableY(x0), y1 = cableY(x1);
+        instances.push({
+          position: [(x0 + x1) / 2, (y0 + y1) / 2, p.z], radius: p.radius,
+          height: Math.hypot(x1 - x0, y1 - y0),
+          rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2], color: colors[0],
+        });
+      }
+    } else if (p.rule === 'cable-line') {
+      const [x0, y0] = p.from, [x1, y1] = p.to;
+      instances.push({
+        position: [(x0 + x1) / 2, (y0 + y1) / 2, p.z], radius: p.radius,
+        height: Math.hypot(x1 - x0, y1 - y0),
+        rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2], color: colors[0],
+      });
+    } else {
+      // ハンガー: 主径間は放物線、側径間は塔頂-定着部の直線から橋面へ垂らす
+      for (let x = p.xMin; x <= p.xMax + 1e-9; x += p.spacing) {
+        let top;
+        if (Math.abs(x) <= p.halfSpan) top = cableY(x);
+        else {
+          const t = (Math.abs(x) - p.halfSpan) / (p.anchorX - p.halfSpan);
+          top = p.yTop + (p.anchorY - p.yTop) * t;
+        }
+        if (top - p.deckY < 0.15) continue;
+        instances.push({
+          position: [x, (top + p.deckY) / 2, p.z], radius: p.radius,
+          height: top - p.deckY, rotation: [0, 0, 0], color: colors[0],
+        });
+      }
+    }
+  } else if (p.rule === 'straight-railing') {
+    const posts = [];
+    const n = Math.round((p.xMax - p.xMin) / p.postSpacing);
+    for (let i = 0; i <= n; i++) {
+      const x = p.xMin + i * p.postSpacing;
+      posts.push(x);
+      instances.push({ position: [x, p.deckY + p.height / 2, p.z], radius: p.postRadius, height: p.height, rotation: [0, 0, 0], color: colors[0] });
+    }
+    for (const rh of p.railHeights) {
+      instances.push({
+        position: [(p.xMin + p.xMax) / 2, p.deckY + rh, p.z], radius: p.railRadius,
+        height: p.xMax - p.xMin, rotation: [0, 0, -Math.PI / 2], color: colors[0],
+      });
     }
   } else {
     throw new TypeError(`unsupported cylinder-instances rule: ${p.rule}`);
@@ -274,9 +345,12 @@ function computeBbox(parts) {
           // 回転Zのみ考慮した近似（箱の4隅）
           const a = (inst.rotation && inst.rotation[2]) || 0;
           const ex = Math.abs(Math.cos(a)) * inst.size[0] / 2 + Math.abs(Math.sin(a)) * inst.size[1] / 2;
-          const ey = Math.abs(Math.sin(a)) * inst.size[0] / 2 + Math.abs(Math.cos(a)) * inst.size[1] / 2;
-          grow(x - ex, y - ey, z - inst.size[2] / 2);
-          grow(x + ex, y + ey, z + inst.size[2] / 2);
+          const ax = (inst.rotation && inst.rotation[0]) || 0;
+          const ey = Math.abs(Math.sin(a)) * inst.size[0] / 2
+            + (Math.abs(Math.cos(ax)) * inst.size[1] + Math.abs(Math.sin(ax)) * inst.size[2]) / 2 * Math.abs(Math.cos(a));
+          const ez = (Math.abs(Math.sin(ax)) * inst.size[1] + Math.abs(Math.cos(ax)) * inst.size[2]) / 2;
+          grow(x - ex, y - ey, z - ez);
+          grow(x + ex, y + ey, z + ez);
         } else if (inst.radii) {
           grow(x - inst.radii[0], y - inst.radii[1], z - inst.radii[2]);
           grow(x + inst.radii[0], y + inst.radii[1], z + inst.radii[2]);
