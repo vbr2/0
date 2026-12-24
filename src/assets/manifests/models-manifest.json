@@ -30,9 +30,9 @@
       "type": "building",
       "areaId": "shop",
       "definition": "src/assets/models/shop-building.json",
-      "triangles": 15380,
+      "triangles": 15524,
       "createdYear": 1900,
-      "version": "8",
+      "version": "9",
       "published": true,
       "approval": {
         "date": "2026-12-24",

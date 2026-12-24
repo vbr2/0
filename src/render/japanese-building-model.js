@@ -34,9 +34,9 @@ export const JAPANESE_BUILDING_SPEC = {
     -14
   ],
   "createdYear": 1900,
-  "version": "8",
+  "version": "9",
   "published": true,
-  "note": "2026-12-24 Bacon承認（評点4.0）。うなぎの寝床型、土間間口10.80m×奥行21.00m、左右中庭各1.80m×6.00m、軒の出1.80m（部屋壁起点）、屋内廊下、左廊下1階削除・右廊下1階、左廊下2階＋前廊下右端延長、短い右廊下削除、くの字階段14段＋接続廊下Y=+0.60、奥階段横向き15段、舞台左壁・座敷壁付け＋回り舞台直径3.60m、2階後ろ側ベランダ7.20m×1.20m、一周55.40m＋入口枝8.60m。配置はハブ北西、正面（土間入口）は+Z側でリンク向き。エリアpublished状態は変更しない。",
+  "note": "2026-12-24 Bacon承認（評点4.0）。うなぎの寝床型、土間間口10.80m×奥行21.00m、左右中庭各1.80m×6.00m、軒の出1.80m（部屋壁起点）、屋内廊下、左廊下1階削除・右廊下1階、左廊下2階＋前廊下右端延長、短い右廊下削除、くの字階段14段＋接続廊下Y=+0.60、奥階段横向き15段、舞台左壁・座敷壁付け＋回り舞台直径3.60m、2階後ろ側ベランダ7.20m×1.20m、一周55.40m＋入口枝8.60m。配置はハブ北西、正面（土間入口）は+Z側でリンク向き。エリアpublished状態は変更しない。 2026-12-24修正：2階前側壁の上端を主屋根勾配・東片流れ屋根に沿う段状とし屋根からの飛び出しを解消。主屋根・片流れ屋根に前後張り出し追加、側壁・後壁・支柱の上端も屋根面以下へ是正。承認構成（間口・奥行・棟高・軒の出・平面）は不変。",
   "parts": [
     {
       "id": "foundation",
@@ -585,12 +585,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.68,
-              4.6,
+              4.41,
               -2.1
             ],
             "size": [
               0.12,
-              2.5,
+              2.12,
               0.12
             ],
             "color": "#3d2314"
@@ -598,12 +598,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.68,
-              4.6,
+              4.41,
               -3.5
             ],
             "size": [
               0.12,
-              2.5,
+              2.12,
               0.12
             ],
             "color": "#3d2314"
@@ -4666,7 +4666,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               2.1,
               0.12,
-              3.1
+              3.3
             ],
             "rotation": [
               0,
@@ -4684,7 +4684,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.08,
               0.55,
-              3.1
+              3.3
             ],
             "color": "#3c434a"
           }
@@ -4851,7 +4851,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4869,7 +4869,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4887,7 +4887,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4905,7 +4905,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4923,7 +4923,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4941,7 +4941,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4959,7 +4959,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4977,7 +4977,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -4995,7 +4995,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5013,7 +5013,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5031,7 +5031,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5049,7 +5049,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5067,7 +5067,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5085,7 +5085,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.1,
               0.05,
-              15.7
+              16.3
             ],
             "rotation": [
               0,
@@ -5152,7 +5152,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.26,
               0.12,
-              15.7
+              16.3
             ],
             "color": "#3c434a"
           },
@@ -5160,7 +5160,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "position": [
               0,
               7.02,
-              -2.1
+              -1.8
             ],
             "size": [
               0.32,
@@ -5173,7 +5173,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "position": [
               0,
               7.02,
-              -17.6
+              -17.9
             ],
             "size": [
               0.32,
@@ -5351,12 +5351,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               -3.525,
-              5.45,
+              5.415,
               -8
             ],
             "size": [
               0.15,
-              0.3,
+              0.23,
               6
             ],
             "color": "#c2a267"
@@ -5377,12 +5377,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               -3.525,
-              3.525,
+              3.365,
               -14.35
             ],
             "size": [
               0.15,
-              4.65,
+              4.33,
               6.7
             ],
             "color": "#c2a267"
@@ -5442,12 +5442,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.525,
-              5.15,
+              4.94,
               -3.95
             ],
             "size": [
               0.15,
-              1.6,
+              1.18,
               2.1
             ],
             "color": "#c2a267"
@@ -5649,13 +5649,78 @@ export const JAPANESE_BUILDING_SPEC = {
           },
           {
             "position": [
-              4.05,
-              5.15,
+              2.9250000000000003,
+              5.04125,
               -2
             ],
             "size": [
-              2.7,
-              1.6,
+              0.45,
+              1.3825000000000003,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              3.3750000000000004,
+              4.9399999999999995,
+              -2
+            ],
+            "size": [
+              0.45,
+              1.1800000000000006,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              3.825,
+              4.83875,
+              -2
+            ],
+            "size": [
+              0.45,
+              0.9775000000000009,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              4.275,
+              4.7375,
+              -2
+            ],
+            "size": [
+              0.45,
+              0.7750000000000004,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              4.725,
+              4.9175,
+              -2
+            ],
+            "size": [
+              0.45,
+              1.1350000000000007,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              5.175000000000001,
+              4.842499999999999,
+              -2
+            ],
+            "size": [
+              0.45,
+              0.9850000000000003,
               0.15
             ],
             "color": "#c2a267"
@@ -5675,13 +5740,26 @@ export const JAPANESE_BUILDING_SPEC = {
           },
           {
             "position": [
-              -3.15,
-              5.075,
+              -3.375,
+              4.9399999999999995,
               -2
             ],
             "size": [
-              0.9,
-              1.45,
+              0.4500000000000002,
+              1.1800000000000006,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              -2.925,
+              5.04125,
+              -2
+            ],
+            "size": [
+              0.44999999999999973,
+              1.3825000000000012,
               0.15
             ],
             "color": "#c2a267"
@@ -5818,12 +5896,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.6,
-              4.74,
+              4.715000000000001,
               -8
             ],
             "size": [
               0.06,
-              0.9800000000000004,
+              0.9300000000000006,
               5.8
             ],
             "color": "#f7f0dd"
@@ -6746,7 +6824,7 @@ export const JAPANESE_BUILDING_SPEC = {
               -9.85
             ],
             "size": [
-              15.7,
+              16.3,
               2.025,
               9
             ],
@@ -7263,7 +7341,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.08,
               0.14,
-              15.7
+              16.3
             ],
             "color": "#3d2314"
           },
@@ -7762,7 +7840,7 @@ export const JAPANESE_BUILDING_SPEC = {
             "size": [
               0.08,
               0.14,
-              15.7
+              16.3
             ],
             "color": "#3d2314"
           }
@@ -9181,7 +9259,7 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.6,
-              5.405,
+              5.355,
               -8
             ],
             "size": [
@@ -9194,12 +9272,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -5.1
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9207,12 +9285,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -6.069999999999999
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9220,12 +9298,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -7.039999999999999
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9233,12 +9311,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -8.01
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9246,12 +9324,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -8.98
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9259,12 +9337,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -9.95
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9272,12 +9350,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.62,
-              4.465,
+              4.44,
               -10.92
             ],
             "size": [
               0.09,
-              2.23,
+              2.18,
               0.09
             ],
             "color": "#3d2314"
@@ -9311,12 +9389,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               3.6,
-              3.39,
+              3.365,
               -14.35
             ],
             "size": [
               0.1,
-              4.38,
+              4.33,
               6.7
             ],
             "color": "#c2a267"
@@ -9515,13 +9593,91 @@ export const JAPANESE_BUILDING_SPEC = {
           },
           {
             "position": [
-              0,
-              5.7,
+              -3.1500000000000004,
+              5.54,
               -17.7
             ],
             "size": [
-              7.2,
-              0.3,
+              0.8999999999999999,
+              -0.019999999999999574,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              -2.25,
+              5.699999999999999,
+              -17.7
+            ],
+            "size": [
+              0.9000000000000001,
+              0.2999999999999998,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              -1.35,
+              5.699999999999999,
+              -17.7
+            ],
+            "size": [
+              0.9,
+              0.2999999999999998,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              0,
+              5.699999999999999,
+              -17.7
+            ],
+            "size": [
+              1.8,
+              0.2999999999999998,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              1.35,
+              5.699999999999999,
+              -17.7
+            ],
+            "size": [
+              0.9,
+              0.2999999999999998,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              2.25,
+              5.699999999999999,
+              -17.7
+            ],
+            "size": [
+              0.9000000000000001,
+              0.2999999999999998,
+              0.15
+            ],
+            "color": "#c2a267"
+          },
+          {
+            "position": [
+              3.1500000000000004,
+              5.54,
+              -17.7
+            ],
+            "size": [
+              0.8999999999999999,
+              -0.019999999999999574,
               0.15
             ],
             "color": "#c2a267"
@@ -9529,12 +9685,12 @@ export const JAPANESE_BUILDING_SPEC = {
           {
             "position": [
               -3.15,
-              4.6,
+              4.44,
               -17.7
             ],
             "size": [
               0.9,
-              2.5,
+              2.18,
               0.15
             ],
             "color": "#5c3a21"
@@ -11895,7 +12051,7 @@ export const JAPANESE_BUILDING_SPEC = {
   "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "この構成で承認（存在開始年1900年案含む）"
   }
 };
