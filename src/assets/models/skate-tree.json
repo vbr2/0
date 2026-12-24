@@ -1,29 +1,122 @@
 {
   "modelId": "skate-tree",
-  "name": "スケート場シンボルツリー",
+  "name": "巨大クリスマスツリー",
   "type": "prop",
-  "shape": "layered-cone",
-  "color1": "#1f5f3b",
-  "color2": "#f8e08e",
-  "x": 0,
-  "z": -6,
-  "width": 2.4,
-  "height": 5.2,
-  "depth": 2.4,
   "areaId": "skate",
+  "version": "2",
+  "published": true,
+  "position": [
+    22,
+    0.02,
+    -22
+  ],
+  "width": 4.8,
+  "height": 12,
+  "depth": 4.8,
   "createdYear": 1980,
+  "reference": {
+    "main": "C 赤金伝統オーナメント",
+    "sub": "A ウォームゴールド点灯"
+  },
+  "approval": {
+    "date": "2026-12-24",
+    "score": 3.5,
+    "note": "設計寸法維持・設計優先で承認"
+  },
+  "animation": {
+    "breathingMin": 0.75,
+    "breathingPeriodSec": 2.4,
+    "cc11Coefficient": "0.7+0.6e"
+  },
   "parts": [
     {
       "id": "trunk",
       "geometry": "cylinder",
-      "color": "#5b3a29",
-      "triangles": 48
+      "color": "#5c3a21",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "params": {
+        "centerY": 0.45,
+        "height": 0.9,
+        "radius": 0.28,
+        "segments": 16
+      }
     },
     {
       "id": "foliage",
-      "geometry": "cone-stack",
-      "color": "#1f5f3b",
-      "triangles": 192
+      "geometry": "layered-cone",
+      "color": "#1f5a38",
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "roughness": 0.9,
+      "params": {
+        "baseRadius": 2.4,
+        "baseY": 0.55,
+        "layerHeight": 1.35,
+        "layerStep": 0.82,
+        "layers": 13,
+        "segments": 24,
+        "topRadius": 0.35
+      }
+    },
+    {
+      "id": "garland-bulbs",
+      "geometry": "sphere-instances",
+      "color": "#ffd27d",
+      "emissive": "#ffd27d",
+      "emissiveIntensity": 1.2,
+      "params": {
+        "rule": "spiral",
+        "count": 420,
+        "ballRadius": 0.07,
+        "ballSegments": [
+          6,
+          4
+        ],
+        "ballTriangles": 36,
+        "turns": 5.5,
+        "yMin": 0.9,
+        "yMax": 10.6,
+        "surfaceOffset": 0.02
+      }
+    },
+    {
+      "id": "ornaments",
+      "geometry": "sphere-instances",
+      "color": "#ff6b6b",
+      "colors": [
+        "#ff6b6b",
+        "#7dd3fc"
+      ],
+      "emissive": "instance-color",
+      "emissiveIntensity": 1,
+      "params": {
+        "rule": "surface-scatter",
+        "count": 110,
+        "ballRadiusMin": 0.16,
+        "ballRadiusMax": 0.22,
+        "ballSegments": [
+          8,
+          6
+        ],
+        "ballTriangles": 80,
+        "yMin": 1,
+        "yMax": 10.4
+      }
+    },
+    {
+      "id": "star",
+      "geometry": "star",
+      "color": "#fff3b0",
+      "emissive": "#fff3b0",
+      "emissiveIntensity": 1.6,
+      "params": {
+        "centerY": 11.45,
+        "innerRatio": 0.42,
+        "outerRadius": 0.55,
+        "points": 8,
+        "thickness": 0.12
+      }
     }
   ]
 }

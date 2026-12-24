@@ -3,14 +3,13 @@
   "models": [
     {
       "modelId": "skate-tree",
-      "name": "スケート場シンボルツリー",
+      "name": "巨大クリスマスツリー",
       "type": "prop",
       "areaId": "skate",
       "definition": "src/assets/models/skate-tree.json",
-      "score": "src/assets/scores/sample-demo.musicxml",
-      "triangles": 240,
+      "triangles": 24668,
       "createdYear": 1980,
-      "version": "1",
+      "version": "2",
       "published": true
     },
     {

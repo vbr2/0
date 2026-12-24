@@ -456,7 +456,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatar.mesh.scale.set(1, scaleY, 1);
             avatar.mesh.rotation.set(lean, Math.atan2(dx, dz) + (performance.active && performance.band === 'high' ? spinAngle : 0), 0);
         });
-        // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー未公開の代替表示）
+        // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー点灯と併用）
         monitorMat.opacity = performance.connected
           ? Math.min(0.75, 0.25 * performance.lightFactor + 0.15)
           : 0.25;
@@ -477,7 +477,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             }
         }
 
-        hubScenery.update({ treeLit: performance.connected, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging }, dt, elapsedTime);
+        hubScenery.update({ treeLit: performance.connected, treeCcFactor: performance.active ? performance.lightFactor : 1, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging }, dt, elapsedTime);
         if (currentAreaId === 'kaitaku') kaitakuScenery.update(sceneryState, dt, elapsedTime);
         if (currentAreaId === 'shop') shopScenery.update(sceneryState, dt, elapsedTime);
         renderer.render(scene, camera);
@@ -586,6 +586,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             target: { x: target.x, y: target.y, z: target.z },
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
+            tree: hubScenery.getTreeState(),
             currentAreaId, shopMode, topicTarget
         };
     }

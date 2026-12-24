@@ -42,3 +42,40 @@ test('構造ゲート通過と点灯係数', () => {
   assert.ok(Math.abs(lightingCoefficient({ elapsedSec: 0.6, cc11: 0 }) - 0.7) < 1e-9);
   assert.ok(Math.abs(lightingCoefficient({ elapsedSec: 0.6, cc11: 1 }) - 1.3) < 1e-9);
 });
+
+import fs from 'node:fs';
+import { SKATE_TREE_SPEC, treeLightingCoefficient } from '../src/render/skate-tree-model.js';
+
+test('承認済みツリー登録: 定義JSON・manifest・配置・エリア未公開維持', () => {
+  const def = JSON.parse(fs.readFileSync(new URL('../src/assets/models/skate-tree.json', import.meta.url), 'utf8'));
+  assert.deepEqual(def, SKATE_TREE_SPEC);
+  assert.equal(def.modelId, 'skate-tree');
+  assert.equal(def.published, true);
+  assert.deepEqual(def.position, [22, 0.02, -22]);
+  assert.equal(def.height, 12.0);
+  assert.equal(def.width, 4.8);
+  assert.equal(def.approval.score, 3.5);
+  const man = JSON.parse(fs.readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
+  const entry = man.models.find((m) => m.modelId === 'skate-tree');
+  assert.equal(entry.triangles, 24668);
+  assert.equal(entry.version, '2');
+  assert.equal(entry.published, true);
+  const areas = JSON.parse(fs.readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
+  assert.ok(areas.areas.every((a) => a.published === false), 'エリアpublishedは変更しない');
+  const generated = generatePartList(def);
+  assert.equal(generated.triangles, 24668);
+  assert.equal(generated.parts.length, 5);
+});
+
+test('ツリー点灯係数: 消灯0・呼吸75〜100%・CC11係数乗算', () => {
+  assert.equal(treeLightingCoefficient({ lit: false, elapsedSec: 0.6, ccFactor: 1.3 }), 0);
+  assert.ok(Math.abs(treeLightingCoefficient({ lit: true, elapsedSec: 0.6 }) - 1) < 1e-9);
+  assert.ok(Math.abs(treeLightingCoefficient({ lit: true, elapsedSec: 1.8 }) - 0.75) < 1e-9);
+  // 演奏中 CC11 e=0 → 0.7、e=1 → 1.3（呼吸最大時）
+  assert.ok(Math.abs(treeLightingCoefficient({ lit: true, elapsedSec: 0.6, ccFactor: 0.7 }) - 0.7) < 1e-9);
+  assert.ok(Math.abs(treeLightingCoefficient({ lit: true, elapsedSec: 0.6, ccFactor: 1.3 }) - 1.3) < 1e-9);
+  // 周期2.4秒
+  assert.ok(Math.abs(
+    treeLightingCoefficient({ lit: true, elapsedSec: 0.6 }) -
+    treeLightingCoefficient({ lit: true, elapsedSec: 3.0 })) < 1e-9);
+});

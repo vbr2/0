@@ -1,3 +1,5 @@
+import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
+
 export function buildHubScenery(THREE) {
     const group = new THREE.Group();
     const geometries = [];
@@ -152,16 +154,14 @@ export function buildHubScenery(THREE) {
         carGroup.add(wMesh);
     });
 
-    // --- 巨大クリスマスツリー代替 ---
-    // 北東(22, -22)に円錐3段＋幹。※未公開モデルの代替。時代投影・経年で大きさが変わる
+    // --- 巨大クリスマスツリー（承認済みモデル定義 skate-tree） ---
+    // 配置(22, 0.02, -22)。2026-12-24承認（評点3.5・設計寸法維持）。
+    // 点灯はMIDI接続時、呼吸点滅×CC11係数、切断で消灯。時代投影・経年で大きさが変わる
     const treeGroup = new THREE.Group();
-    treeGroup.position.set(22, 0, -22);
+    treeGroup.position.set(...SKATE_TREE_SPEC.position);
     group.add(treeGroup);
-    addCyl(0.6, 0.8, 3, 0, 1.5, 0, 0x5C4033, undefined, treeGroup);
-    const treeTrunk1 = addCone(3.5, 3.5, 0, 3.5, 0, 0x15803D, undefined, treeGroup);
-    const treeTrunk2 = addCone(2.6, 3.0, 0, 6.0, 0, 0x16A34A, undefined, treeGroup);
-    const treeTrunk3 = addCone(1.6, 2.5, 0, 8.2, 0, 0x22C55E, undefined, treeGroup);
-    const treeMeshes = [treeTrunk1, treeTrunk2, treeTrunk3];
+    const skateTree = buildSkateTree(THREE);
+    treeGroup.add(skateTree.group);
 
     // --- 絶滅動物代替（生産・サンプル承認は別工程。簡易形状） ---
     // ドードー代替 (18, -14): 丸い体＋頭＋くちばし
@@ -185,13 +185,11 @@ export function buildHubScenery(THREE) {
     return {
         group,
         update(state, dt, elapsed) {
-            // state.treeLit が真なら発光色（emissive）を強める
-            const lit = state && state.treeLit;
-            const emissiveColor = lit ? 0xFDE047 : 0x000000;
-            const emissiveIntensity = lit ? 0.8 : 0;
-            treeMeshes.forEach(m => {
-                m.material.emissive.setHex(emissiveColor);
-                m.material.emissiveIntensity = emissiveIntensity;
+            // ツリー点灯: MIDI接続で点灯、呼吸（2.4秒・75〜100%）×CC11係数、切断で消灯
+            skateTree.setLighting({
+                lit: Boolean(state && state.treeLit),
+                elapsedSec: elapsed || 0,
+                ccFactor: state && state.treeCcFactor != null ? state.treeCcFactor : 1,
             });
             // 第4段階: 時代投影（作成前・消滅以降は配置しない）と車両移動
             const proj = state && state.eraProjection;
@@ -216,7 +214,17 @@ export function buildHubScenery(THREE) {
                 carGroup.rotation.y = vehicle.direction < 0 ? Math.PI : 0;
             }
         },
+        // 検証用: ツリーの点灯係数と配置
+        getTreeState() {
+            return {
+                coefficient: skateTree.getCoefficient(),
+                position: [...SKATE_TREE_SPEC.position],
+                triangles: skateTree.generated.triangles,
+                visible: treeGroup.visible,
+            };
+        },
         dispose() {
+            skateTree.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());
             matCache.clear();
