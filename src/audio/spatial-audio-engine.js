@@ -11,17 +11,28 @@ export function midiToFrequency(midiNote) {
 // sourceBus 経由でゾーンパラメータ（dry/wet/フィルタ）と定位を効かせる。
 export const CHIME_FREQUENCIES_HZ = Object.freeze([523.25, 659.25, 783.99]);
 export const CHIME_INTERVAL_MS = 1600;
-export const CHIME_PEAK_GAIN = 0.25;
+export const CHIME_PEAK_GAIN = 0.35;
 export const CHIME_ATTACK_SECONDS = 0.02;
 export const CHIME_DECAY_SECONDS = 1.4;
 
-// PannerNode の距離減衰。リスナー（カメラ）は音源から約30m離れるため、
-// refDistance=1 / rolloffFactor=1 では約0.034倍まで落ちて聞こえなかった。
-// refDistance=12 / rolloffFactor=0.6 では約29.5mで約0.53倍、縦長時の
-// 約43.5mでも約0.39倍に収まり、移動による音量・定位の変化は残る。
-export const PANNER_REF_DISTANCE = 12;
-export const PANNER_ROLLOFF_FACTOR = 0.6;
+// PannerNode の距離減衰。聴取位置は注視点からカメラ方向へ20%の位置
+// （skate-stage の getAudioListenerPose）で、音源から横画面約5.6m・
+// 縦画面約8.4m。俯瞰カメラ位置をそのまま聴取位置にすると移動2mで
+// 音量差0.4dB・方位角4.4°しか変わらず知覚できなかったため、聴取位置を
+// 注視点寄りに置き、減衰も refDistance=2 / rolloffFactor=1 と急にした。
+// 初期ピークは横画面約0.126・縦画面約0.084（現行と同程度）、移動1回で
+// 音量差2dB以上または方位角15°以上になる。triggerNote 側も同じ定数を使う。
+export const PANNER_REF_DISTANCE = 2;
+export const PANNER_ROLLOFF_FACTOR = 1;
 export const PANNER_MAX_DISTANCE = 10000;
+
+// inverse 距離減衰の倍率（PannerNode と同じ式）。テストと実測用。
+export function pannerAttenuation(distance) {
+  const d = Math.max(0, Number(distance) || 0);
+  if (d <= PANNER_REF_DISTANCE) return 1;
+  return PANNER_REF_DISTANCE
+    / (PANNER_REF_DISTANCE + PANNER_ROLLOFF_FACTOR * (d - PANNER_REF_DISTANCE));
+}
 
 export class SpatialAudioEngine {
   constructor(cameraController = null, eventBus = null) {

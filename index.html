@@ -36,7 +36,7 @@
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。「音を開始」を押すとリンク中央から確認用チャイム（ド・ミ・ソ）が約1.6秒ごとに鳴ります。移動すると音量・定位が変わります。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。「音を開始」を押すとリンク中央から確認用チャイム（ド・ミ・ソ）が約1.6秒ごとに鳴ります。↑で大きく、↓で小さく、←→で定位が左右へ寄ります（定位はイヤホン推奨）。</div>
   </div>
 
   <div class="control-row">
@@ -124,7 +124,8 @@
       currentZoneName = zoneId;
       app.acousticZoneManager.setZone(zoneId);
       app.spatialAudioEngine.setZoneParams(getZoneParams(zoneId));
-      app.spatialAudioEngine.updateListener(stage.getListenerPosition(), { x: 0, y: 0, z: -1 });
+      const pose = stage.getAudioListenerPose();
+      app.spatialAudioEngine.updateListener(pose.position, pose.orientation);
     }
     function updateStageStatus() {
       stageStatusEl.textContent = `${physicsText()} | 音響ゾーン: ${currentZoneName} | ${currentFps} fps`;
@@ -151,11 +152,15 @@
       updateStageStatus();
     });
     document.getElementById('btn-drop').addEventListener('click', () => stage.resetBodies());
-    document.getElementById('btn-camera').addEventListener('click', () => stage.resetCamera());
+    document.getElementById('btn-camera').addEventListener('click', () => {
+      stage.resetCamera();
+      if (audioStarted) refreshAudioZone();
+    });
     document.querySelectorAll('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [dx, dz] = btn.getAttribute('data-move').split(',').map(Number);
         stage.moveTarget(dx, dz);
+        if (audioStarted) refreshAudioZone();
       });
     });
 

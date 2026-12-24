@@ -1,5 +1,40 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 
+// 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
+// では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
+export const LISTENER_CAMERA_RATIO = 0.2;
+
+// 注視点とカメラ位置から聴取位置と向き（注視点方向）を求める純粋関数。
+export function computeAudioListenerPose(target, cameraPosition) {
+    const position = {
+        x: target.x + (cameraPosition.x - target.x) * LISTENER_CAMERA_RATIO,
+        y: target.y + (cameraPosition.y - target.y) * LISTENER_CAMERA_RATIO,
+        z: target.z + (cameraPosition.z - target.z) * LISTENER_CAMERA_RATIO,
+    };
+    const fx = target.x - cameraPosition.x;
+    const fy = target.y - cameraPosition.y;
+    const fz = target.z - cameraPosition.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    const forward = { x: fx / fl, y: fy / fl, z: fz / fl };
+    // right = forward × worldUp、up = right × forward
+    let rx = -forward.z;
+    let rz = forward.x;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+    const up = {
+        x: 0 * forward.z - rz * forward.y,
+        y: rz * forward.x - rx * forward.z,
+        z: rx * forward.y - 0 * forward.x,
+    };
+    return {
+        position,
+        orientation: {
+            x: forward.x, y: forward.y, z: forward.z,
+            upX: up.x, upY: up.y, upZ: up.z,
+        },
+    };
+}
+
 export function createSkateStage({ canvas, physicsCore, onStatus }) {
     let renderer, scene, camera;
     let animationFrameId = null;
@@ -50,6 +85,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
             moveTarget: () => {},
             resetCamera: () => {},
             getListenerPosition: () => ({ x: 0, y: 0, z: 0 }),
+            getAudioListenerPose: () => computeAudioListenerPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
             getState: () => ({})
         };
     }
@@ -463,6 +499,10 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         };
     }
 
+    function getAudioListenerPose() {
+        return computeAudioListenerPose(target, camera.position);
+    }
+
     function getState() {
         return {
             cameraPosition: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
@@ -478,6 +518,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         moveTarget,
         resetCamera,
         getListenerPosition,
+        getAudioListenerPose,
         getState
     };
 }

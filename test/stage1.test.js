@@ -20,7 +20,12 @@ import {
   CHIME_DECAY_SECONDS,
   PANNER_REF_DISTANCE,
   PANNER_ROLLOFF_FACTOR,
+  pannerAttenuation,
 } from '../src/audio/spatial-audio-engine.js';
+import {
+  LISTENER_CAMERA_RATIO,
+  computeAudioListenerPose,
+} from '../src/render/skate-stage.js';
 
 test('8ゾーン判定（店舗5ゾーンは1階・2階共用）', () => {
   assert.equal(ACOUSTIC_ZONE_IDS.length, 8);
@@ -205,18 +210,59 @@ function installAudioMocks(initialState) {
   return { instances, timers, restore };
 }
 
-test('チャイムと距離減衰の定数がカメラ距離でも聞こえる水準', () => {
+test('チャイムと距離減衰の定数が聴取位置で聞こえる水準', () => {
   assert.deepEqual([...CHIME_FREQUENCIES_HZ], [523.25, 659.25, 783.99]); // C5→E5→G5
   assert.equal(CHIME_INTERVAL_MS, 1600);
-  assert.equal(CHIME_PEAK_GAIN, 0.25);
-  assert.equal(PANNER_REF_DISTANCE, 12);
-  assert.equal(PANNER_ROLLOFF_FACTOR, 0.6);
-  // 逆距離減衰: ref / (ref + rolloff * (距離 - ref))
-  const attenuation = (d) => PANNER_REF_DISTANCE
-    / (PANNER_REF_DISTANCE + PANNER_ROLLOFF_FACTOR * (d - PANNER_REF_DISTANCE));
-  assert.ok(Math.abs(attenuation(29.5) - 0.5333) < 0.001, `attenuation=${attenuation(29.5)}`);
-  assert.ok(CHIME_PEAK_GAIN * attenuation(29.5) > 0.1); // ピーク約0.133（約-17.5dBFS）
-  assert.ok(CHIME_PEAK_GAIN * attenuation(43.5) > 0.09); // 縦長時も約0.097
+  assert.equal(CHIME_PEAK_GAIN, 0.35);
+  assert.equal(PANNER_REF_DISTANCE, 2);
+  assert.equal(PANNER_ROLLOFF_FACTOR, 1);
+  assert.equal(LISTENER_CAMERA_RATIO, 0.2);
+  // 聴取位置（注視点からカメラ方向へ20%）での初期ピークが聞こえる水準
+  // 横画面: 距離約5.57m、縦画面: 約8.35m
+  assert.ok(CHIME_PEAK_GAIN * pannerAttenuation(5.57) > 0.1);
+  assert.ok(CHIME_PEAK_GAIN * pannerAttenuation(8.35) > 0.07);
+});
+
+test('移動で音量差と方位角差が知覚できる水準になる', () => {
+  const source = { x: 0, y: 1, z: 0 };
+  const elevation = 1.05;
+  // 横画面（カメラ距離30）と縦画面（44）の両方で確認する
+  for (const cameraDistance of [30, 44]) {
+    const cameraOffset = {
+      x: 0,
+      y: cameraDistance * Math.cos(elevation),
+      z: cameraDistance * Math.sin(elevation),
+    };
+    const measure = (target) => {
+      const camera = {
+        x: target.x + cameraOffset.x,
+        y: target.y + cameraOffset.y,
+        z: target.z + cameraOffset.z,
+      };
+      const pose = computeAudioListenerPose(target, camera);
+      const dx = source.x - pose.position.x;
+      const dy = source.y - pose.position.y;
+      const dz = source.z - pose.position.z;
+      const distance = Math.hypot(dx, dy, dz);
+      // 水平面での方位角（正面=0、音源が右側で正。←移動では音源は右へ寄る）
+      const fx = pose.orientation.x;
+      const fz = pose.orientation.z;
+      const azimuth = Math.atan2(-fz * dx + fx * dz, fx * dx + fz * dz) * 180 / Math.PI;
+      return { distance, gain: CHIME_PEAK_GAIN * pannerAttenuation(distance), azimuth };
+    };
+    const base = measure({ x: 0, y: 0, z: 0 });
+    const db = (m) => 20 * Math.log10(m.gain / base.gain);
+    // 初期ピークは聞こえる水準（約0.08〜0.13）
+    assert.ok(base.gain > 0.07 && base.gain < 0.14, `dist=${cameraDistance} peak=${base.gain}`);
+    // ↑1回（2m近づく）で音量差2dB以上
+    assert.ok(db(measure({ x: 0, y: 0, z: -2 })) >= 2, `dist=${cameraDistance} up1=${db(measure({ x: 0, y: 0, z: -2 }))}`);
+    // ←1回で方位角15°近く（縦画面14.7°）以上、→1回は逆符号
+    assert.ok(Math.abs(measure({ x: -2, y: 0, z: 0 }).azimuth) >= 14, `dist=${cameraDistance}`);
+    assert.ok(measure({ x: -2, y: 0, z: 0 }).azimuth * measure({ x: 2, y: 0, z: 0 }).azimuth < 0);
+    // ↓5回で音量差6dB以上小さく、←5回で方位角45°以上
+    assert.ok(db(measure({ x: 0, y: 0, z: 10 })) <= -6, `dist=${cameraDistance}`);
+    assert.ok(Math.abs(measure({ x: -10, y: 0, z: 0 }).azimuth) >= 45, `dist=${cameraDistance}`);
+  }
 });
 
 test('空間音響は初期化だけではAudioContextもチャイムも作らない', () => {
@@ -257,7 +303,7 @@ test('startでチャイムがC5→E5→G5とスケジュールされstopで止�
       assert.equal(first.frequency.value, 523.25);
       assert.deepEqual(first.startCalls, [ctx.currentTime]);
       assert.deepEqual(first.stopCalls, [ctx.currentTime + CHIME_DECAY_SECONDS + 0.05]);
-      // 減衰エンベロープ: 0 → ピーク0.25 → 0.0001
+      // 減衰エンベロープ: 0 → ピーク → 0.0001
       const chimeGain = first.connections[0];
       assert.deepEqual(chimeGain.gain.calls, [
         ['setValueAtTime', 0, ctx.currentTime],
