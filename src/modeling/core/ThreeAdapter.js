@@ -157,6 +157,25 @@ export class ThreeAdapter {
     });
   }
 
+  // 屋根プリズム単位形状（2026-12-24）：底面長方形、棟はX方向。ridgeRatio=1切妻／<1寄棟／0四角錐
+  _prismGeometry(ridgeRatio) {
+    const T = this._THREE;
+    const r = Math.min(1, Math.max(0, ridgeRatio)) / 2;
+    const A = [-0.5, -0.5, -0.5], B = [0.5, -0.5, -0.5], C = [0.5, -0.5, 0.5], D = [-0.5, -0.5, 0.5];
+    const E = [-r, 0.5, 0], F = [r, 0.5, 0];
+    const tris = [
+      D, C, F, D, F, E, // 前斜面
+      B, A, E, B, E, F, // 後斜面
+      A, D, E, // 左端
+      C, B, F, // 右端
+      A, B, C, A, C, D, // 底面
+    ];
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(tris.flat(), 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   _addGeneratedPart(group, part, meshes, materials, geometries) {
     const T = this._THREE;
     const add = (geo, mat, x = 0, y = 0, z = 0) => {
@@ -174,7 +193,8 @@ export class ThreeAdapter {
       const byColor = new Map();
       for (const inst of part.instances) {
         // 円錐台は上面比ごとに単位形状が変わるため色＋上面比で束ねる
-        const key = part.geometry === 'frustum-instances' ? `${inst.color}|${inst.topRatio}` : inst.color;
+        const key = part.geometry === 'frustum-instances' ? `${inst.color}|${inst.topRatio}`
+          : part.geometry === 'prism-instances' ? `${inst.color}|${inst.ridgeRatio ?? 1}` : inst.color;
         if (!byColor.has(key)) byColor.set(key, []);
         byColor.get(key).push(inst);
       }
@@ -187,6 +207,7 @@ export class ThreeAdapter {
         else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, 10, 8);
         else if (part.geometry === 'frustum-instances') geo = new T.CylinderGeometry(list[0].topRatio ?? 0.65, 1, 1, part.params?.segments || 24);
         else if (part.geometry === 'cone-instances') geo = new T.ConeGeometry(1, 1, part.params?.segments || 10);
+        else if (part.geometry === 'prism-instances') geo = this._prismGeometry(list[0].ridgeRatio ?? 1);
         else geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 8, part.params?.ballSegments?.[1] || 6);
         const mat = this._partMaterial(part, color);
         const instMesh = new T.InstancedMesh(geo, mat, list.length);

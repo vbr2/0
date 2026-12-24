@@ -385,6 +385,25 @@ function coneInstances(part) {
   return { ...part, instances, triangles: instances.length * seg * 2 };
 }
 
+// --- 日本建築外観拡張（2026-12-24）：屋根プリズム（切妻・寄棟） ---
+function prismInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  if (p.rule !== 'explicit') throw new TypeError(`unsupported prism-instances rule: ${p.rule}`);
+  const instances = p.instances.map((inst, i) => {
+    const ridgeRatio = inst.ridgeRatio ?? 1;
+    if (!(ridgeRatio >= 0 && ridgeRatio <= 1)) throw new TypeError(`ridgeRatio out of range: ${ridgeRatio}`);
+    return {
+      position: inst.position, size: inst.size, ridgeRatio,
+      rotation: inst.rotation || [0, 0, 0],
+      color: inst.color || colors[i % colors.length],
+    };
+  });
+  // 底面2＋前後斜面各2＋両端各1＝8（四角錐 ridgeRatio=0 のみ6）
+  const triangles = instances.reduce((s, inst) => s + (inst.ridgeRatio === 0 ? 6 : 8), 0);
+  return { ...part, instances, triangles };
+}
+
 const GENERATORS = {
   'layered-cone': (part) => layeredCone(part),
   cylinder: (part) => cylinder(part),
@@ -394,6 +413,7 @@ const GENERATORS = {
   'ellipsoid-instances': (part) => ellipsoidInstances(part),
   'frustum-instances': (part) => frustumInstances(part),
   'cone-instances': (part) => coneInstances(part),
+  'prism-instances': (part) => prismInstances(part),
 };
 
 /**
@@ -456,8 +476,11 @@ function computeBbox(parts) {
           const ey = Math.abs(Math.sin(a)) * inst.size[0] / 2
             + (Math.abs(Math.cos(ax)) * inst.size[1] + Math.abs(Math.sin(ax)) * inst.size[2]) / 2 * Math.abs(Math.cos(a));
           const ez = (Math.abs(Math.sin(ax)) * inst.size[1] + Math.abs(Math.cos(ax)) * inst.size[2]) / 2;
-          grow(x - ex, y - ey, z - ez);
-          grow(x + ex, y + ey, z + ez);
+          const ay = (inst.rotation && inst.rotation[1]) || 0;
+          const ex2 = Math.abs(Math.cos(ay)) * ex + Math.abs(Math.sin(ay)) * ez;
+          const ez2 = Math.abs(Math.sin(ay)) * ex + Math.abs(Math.cos(ay)) * ez;
+          grow(x - ex2, y - ey, z - ez2);
+          grow(x + ex2, y + ey, z + ez2);
         } else if (inst.radii) {
           grow(x - inst.radii[0], y - inst.radii[1], z - inst.radii[2]);
           grow(x + inst.radii[0], y + inst.radii[1], z + inst.radii[2]);
