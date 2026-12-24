@@ -7,11 +7,11 @@
   ],
   "api": {
     "endpoint": "https://generativelanguage.googleapis.com",
-    "defaultModel": "gemini-2.5-flash"
+    "defaultModel": "gemini-3.5-flash-lite"
   },
   "local": {
     "runtime": "wllama",
     "modelId": "SmolLM2-135M-Instruct",
-    "distributionNote": "配布元の実在確認・Safari互換ビルド要否は未決事項"
+    "distributionNote": "wllama 4.1.0本体（WASM約9.7MB）は第2段階では未同梱（段階分け）。ローカル方式は選択時にLLMなしへフォールバックする。モデル配布元・OPFSキャッシュは同梱段階で確定する"
   }
 }

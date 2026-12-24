@@ -62,6 +62,12 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
     let physicsMeshes = [];
     const clock = new THREE.Clock();
 
+    // MIDI演奏連動状態（音高帯・CC11段階表。定型動作MusicXMLは未公開のため
+    // 再生せず、簡易アバターの速度・姿勢と氷面モニターの発光で示す）
+    const performance = { active: false, band: null, slideRate: 1, turnRate: 0.9, lightFactor: 0.7 + 0.6 * 0.8, connected: false };
+    let skatePhase = 0;
+    let spinAngle = 0;
+
     // ステータス更新用タイマー
     let lastStatusTime = 0;
     let frameCount = 0;
@@ -86,7 +92,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
             resetCamera: () => {},
             getListenerPosition: () => ({ x: 0, y: 0, z: 0 }),
             getAudioListenerPose: () => computeAudioListenerPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
-            getState: () => ({})
+            getState: () => ({}),
+            setPerformanceState: () => ({})
         };
     }
 
@@ -370,23 +377,38 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         const elapsedTime = clock.getElapsedTime();
 
         // アバターの滑走アニメーション (T=24.0秒, 反時計回り: x = a*cos(theta), z = -b*sin(theta))
+        // 演奏中はCC11段階表の滑走速度倍率で位相を進める（位相積算で急変を避ける）
         const T = 24.0;
-        const baseTheta = (elapsedTime / T) * (2 * Math.PI);
+        const slideRate = performance.active ? performance.slideRate : 1;
+        skatePhase += (dt / T) * (2 * Math.PI) * slideRate;
+        if (performance.active && performance.band === 'high') {
+          spinAngle += dt * 4 * performance.turnRate;
+        }
+        const baseTheta = skatePhase;
 
         avatars.forEach((avatar) => {
             const theta = baseTheta + avatar.phaseOffset; // 位相差0.22rad（スケート詳細第11章）
             const x = ellipseA * Math.cos(theta);
             const z = -ellipseB * Math.sin(theta);
-
-            // 進行方向（接線ベクトル）の計算
-            // dx/dtheta = -a*sin(theta), dz/dtheta = -b*cos(theta)
             const dx = -ellipseA * Math.sin(theta);
             const dz = -ellipseB * Math.cos(theta);
-
-            avatar.mesh.position.set(x, 0, z);
-            const angle = Math.atan2(dx, dz);
-            avatar.mesh.rotation.y = angle;
+            let y = 0;
+            let scaleY = 1;
+            let lean = 0;
+            if (performance.active && performance.band === 'low') {
+              scaleY = 0.72; lean = 0.35; // 低重心グライド相当
+            } else if (performance.active && performance.band === 'high') {
+              y = Math.abs(Math.sin(elapsedTime * 2.2)) * 0.85; // ジャンプ弧相当
+            }
+            avatar.mesh.position.set(x, y, z);
+            avatar.mesh.scale.set(1, scaleY, 1);
+            avatar.mesh.rotation.set(lean, Math.atan2(dx, dz) + (performance.active && performance.band === 'high' ? spinAngle : 0), 0);
         });
+        // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー未公開の代替表示）
+        monitorMat.opacity = performance.connected
+          ? Math.min(0.75, 0.25 * performance.lightFactor + 0.15)
+          : 0.25;
+        monitorMat.color.setHex(performance.active ? 0xffb020 : 0x1e90ff);
 
         // 物理ステップ実行とメッシュ同期
         if (physicsCore && typeof physicsCore.step === 'function') {
@@ -507,8 +529,14 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         return {
             cameraPosition: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
             target: { x: target.x, y: target.y, z: target.z },
-            avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z }))
+            avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
+            performance: { ...performance }
         };
+    }
+
+    function setPerformanceState(next = {}) {
+        Object.assign(performance, next);
+        return { ...performance };
     }
 
     return {
@@ -519,6 +547,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         resetCamera,
         getListenerPosition,
         getAudioListenerPose,
-        getState
+        getState,
+        setPerformanceState
     };
 }

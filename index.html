@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ai-game スケートリンク（本体実装 第1段階）</title>
+  <title>ai-game スケートリンク（本体実装 第2段階）</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 12px; background: #0b1220; color: #f1f5f9; }
@@ -11,32 +11,39 @@
     h1 { font-size: 15px; margin: 0; color: #e2e8f0; font-weight: 600; }
     .year-pill { font-size: 12px; background: #1e293b; border: 1px solid #334155; padding: 2px 10px; border-radius: 9999px; color: #38bdf8; font-weight: 600; }
     .stage-container { max-width: 960px; margin: 0 auto 8px; }
-    #stage { width: 100%; height: 62vh; display: block; border-radius: 8px; touch-action: none; background: #050811; }
+    #stage { width: 100%; height: 52vh; display: block; border-radius: 8px; touch-action: none; background: #050811; }
     .hint { font-size: 11px; color: #94a3b8; margin: 4px 0 8px; }
     .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 960px; margin: 0 auto 12px; }
     button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 6px 11px; font-weight: 600; cursor: pointer; font-size: 12px; }
     button.secondary { background: #334155; color: #f1f5f9; }
+    button:disabled { opacity: .4; cursor: default; filter: grayscale(.7); }
     .status-badge { font-size: 11px; color: #cbd5e1; background: #132038; border: 1px solid #26395c; padding: 5px 9px; border-radius: 6px; margin-left: auto; }
+    .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; max-width: 960px; margin: 0 auto 12px; }
     details { max-width: 960px; margin: 0 auto; background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 12px; }
     summary { font-size: 12px; color: #94a3b8; cursor: pointer; font-weight: 600; outline: none; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 10px; }
     .card { background: #132038; border: 1px solid #26395c; border-radius: 8px; padding: 12px; }
     h2 { font-size: 13px; margin: 0 0 8px; color: #7dd3fc; }
-    input[type="text"], input[type="range"] { width: 100%; margin: 4px 0 8px; }
-    input[type="text"] { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
-    pre { background: #060b14; border: 1px solid #1e293b; padding: 8px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 160px; }
+    input[type="text"], input[type="password"], input[type="range"], textarea { width: 100%; margin: 4px 0 8px; }
+    input[type="text"], input[type="password"], textarea { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+    textarea { min-height: 52px; resize: vertical; word-break: break-all; }
+    pre { background: #060b14; border: 1px solid #1e293b; padding: 8px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 160px; white-space: pre-wrap; }
     .muted { font-size: 12px; color: #94a3b8; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+    #qr-canvas { background: #fff; border-radius: 6px; width: 220px; height: 220px; display: none; margin: 6px auto; }
+    .big-state { font-size: 14px; font-weight: 700; color: #fde68a; }
+    label { font-size: 12px; color: #cbd5e1; }
   </style>
 </head>
 <body>
   <div class="header-bar">
-    <h1>ai-game スケートリンク（本体実装 第1段階）</h1>
+    <h1>ai-game スケートリンク（本体実装 第2段階）</h1>
     <div class="year-pill">西暦: <span id="year-display">2026</span></div>
   </div>
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。「音を開始」を押すとリンク中央から確認用チャイム（ド・ミ・ソ）が約1.6秒ごとに鳴ります。↑で大きく、↓で小さく、←→で定位が左右へ寄ります（定位はイヤホン推奨）。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。「音を開始」で確認用チャイムが鳴ります。MIDI演奏中は音高帯でアバターの姿勢・速度が変わり、氷面モニターが発光します（定型動作は未公開のため再生しません）。</div>
   </div>
 
   <div class="control-row">
@@ -48,6 +55,77 @@
     <button class="secondary" data-move="-2,0">←</button>
     <button class="secondary" data-move="2,0">→</button>
     <div id="stage-status" class="status-badge">初期化中...</div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="card">
+      <h2>MIDI入力（Elefue / Web MIDI）</h2>
+      <div class="muted" id="midi-support">対応確認中...</div>
+      <div class="row">
+        <button id="btn-midi-ble">Elefueに接続（BLE）</button>
+        <button id="btn-midi-auto" class="secondary">MIDI接続（自動）</button>
+        <button id="btn-midi-disconnect" class="secondary">切断</button>
+      </div>
+      <div>状態: <span class="big-state" id="midi-state">idle</span> <span class="muted" id="midi-device"></span></div>
+      <div class="muted" id="midi-note">演奏: なし（音高帯 - / CC11 -）</div>
+      <div class="row">
+        <span class="muted">テスト音:</span>
+        <button class="secondary" data-test-note="48">低 48</button>
+        <button class="secondary" data-test-note="64">中 64</button>
+        <button class="secondary" data-test-note="79">高 79</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>P2P接続（QR往復・現在西暦のみ同期）</h2>
+      <div>状態: <span class="big-state" id="p2p-state">idle</span>
+        <span class="muted">同期西暦: <span id="p2p-synced-year">-</span></span></div>
+      <div class="muted">1) 接続元がOfferを作り、QR画像か文字列を任意のメッセージ手段で送る。
+        2) 相手がOfferを受けてAnswerを作り返す。3) 接続元がAnswerを受けて接続。</div>
+      <div class="row">
+        <button id="btn-p2p-offer">Offerを作る</button>
+        <button id="btn-p2p-answer" class="secondary">Offerを受けてAnswerを作る</button>
+        <button id="btn-p2p-accept" class="secondary">Answerを受けて接続</button>
+        <button id="btn-p2p-disconnect" class="secondary">切断</button>
+      </div>
+      <canvas id="qr-canvas" width="440" height="440"></canvas>
+      <label>自分の接続文字列（相手へ送る）</label>
+      <textarea id="p2p-out" readonly placeholder="Offer / Answer がここに出ます"></textarea>
+      <div class="row"><button id="btn-p2p-copy" class="secondary">文字列をコピー</button></div>
+      <label>相手の接続文字列（貼り付け、またはQR画像を読み取る）</label>
+      <textarea id="p2p-in" placeholder="相手から受け取った文字列を貼り付け"></textarea>
+      <div class="row">
+        <label>QR画像: <input id="p2p-qr-file" type="file" accept="image/*" /></label>
+      </div>
+      <div class="muted" id="p2p-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>チャット（LLMなしで起動）</h2>
+      <div class="muted">方式: <span id="chat-mode">none</span> / 意図: <span id="chat-intent">-</span></div>
+      <pre id="chat-history">こんにちは。セットアップで職人対話モデリングとタイムマシンが使えるようになります。</pre>
+      <div class="row">
+        <input id="chat-input" type="text" placeholder="メッセージを入力...（例: こんにちは / セットアップ）" style="flex:1" />
+        <button id="btn-chat">送信</button>
+      </div>
+      <details id="chat-setup">
+        <summary>セットアップ（LLM方式・APIキー）</summary>
+        <div class="row">
+          <label><input type="radio" name="llm-mode" value="none" checked /> LLMなし</label>
+          <label><input type="radio" name="llm-mode" value="api" /> LLM (API)</label>
+          <label><input type="radio" name="llm-mode" value="local" /> LLM (ローカル: wllama未同梱・次段階)</label>
+        </div>
+        <label>APIキー（端末内IndexedDBのみに保存。シート・GAS・Driveへ送りません）</label>
+        <input id="llm-api-key" type="password" placeholder="未設定" autocomplete="off" />
+        <label>モデル名上書き（空欄は既定 gemini-3.5-flash-lite）</label>
+        <input id="llm-model" type="text" placeholder="gemini-3.5-flash-lite" />
+        <div class="row">
+          <button id="btn-llm-save">保存して確認</button>
+          <button id="btn-llm-delete-key" class="secondary">APIキーを削除</button>
+        </div>
+        <div class="muted" id="llm-msg"></div>
+      </details>
+    </div>
   </div>
 
   <details>
@@ -75,13 +153,6 @@
       </div>
 
       <div class="card">
-        <h2>チャット（LLMなし簡易応答）</h2>
-        <input id="chat-input" type="text" placeholder="メッセージを入力..." />
-        <button id="btn-chat">送信</button>
-        <pre id="chat-output">待機中...</pre>
-      </div>
-
-      <div class="card">
         <h2>EventBus 観測ログ（最新12件）</h2>
         <pre id="event-log"></pre>
       </div>
@@ -92,6 +163,7 @@
     import './src/main.js';
     import { createSkateStage } from './src/render/skate-stage.js';
     import { judgeAcousticZone, getZoneParams } from './src/audio/acoustic-zones.js';
+    import { pitchBandForMidi, cc11Stage } from './src/engine/input-midi-manager.js';
 
     const app = window.__AI_GAME__;
     const canvas = document.getElementById('stage');
@@ -130,25 +202,28 @@
     function updateStageStatus() {
       stageStatusEl.textContent = `${physicsText()} | 音響ゾーン: ${currentZoneName} | ${currentFps} fps`;
     }
-    setInterval(() => { if (audioStarted) refreshAudioZone(); updateStageStatus(); }, 500);
+    setInterval(() => { if (audioStarted) refreshAudioZone(); updateStageStatus(); render(); }, 500);
     updateStageStatus();
 
+    async function startAudio() {
+      if (audioStarted) return true;
+      const ok = await app.spatialAudioEngine.start();
+      if (!ok) { stageStatusEl.textContent = '音響: 開始できませんでした'; return false; }
+      audioStarted = true;
+      btnAudio.textContent = '音を停止';
+      btnAudio.classList.add('secondary');
+      app.spatialAudioEngine.setSourcePosition({ x: 0, y: 1, z: 0 });
+      refreshAudioZone();
+      updateStageStatus();
+      return true;
+    }
     btnAudio.addEventListener('click', async () => {
-      if (!audioStarted) {
-        const ok = await app.spatialAudioEngine.start();
-        if (!ok) { stageStatusEl.textContent = '音響: 開始できませんでした'; return; }
-        audioStarted = true;
-        btnAudio.textContent = '音を停止';
-        btnAudio.classList.add('secondary');
-        app.spatialAudioEngine.setSourcePosition({ x: 0, y: 1, z: 0 });
-        refreshAudioZone();
-      } else {
-        await app.spatialAudioEngine.stop();
-        audioStarted = false;
-        currentZoneName = '-';
-        btnAudio.textContent = '音を開始';
-        btnAudio.classList.remove('secondary');
-      }
+      if (!audioStarted) { await startAudio(); return; }
+      await app.spatialAudioEngine.stop();
+      audioStarted = false;
+      currentZoneName = '-';
+      btnAudio.textContent = '音を開始';
+      btnAudio.classList.remove('secondary');
       updateStageStatus();
     });
     document.getElementById('btn-drop').addEventListener('click', () => stage.resetBodies());
@@ -164,6 +239,262 @@
       });
     });
 
+    // ---- MIDI ----
+    const midi = app.inputMidiManager;
+    const midiStateEl = document.getElementById('midi-state');
+    const midiDeviceEl = document.getElementById('midi-device');
+    const midiNoteEl = document.getElementById('midi-note');
+    let midiE = 0.8; // CC11未受信時の既定値（スケート詳細11.4）
+    let midiBand = null;
+    function refreshMidiUi() {
+      const st = midi.getState();
+      midiStateEl.textContent = st.state;
+      midiDeviceEl.textContent = st.deviceName ? `${st.transport} / ${st.deviceName}` : '';
+      document.getElementById('midi-support').textContent =
+        `Web Bluetooth: ${st.supported.bluetooth ? 'あり' : 'なし'} / Web MIDI: ${st.supported.webMidi ? 'あり' : 'なし'}` +
+        (st.state === 'unsupported' ? '（このブラウザはMIDI非対応です。他の機能はそのまま使えます）' : '');
+      const unsupported = st.state === 'unsupported';
+      document.getElementById('btn-midi-ble').disabled = unsupported || !st.supported.bluetooth;
+      document.getElementById('btn-midi-auto').disabled = unsupported;
+      stage.setPerformanceState({ connected: st.state === 'connected' });
+    }
+    midi.onConnectionStateChange(() => {
+      refreshMidiUi();
+      const st = midi.getState();
+      if (st.state === 'connected') app.spatialAudioEngine.setChimeEnabled(false);
+      if (st.state === 'disconnected') {
+        app.spatialAudioEngine.stopAllMidiNotes();
+        stage.setPerformanceState({ active: false, connected: false });
+        midiNoteEl.textContent = '演奏: なし（切断）';
+      }
+    });
+    midi.onPerformanceStateChange((active) => {
+      stage.setPerformanceState({ active });
+      if (!active) midiNoteEl.textContent = '演奏: 終了（標準スケート）';
+    });
+    midi.onMidiMessage((ev) => {
+      if (ev.type === 'noteOn') {
+        const band = pitchBandForMidi(ev.midi);
+        midiBand = band.band;
+        const stageParams = cc11Stage(midiE);
+        stage.setPerformanceState({ active: true, band: midiBand, ...stageParams });
+        app.spatialAudioEngine.noteOn(ev.ch, ev.midi, ev.velocity, midi.getState().lastCc11Channel === null ? 127 : midi.getState().cc11);
+        midiNoteEl.textContent = `演奏: MIDI ${ev.midi} / ${band.label}帯（${band.intentId}相当・定型動作未公開）/ CC11 e=${midiE.toFixed(2)} 発光係数${stageParams.lightFactor.toFixed(2)}`;
+      } else if (ev.type === 'noteOff') {
+        app.spatialAudioEngine.noteOff(ev.ch, ev.midi);
+      } else if (ev.type === 'cc' && ev.cc === 11) {
+        midiE = ev.value / 127;
+        app.spatialAudioEngine.setCc11(ev.ch, ev.value);
+        const stageParams = cc11Stage(midiE);
+        stage.setPerformanceState({ ...stageParams });
+        if (midiBand) midiNoteEl.textContent = `演奏: ${midiBand}帯 / CC11 ${ev.value} e=${midiE.toFixed(2)} 滑走×${stageParams.slideRate} 旋回×${stageParams.turnRate} 発光係数${stageParams.lightFactor.toFixed(2)}`;
+      } else if (ev.type === 'cc' && ev.cc === 123) {
+        app.spatialAudioEngine.stopAllMidiNotes();
+      }
+      // pitchBend / programChange は通知のみで無視（設計書10.1手順4）
+    });
+    async function connectMidi(preferred) {
+      await startAudio();
+      midiNoteEl.textContent = '接続中...';
+      const res = await midi.connect(preferred);
+      refreshMidiUi();
+      if (!res.ok) midiNoteEl.textContent = `接続できませんでした: ${res.error}（表示・操作に影響はありません）`;
+    }
+    document.getElementById('btn-midi-ble').addEventListener('click', () => connectMidi('ble'));
+    document.getElementById('btn-midi-auto').addEventListener('click', () => connectMidi(undefined));
+    document.getElementById('btn-midi-disconnect').addEventListener('click', () => { midi.disconnect(); refreshMidiUi(); });
+    document.querySelectorAll('[data-test-note]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await startAudio();
+        app.spatialAudioEngine.setChimeEnabled(false);
+        const note = Number(btn.getAttribute('data-test-note'));
+        const now = performance.now();
+        midi.handleMidiBytes([0x90, note, 100], now);
+        midi.handleMidiBytes([0xb0, 11, 100], now + 30);
+        setTimeout(() => midi.handleMidiBytes([0x80, note, 0], performance.now()), 1200);
+      });
+    });
+    refreshMidiUi();
+
+    // ---- P2P ----
+    const p2p = app.p2pSyncManager;
+    const p2pMsg = document.getElementById('p2p-msg');
+    function refreshP2pUi(st = p2p.getState()) {
+      document.getElementById('p2p-state').textContent = st.state;
+      document.getElementById('p2p-synced-year').textContent = st.syncedYear ?? '-';
+      if (st.error) p2pMsg.textContent = `エラー: ${st.error}`;
+    }
+    p2p.onStateChange(refreshP2pUi);
+    const scriptCache = {};
+    function loadClassicScript(src) {
+      if (!scriptCache[src]) {
+        scriptCache[src] = new Promise((resolve, reject) => {
+          const el = document.createElement('script');
+          el.src = src;
+          el.onload = resolve;
+          el.onerror = reject;
+          document.head.appendChild(el);
+        });
+      }
+      return scriptCache[src];
+    }
+    async function drawQr(text) {
+      const qrCanvas = document.getElementById('qr-canvas');
+      try {
+        await loadClassicScript('./src/vendor/qrcode-generator/qrcode.js');
+        const qrcode = window.qrcode;
+        qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+        let qr = null;
+        for (let type = 1; type <= 40; type++) {
+          try {
+            const candidate = qrcode(type, 'M');
+            candidate.addData(text);
+            candidate.make();
+            qr = candidate;
+            break;
+          } catch (_) { /* 次の型番を試す */ }
+        }
+        if (!qr) {
+          qrCanvas.style.display = 'none';
+          p2pMsg.textContent = '接続文字列がQRの容量を超えました。文字列の貼り付けで送ってください（QR分割仕様は未決）。';
+          return false;
+        }
+        const count = qr.getModuleCount();
+        const quiet = 4;
+        const cell = Math.floor(qrCanvas.width / (count + quiet * 2));
+        const offset = Math.floor((qrCanvas.width - cell * (count + quiet * 2)) / 2);
+        const ctx = qrCanvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
+        ctx.fillStyle = '#000';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(offset + (c + quiet) * cell, offset + (r + quiet) * cell, cell, cell);
+          }
+        }
+        qrCanvas.style.display = 'block';
+        return true;
+      } catch (_) {
+        qrCanvas.style.display = 'none';
+        p2pMsg.textContent = 'QR生成に失敗しました。文字列の貼り付けで送ってください。';
+        return false;
+      }
+    }
+    async function showPayload(payload, guide) {
+      if (!payload) { p2pMsg.textContent = '接続文字列を作れませんでした（WebRTC非対応または失敗）。'; refreshP2pUi(); return; }
+      document.getElementById('p2p-out').value = payload;
+      p2pMsg.textContent = guide;
+      await drawQr(payload);
+      refreshP2pUi();
+    }
+    document.getElementById('btn-p2p-offer').addEventListener('click', async () => {
+      p2pMsg.textContent = 'Offer作成中（ICE候補を集めています）...';
+      await showPayload(await p2p.createOfferPayload(), 'Offerを相手へ送ってください。Answerが返ってきたら下に貼って「Answerを受けて接続」を押します。');
+    });
+    document.getElementById('btn-p2p-answer').addEventListener('click', async () => {
+      const input = document.getElementById('p2p-in').value.trim();
+      if (!input) { p2pMsg.textContent = '相手のOffer文字列を貼り付けてください。'; return; }
+      p2pMsg.textContent = 'Answer作成中...';
+      await showPayload(await p2p.acceptOfferPayload(input), 'Answerを接続元へ送り返してください。');
+    });
+    document.getElementById('btn-p2p-accept').addEventListener('click', async () => {
+      const input = document.getElementById('p2p-in').value.trim();
+      if (!input) { p2pMsg.textContent = '相手のAnswer文字列を貼り付けてください。'; return; }
+      const ok = await p2p.acceptAnswerPayload(input);
+      p2pMsg.textContent = ok ? '接続中...（合言葉は失効しました）' : 'Answerを受け付けられませんでした（合言葉不一致または再利用）。Offerからやり直してください。';
+      refreshP2pUi();
+    });
+    document.getElementById('btn-p2p-disconnect').addEventListener('click', () => { p2p.disconnect(); refreshP2pUi(); });
+    document.getElementById('btn-p2p-copy').addEventListener('click', async () => {
+      const text = document.getElementById('p2p-out').value;
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); p2pMsg.textContent = 'コピーしました。任意のメッセージ手段で送ってください。'; }
+      catch (_) { document.getElementById('p2p-out').select(); p2pMsg.textContent = '選択しました。手動でコピーしてください。'; }
+    });
+    document.getElementById('p2p-qr-file').addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        await loadClassicScript('./src/vendor/jsqr/jsQR.js');
+        const bitmap = await createImageBitmap(file);
+        const c = document.createElement('canvas');
+        c.width = bitmap.width; c.height = bitmap.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        const imageData = ctx.getImageData(0, 0, c.width, c.height);
+        const decoded = window.jsQR(imageData.data, c.width, c.height);
+        if (decoded?.data) {
+          document.getElementById('p2p-in').value = decoded.data;
+          p2pMsg.textContent = 'QR画像を読み取りました。Offerなら「Offerを受けてAnswerを作る」、Answerなら「Answerを受けて接続」を押してください。';
+        } else {
+          p2pMsg.textContent = 'QR画像を読み取れませんでした。文字列の貼り付けを使ってください。';
+        }
+      } catch (_) {
+        p2pMsg.textContent = 'QR画像の読み取りに失敗しました。文字列の貼り付けを使ってください。';
+      }
+    });
+    refreshP2pUi();
+
+    // ---- チャット ----
+    const chatHistory = document.getElementById('chat-history');
+    const chatInput = document.getElementById('chat-input');
+    function refreshChatUi() {
+      const st = app.llmChatService.getState();
+      document.getElementById('chat-mode').textContent = st.mode + (st.hasApiKey ? '（キー設定済み）' : '（キー未設定）');
+      document.querySelectorAll('input[name="llm-mode"]').forEach((r) => { r.checked = r.value === st.mode; });
+      const modelInput = document.getElementById('llm-model');
+      if (document.activeElement !== modelInput) modelInput.value = st.modelOverride || '';
+    }
+    async function sendChat() {
+      const msg = chatInput.value.trim();
+      if (!msg) return;
+      chatInput.value = '';
+      chatHistory.textContent += `\nあなた: ${msg}`;
+      const res = await app.llmChatService.sendPrompt(msg);
+      chatHistory.textContent += `\n相手（${res.mode}）: ${res.reply}`;
+      if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
+      document.getElementById('chat-intent').textContent = res.intent || '-';
+      if (res.setupRequested) document.getElementById('chat-setup').open = true;
+      chatHistory.scrollTop = chatHistory.scrollHeight;
+      refreshChatUi();
+      render();
+    }
+    document.getElementById('btn-chat').addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') sendChat(); });
+    document.getElementById('btn-llm-save').addEventListener('click', async () => {
+      const msgEl = document.getElementById('llm-msg');
+      const key = document.getElementById('llm-api-key').value.trim();
+      if (key) await app.llmChatService.saveApiKey(key);
+      const modelRes = await app.llmChatService.setModelOverride(document.getElementById('llm-model').value);
+      if (!modelRes.ok) { msgEl.textContent = 'モデル名に使える文字は英数字・ハイフン・ドット・アンダースコアのみです。'; return; }
+      const mode = document.querySelector('input[name="llm-mode"]:checked')?.value || 'none';
+      if (mode === 'api') {
+        const validation = await app.llmChatService.validateApiKey();
+        if (!validation.ok) {
+          msgEl.textContent = `APIキーの確認に失敗しました（status ${validation.status}）。LLMなしのままです。キーとモデル名を確認してください。`;
+          refreshChatUi();
+          return;
+        }
+      }
+      const res = await app.llmChatService.setMode(mode);
+      msgEl.textContent = res.ok
+        ? (mode === 'api' ? 'セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。' : (res.notice || '保存しました。'))
+        : `切り替えられませんでした: ${res.error}`;
+      document.getElementById('llm-api-key').value = '';
+      refreshChatUi();
+      render();
+    });
+    document.getElementById('btn-llm-delete-key').addEventListener('click', async () => {
+      await app.llmChatService.deleteApiKey();
+      document.getElementById('llm-msg').textContent = 'APIキーを削除しました（端末内のみ）。';
+      refreshChatUi();
+    });
+    refreshChatUi();
+    // 意図分類器（tfjs）は初回チャットを遅らせないようアイドル時に温める
+    const warmClassifier = () => { app.intentClassifier.classify('こんにちは').catch(() => {}); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warmClassifier, { timeout: 8000 });
+    else setTimeout(warmClassifier, 3000);
+
     // Phase 4 ダッシュボード（補助表示）配線
     const events = [];
     const aging = app.classRegistry.get('timemachine.AgingController');
@@ -171,6 +502,9 @@
       'engine.area-switched', 'engine.area-entered', 'engine.area-exited',
       'timemachine.year-changed', 'engine.issue-reported',
       'engine.analytics-consent-changed', 'engine.remote-code-fallback',
+      'engine.midi-connection-changed', 'engine.performance-started', 'engine.performance-ended',
+      'engine.peer-connected', 'engine.peer-disconnected', 'engine.p2p-year-synced',
+      'engine.llm-mode-changed', 'engine.llm-fallback',
     ];
     for (const type of watched) {
       app.eventBus.subscribe(type, (e) => {
@@ -179,20 +513,24 @@
         document.getElementById('event-log').textContent = events.join('\n');
       });
     }
-    const render = () => {
+    function render() {
       const year = app.timeMachineService.getCurrentYear();
       document.getElementById('year-display').textContent = String(year);
       document.getElementById('year-label').textContent = String(year);
+      const slider = document.getElementById('year-slider');
+      if (document.activeElement !== slider) slider.value = String(year);
       document.getElementById('aging-label').textContent = aging.evaluateAgingStage(1980, year);
       document.getElementById('status').textContent = JSON.stringify({
         registeredClasses: app.classRegistry.list().length,
         engine: app.gameEngine.getSystemStatus(),
-        llmMode: app.llmChatService.getCurrentMode(),
+        llm: app.llmChatService.getState(),
+        midi: midi.getState(),
+        p2p: p2p.getState(),
         year,
         physics: app.physicsCore.getStatus(),
         remoteCodeFallback: app.remoteCodeLoader.isFallback(),
       }, null, 2);
-    };
+    }
     document.getElementById('btn-skate').onclick = () => { app.gameEngine.switchArea('skate'); render(); };
     document.getElementById('btn-kaitaku').onclick = () => { app.gameEngine.switchArea('kaitaku'); render(); };
     document.getElementById('btn-shop').onclick = () => { app.gameEngine.switchArea('shop'); render(); };
@@ -210,11 +548,6 @@
       app.analyticsReporter.setConsent(consent);
       document.getElementById('btn-consent').textContent = `解析同意: ${consent ? 'ON' : 'OFF'}`;
       render();
-    };
-    document.getElementById('btn-chat').onclick = async () => {
-      const msg = document.getElementById('chat-input').value.trim();
-      const res = await app.llmChatService.sendPrompt(msg);
-      document.getElementById('chat-output').textContent = res.reply;
     };
     render();
   </script>

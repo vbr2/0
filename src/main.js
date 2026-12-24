@@ -15,6 +15,8 @@ import { IssueTabReporter } from './net/issue-tab-reporter.js';
 import { AnalyticsReporter } from './net/analytics-reporter.js';
 import { P2pSyncManager } from './net/p2p-sync-manager.js';
 import { LlmChatService } from './net/llm-chat-service.js';
+import { createIntentClassifier } from './net/intent-classifier.js';
+import { IndexedDbStore } from './engine/indexed-db-store.js';
 
 import { AreaFactory } from './engine/contracts.js';
 import { GameEngine } from './engine/game-engine.js';
@@ -70,7 +72,15 @@ export function createApplication(config = {}) {
   // 2. Reporters & LLM
   const issueTabReporter = new IssueTabReporter(eventBus);
   const analyticsReporter = new AnalyticsReporter(eventBus, issueTabReporter.getSessionToken(), '1');
-  const llmChatService = new LlmChatService(issueTabReporter, eventBus);
+  const indexedDbStore = new IndexedDbStore();
+  const intentClassifier = createIntentClassifier();
+  const llmChatService = new LlmChatService(issueTabReporter, eventBus, globalThis.fetch, {
+    store: indexedDbStore,
+    intentClassifier,
+    settings: config.llm?.api
+      ? { endpoint: config.llm.api.endpoint, defaultModel: config.llm.api.defaultModel }
+      : undefined,
+  });
 
   // 3. RemoteCodeLoader 5-class SRP pipeline
   const remoteCodeFetcher = new RemoteCodeFetcher(config.remoteCode?.endpoint || '');
@@ -206,6 +216,10 @@ export function createApplication(config = {}) {
     issueTabReporter,
     analyticsReporter,
     llmChatService,
+    intentClassifier,
+    indexedDbStore,
+    inputMidiManager,
+    p2pSyncManager,
     physicsCore,
     spatialAudioEngine,
     acousticZoneManager,
@@ -214,7 +228,25 @@ export function createApplication(config = {}) {
 }
 
 if (typeof window !== 'undefined') {
-  window.__AI_GAME__ = createApplication();
+  // 設定JSON（第1層: LLM既定モデル・GAS入口）を読み込んでから合成する。
+  // 取得失敗時は組み込み既定値で継続する（表示・操作を壊さない）。
+  const loadConfig = async () => {
+    const fetchJson = async (path) => {
+      const res = await fetch(path, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(path);
+      return res.json();
+    };
+    const [engineConfig, llmSettings] = await Promise.all([
+      fetchJson('./src/config/engine-config.json').catch(() => ({})),
+      fetchJson('./src/config/llm-settings.json').catch(() => ({})),
+    ]);
+    return { ...engineConfig, llm: llmSettings };
+  };
+  const config = await Promise.race([
+    loadConfig(),
+    new Promise((resolve) => setTimeout(() => resolve({}), 3000)),
+  ]).catch(() => ({}));
+  window.__AI_GAME__ = createApplication(config);
   window.__AI_GAME__.gameEngine.initialize();
   window.__AI_GAME__.gameEngine.start();
   window.__AI_GAME__.gameEngine.switchArea('skate');

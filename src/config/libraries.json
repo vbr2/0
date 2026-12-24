@@ -16,16 +16,33 @@
       "license": "Apache-2.0 (src/vendor/rapier/LICENSE)"
     },
     {
-      "name": "@wllama/wllama",
-      "version": "2.2.0",
-      "path": "src/vendor/wllama/",
-      "sha256": "PENDING_VENDOR_POPULATION"
+      "name": "qrcode-generator",
+      "version": "1.4.4",
+      "path": "src/vendor/qrcode-generator/qrcode.js",
+      "sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
+      "license": "MIT (file header)"
+    },
+    {
+      "name": "jsqr",
+      "version": "1.4.0",
+      "path": "src/vendor/jsqr/jsQR.js",
+      "sha256": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
+      "license": "Apache-2.0 (src/vendor/jsqr/LICENSE)"
     },
     {
       "name": "@tensorflow/tfjs",
       "version": "4.22.0",
-      "path": "src/vendor/tfjs/",
-      "sha256": "PENDING_VENDOR_POPULATION"
+      "path": "src/vendor/tfjs/tf.fesm.min.js",
+      "sha256": "438a8b4b72e0fba06e2efa09cb90999ec5e3fc292a262f0ce93c9cd68880a34a",
+      "license": "Apache-2.0 (src/vendor/tfjs/LICENSE)",
+      "note": "tf.fesm.min.jsのみ同梱（sourceMappingURL行を除去）。意図分類で遅延読み込み"
+    },
+    {
+      "name": "@wllama/wllama",
+      "version": "4.1.0",
+      "path": "src/vendor/wllama/",
+      "sha256": "PENDING_VENDOR_POPULATION",
+      "note": "第2段階では未同梱（WASM約9.7MBのバイナリ同梱は次段階）。設計書5.3節の版4.1.0に是正"
     }
   ]
 }

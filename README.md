@@ -1,51 +1,58 @@
-# スケートハブ・オープンワールド（本体実装 第1段階・基盤）
+# スケートハブ・オープンワールド（本体実装 第2段階）
 
 公開リポジトリ `vbr2/0` が `src` ファイルの正本です。GitHub Pages: https://vbr2.github.io/0/
 
-本体実装第1段階（基盤）として、Three.js によるスケートリンク氷面の3D表示
-（ドラッグ/タッチ回転・ピンチ/ホイールズーム・キー/ボタン移動）、Rapier 物理
-（球・箱の落下と氷面反発、初期化失敗時はフォールバック表示）、空間音響の
-計8ゾーン判定骨格を実装しています。音は自動再生せず、「音を開始」ボタンを
-押すとリンク中央の音源から確認用チャイム（C5→E5→G5のサイン波、減衰
-エンベロープ付き）が約1.6秒ごとに鳴り、移動ボタンで音量・定位が変化します
-（聴取位置は注視点からカメラ方向へ20%の位置、距離減衰は
-refDistance=2 / rolloffFactor=1。定位はイヤホン推奨）。「音を停止」でチャイムも止まります。3Dモデル生産は未実装で、
+第1段階（Three.jsスケートリンク・Rapier物理・空間音響8ゾーン骨格）に加え、
+第2段階として次を実装しています。
+
+- **MIDI入力**: Web Bluetooth（BLE-MIDI、Elefue）と Web MIDI API の2経路。
+  接続状態5値（unsupported/idle/connecting/connected/disconnected）、
+  BLE-MIDIパケット解析（ランニングステータス・システム系・不正パケット破棄）、
+  Note On/Off・CC11で発音（CC11確定式 `totalGain=velocityGain×ccNorm`）と
+  音高帯（低0-54／中55-71／高72-127）に応じたアバターの姿勢・滑走/旋回倍率切替、
+  無音2.5秒で標準スケートへ復帰、切断で即時終了。非対応・接続失敗時は
+  表示・操作に影響しません。定型動作MusicXML（意図ID4件）は未生産・未公開のため
+  再生せず、音高帯の状態表示と簡易アバターの変化で示します。
+- **P2P同期**: WebRTC DataChannel + Google公開STUN（TURNなし、Vanilla ICE）。
+  Offer/Answerとワンタイム合言葉をDeflate+Base64圧縮し、QRコード画像
+  （生成: qrcode-generator同梱、読取: jsQR同梱で画像ファイルから）または
+  文字列貼り付けで任意のメッセージ手段で送り合う往復方式。合言葉は
+  Answer受取で失効します。同期対象は現在西暦のみ（車両・MIDIは対象外、LWW統合）。
+- **LLMチャット**: LLMなし（簡易チャット）で起動し、チャットからセットアップ。
+  3方式（LLMなし／LLM (API)／LLM (ローカル)）とモード永続化（端末IndexedDB）、
+  モデル3層指定（設定JSON既定 `gemini-3.5-flash-lite`／利用者上書き／保存時検証）、
+  失敗分岐（認証失敗・403は保存モード書き戻し、404は利用者指定モデルのみ、
+  429・オフラインは書き戻さない、503連続3回で書き戻し、APIキーは自動削除しない）。
+  APIキーは端末IndexedDBのみに保存し、シート・GAS・Driveへ送りません。
+  回答側テキストの意図判定（7種）はTensorFlow.js 4.22.0を遅延読み込みして行い、
+  失敗時は規則分類へフォールバックします。
+  LLM (ローカル) の wllama 4.1.0 本体（WASM約9.7MB）は第2段階では未同梱
+  （段階分け）で、選択時はLLMなしへフォールバックします。
+
 各エリアは `src/config/area-registry.json` で全て未公開（`published: false`）のままです。
-Three.js 0.170.0 と Rapier 0.21.0 は `src/vendor/` へ同梱し、版とSHA-256を
-`src/config/libraries.json` に記録しています（CDN不使用）。
-
-## 構成
-
-設計書（ゲームエンジン詳細設計書 §16.8 フォルダ構成、§16.10 インターフェース9件、
-§16.11 クラス登録簿・共通操作契約・遠隔操作）の骨格に沿います。
-
-- `index.html` — タイトルとエントリポイント読み込み
-- `src/main.js` — 合成ルート（具象クラスの生成と配線はここでのみ行う）
-- `src/engine/contracts.js` — §16.10 インターフェース9件（AreaFactory、ValidationGate、AgingEvaluator、YearProvider、EraController、CraftPresenter、DisplaySurface、ModelGenerator、EncyclopediaRegistrar）
-- `src/remote/` — ClassRegistry、EventBus、RemoteCommandExecutor と、分割した共通操作契約7件（識別・操作・状態・購読・初期化・開始停止・破棄）
-- `src/engine/`、`src/areas/`、`src/time-machine/`、`src/modeling/` — 各系統の入口モジュール雛形。安定IDは `<系統ID>.<クラス名>`
-- `src/net/` — RemoteCodeLoader 分割クラス（Fetcher／SignatureVerifier／VersionManager／Activator）と AnalyticsReporter、IssueTabReporter、LlmChatService、P2pSyncManager の骨格
-- `src/config/` — `engine-config.json`、`area-registry.json`、`llm-settings.json`、`module-manifest.json`
-- `src/assets/` — `manifests/models-manifest.json`、`motions/intent-pose-map.json`、`time-machine/eras.json`、`time-machine/encyclopedia.json`
-- `test/skeleton.test.js` — Node での最小動作テスト
+ライブラリは `src/vendor/` へ同梱し、版とSHA-256を `src/config/libraries.json` に
+記録しています（CDN不使用）。
 
 ## 起動方法
 
-静的サーバで配信するか、GitHub Pages で開きます。Node でも最小動作を確認できます。
+静的サーバで配信するか、GitHub Pages で開きます。
 
 ```sh
-node src/main.js   # 登録結果とフォールバック状態を表示
-npm test  # 骨格テスト＋第1段階テスト
+npm test  # 骨格＋第1段階＋第2段階テスト
 python3 -m http.server 8000  # ブラウザで http://localhost:8000/ を開く
 ```
 
+## 実機確認の要点
+
+- Elefue接続は Web Bluetooth 対応端末（Fire HD 10 等）で「Elefueに接続（BLE）」。
+- P2Pは2端末でQR往復（または文字列貼り付け）し、西暦スライダーで同期を確認。
+- チャットはLLMなし応答とセットアップ導線、APIキー設定後の応答を確認。
+
 ## 未実装範囲
 
-- MIDI入力、P2P同期、LLMチャットの本体（3D表示・物理・空間音響は第1段階の骨格と確認用チャイムまで）
-- スケート／開拓／店舗エリアのゲーム本体、タイムマシンの時代投影・経年変化
+- wllama同梱とローカルLLM実応答、モデルファイル取得・OPFSキャッシュ
+- スケート／開拓／店舗エリアのゲーム本体、巨大クリスマスツリーと意図ID4件の生産・公開
 - モデリング生産（生成エンジン11種、職人、検証ゲートの実判定）とモデル登録・公開
-- 課題報告・アクセス解析・遠隔操作コードの取得（骨格では実取得せず、組み込みフォールバックのみ。署名検証の公開鍵埋め込みと鍵運用手順は未決）
-- ライブラリの読み込み方式・参照URL・版選定（未決のため `engine-config.json` では null）
-- `src/avatar/`、`src/models/`、`src/modeling/app/`（ModelingApp 以外）・`core/`・`engines/`・`craft/`、`src/assets/models/`・`scores/` の本体モジュール（空スタブは置かず、次段階で追加）
+- 遠隔操作コードの署名鍵運用（取得コードの初回登録）
 
-秘密情報・トークンは含めません。APIキーは端末側 IndexedDB のみに保存する設計です。
+秘密情報・トークンは含めません。APIキーは端末側 IndexedDB のみに保存します。

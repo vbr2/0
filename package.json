@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第1段階（Three.js氷面・Rapier物理・空間音響8ゾーン骨格）。全エリア未公開。",
+  "description": "スケートハブ・オープンワールド。本体実装第2段階（MIDI入力・P2P同期・LLMチャット）。全エリア未公開。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js"
   },
   "type": "module"
 }

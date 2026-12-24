@@ -79,6 +79,7 @@ export class SpatialAudioEngine {
     this._chimeVoices = new Set();
 
     this._activeVoices = new Set();
+    this._midiVoices = new Map();
 
     // コントラクトの適用
     attachContracts(this, {
@@ -528,7 +529,195 @@ export class SpatialAudioEngine {
     }
   }
 
+  noteOn(ch, midi, velocity, cc11 = 127) {
+      if (!this._running || !this._audioCtx) return false;
+      if (!this._midiVoices) this._midiVoices = new Map();
+      const key = `${ch}:${midi}`;
+      const now = this._audioCtx.currentTime;
+
+      if (this._midiVoices.has(key)) {
+          const oldVoice = this._midiVoices.get(key);
+          this._midiVoices.delete(key);
+          try {
+              if (oldVoice.gain && typeof oldVoice.gain.gain.cancelScheduledValues === 'function') {
+                  oldVoice.gain.gain.cancelScheduledValues(now);
+                  oldVoice.gain.gain.setValueAtTime(oldVoice.gain.gain.value, now);
+                  oldVoice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.01);
+              }
+              if (oldVoice.osc && typeof oldVoice.osc.stop === 'function') {
+                  oldVoice.osc.stop(now + 0.01);
+              }
+          } catch (e) {}
+      }
+
+      if (this._midiVoices.size >= 16) {
+          const oldestKey = this._midiVoices.keys().next().value;
+          const oldVoice = this._midiVoices.get(oldestKey);
+          this._midiVoices.delete(oldestKey);
+          try {
+              if (oldVoice.gain && typeof oldVoice.gain.gain.cancelScheduledValues === 'function') {
+                  oldVoice.gain.gain.cancelScheduledValues(now);
+                  oldVoice.gain.gain.setValueAtTime(oldVoice.gain.gain.value, now);
+                  oldVoice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.01);
+              }
+              if (oldVoice.osc && typeof oldVoice.osc.stop === 'function') {
+                  oldVoice.osc.stop(now + 0.01);
+              }
+          } catch (e) {}
+      }
+
+      const freq = midiToFrequency(midi);
+      const vClamped = Math.max(1, Math.min(127, velocity));
+      const cClamped = Math.max(0, Math.min(127, cc11));
+      const totalGain = (vClamped / 127) * (cClamped / 127);
+
+      let osc, gainNode;
+      try {
+          osc = this._audioCtx.createOscillator ? this._audioCtx.createOscillator() : {};
+          osc.type = 'triangle';
+          if (osc.frequency) osc.frequency.value = freq;
+
+          gainNode = this._audioCtx.createGain ? this._audioCtx.createGain() : { gain: { value: 0 } };
+          if (gainNode.gain) {
+              if (typeof gainNode.gain.setValueAtTime === 'function') {
+                  gainNode.gain.setValueAtTime(0.0001, now);
+              } else {
+                  gainNode.gain.value = 0.0001;
+              }
+              if (typeof gainNode.gain.linearRampToValueAtTime === 'function') {
+                  gainNode.gain.linearRampToValueAtTime(Math.max(totalGain, 0.0001), now + 0.02);
+              } else {
+                  gainNode.gain.value = totalGain;
+              }
+          }
+
+          if (typeof osc.connect === 'function' && gainNode) {
+              osc.connect(gainNode);
+          }
+          if (gainNode && typeof gainNode.connect === 'function' && this._sourceBus) {
+              gainNode.connect(this._sourceBus);
+          }
+          if (typeof osc.start === 'function') {
+              osc.start(now);
+          }
+      } catch (e) {
+          return false;
+      }
+
+      const voice = { ch, midi, velocity: vClamped, osc, gain: gainNode, cc11: cClamped };
+      this._midiVoices.set(key, voice);
+      if (this._activeVoices && typeof this._activeVoices.add === 'function') {
+          this._activeVoices.add(voice);
+      }
+      return true;
+  }
+
+  noteOff(ch, midi) {
+      if (!this._audioCtx || !this._midiVoices) return false;
+      const key = `${ch}:${midi}`;
+      if (!this._midiVoices.has(key)) return false;
+
+      const voice = this._midiVoices.get(key);
+      this._midiVoices.delete(key);
+      if (this._activeVoices && typeof this._activeVoices.delete === 'function') {
+          this._activeVoices.delete(voice);
+      }
+
+      const now = this._audioCtx.currentTime;
+      try {
+          if (voice.gain && voice.gain.gain) {
+              if (typeof voice.gain.gain.cancelScheduledValues === 'function') {
+                  voice.gain.gain.cancelScheduledValues(now);
+              }
+              if (typeof voice.gain.gain.setValueAtTime === 'function') {
+                  voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+              }
+              if (typeof voice.gain.gain.linearRampToValueAtTime === 'function') {
+                  voice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.05);
+              } else {
+                  voice.gain.gain.value = 0;
+              }
+          }
+          if (voice.osc && typeof voice.osc.stop === 'function') {
+              voice.osc.stop(now + 0.05);
+          }
+      } catch (e) {}
+
+      return true;
+  }
+
+  setCc11(ch, cc11) {
+      if (!this._audioCtx || !this._midiVoices) return;
+      const cClamped = Math.max(0, Math.min(127, cc11));
+      const now = this._audioCtx.currentTime;
+
+      for (const [key, voice] of this._midiVoices.entries()) {
+          if (voice.ch === ch) {
+              voice.cc11 = cClamped;
+              const targetGain = (Math.max(1, Math.min(127, voice.velocity || 127)) / 127) * (cClamped / 127);
+              try {
+                  if (voice.gain && voice.gain.gain) {
+                      if (typeof voice.gain.gain.cancelScheduledValues === 'function') {
+                          voice.gain.gain.cancelScheduledValues(now);
+                      }
+                      if (typeof voice.gain.gain.setValueAtTime === 'function') {
+                          voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+                      }
+                      if (typeof voice.gain.gain.linearRampToValueAtTime === 'function') {
+                          voice.gain.gain.linearRampToValueAtTime(Math.max(targetGain, 0.0001), now + 0.02);
+                      } else {
+                          voice.gain.gain.value = targetGain;
+                      }
+                  }
+              } catch (e) {}
+          }
+      }
+  }
+
+  stopAllMidiNotes() {
+      if (!this._audioCtx || !this._midiVoices) {
+          if (this._midiVoices) this._midiVoices.clear();
+          return;
+      }
+      const now = this._audioCtx.currentTime;
+      for (const voice of this._midiVoices.values()) {
+          try {
+              if (voice.gain && voice.gain.gain) {
+                  if (typeof voice.gain.gain.cancelScheduledValues === 'function') {
+                      voice.gain.gain.cancelScheduledValues(now);
+                  }
+                  if (typeof voice.gain.gain.setValueAtTime === 'function') {
+                      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+                  }
+                  if (typeof voice.gain.gain.linearRampToValueAtTime === 'function') {
+                      voice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.01);
+                  } else {
+                      voice.gain.gain.value = 0;
+                  }
+              }
+              if (voice.osc && typeof voice.osc.stop === 'function') {
+                  voice.osc.stop(now + 0.01);
+              }
+          } catch (e) {}
+          if (this._activeVoices && typeof this._activeVoices.delete === 'function') {
+              this._activeVoices.delete(voice);
+          }
+      }
+      this._midiVoices.clear();
+  }
+
+  getMidiVoiceCount() {
+      return this._midiVoices && typeof this._midiVoices.size === 'number' ? this._midiVoices.size : 0;
+  }
+
+  // MIDI接続中は確認用チャイムを止める（演奏音と重ならないように）
+  setChimeEnabled(enabled) {
+    if (enabled) { if (this._running) this._startChime(); }
+    else this._stopChime();
+  }
+
   stopAllNotes() {
+    this.stopAllMidiNotes();
     for (const v of this._activeVoices) {
       try {
         v.stop?.();

@@ -2,17 +2,106 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
+export function classifyIntentByRules(replyText) {
+  const text = String(replyText || '');
+  if (/こんにちは|お辞儀|よろしく|はじめまして/.test(text)) return 'bow';
+  if (/ありがとう|感謝|お礼|サンキュー/.test(text)) return 'happy';
+  if (/ごめん|謝罪|申し訳|すまない|許して/.test(text)) return 'apologize';
+  if (/さようなら|バイバイ|またね|お別れ|失礼/.test(text)) return 'bye';
+  if (/助け|使い方|ヘルプ|案内|セットアップ|どうすれば/.test(text)) return 'cheer';
+  if (/考え|思案|どうしよう|悩む|むむ/.test(text)) return 'think';
+  if (/仕事|作業|働く|作る|進め/.test(text)) return 'work';
+  return 'think';
+}
+
+export function simpleChatReply(prompt) {
+  const p = String(prompt || '');
+  if (/こんにちは|はじめまして|お辞儀/.test(p)) {
+    return { reply: 'こんにちは！お辞儀いたします。今日も楽しく対話しましょう。', setupRequested: false, intent: 'bow' };
+  }
+  if (/ありがとう|サンキュー/.test(p)) {
+    return { reply: 'どういたしまして！お役に立てて嬉しいです。', setupRequested: false, intent: 'happy' };
+  }
+  if (/さようなら|バイバイ/.test(p)) {
+    return { reply: 'さようなら！またいつでもお声がけくださいね。', setupRequested: false, intent: 'bye' };
+  }
+  if (/ごめん|謝罪|すまない/.test(p)) {
+    return { reply: 'いえいえ、気にしないでくださいね。', setupRequested: false, intent: 'apologize' };
+  }
+  if (/セットアップ|LLM|AIを使|職人/.test(p)) {
+    return { reply: 'セットアップで職人対話モデリングとタイムマシンが使えるようになります。下のセットアップ欄からどうぞ。', setupRequested: true, intent: 'cheer' };
+  }
+  if (/助けて|使い方|ヘルプ/.test(p)) {
+    return { reply: 'お手伝いですね。チャットで話しかけたり、MIDI演奏や2端末接続を試したりできます。', setupRequested: false, intent: 'cheer' };
+  }
+  return { reply: p.trim() ? `なるほど、「${p.slice(0, 60)}」ですね。考えてみます。` : 'こんにちは。何か話しかけてください。', setupRequested: false, intent: 'think' };
+}
+
+export function classifyApiFailure(status, { userModel } = {}) {
+  if (status === 400 || status === 401) {
+    return {
+      wroteBack: true,
+      reason: `API_HTTP_${status}`,
+      notice: 'APIキーが無効です。設定画面から再入力してください。',
+    };
+  }
+  if (status === 403) {
+    return {
+      wroteBack: true,
+      reason: 'API_HTTP_403',
+      notice: 'このキーでは利用できません。キー・モデル設定をご確認ください。',
+    };
+  }
+  if (status === 404) {
+    const wroteBack = Boolean(userModel);
+    return {
+      wroteBack,
+      reason: 'API_HTTP_404',
+      notice: wroteBack
+        ? '指定されたモデルが利用できません。モデル名を確認してください（自動切替はしません）。'
+        : '指定モデルが見つかりません。既定モデルのため設定更新をお待ちください。',
+    };
+  }
+  if (status === 429) {
+    return {
+      wroteBack: false,
+      reason: 'API_HTTP_429',
+      notice: '利用上限（レート制限）に達しました。しばらく時間をおいてください。',
+    };
+  }
+  if (status === 503 || (status >= 500 && status < 600)) {
+    return {
+      wroteBack: false,
+      reason: `API_HTTP_${status}`,
+      notice: '一時的にサーバーに応答できません。',
+    };
+  }
+  return {
+    wroteBack: false,
+    reason: `API_HTTP_${status}`,
+    notice: '応答の取得に失敗しました。',
+  };
+}
+
 export class LlmChatService {
-  constructor(issueReporter = null, eventBus = null, fetchImpl = globalThis.fetch) {
+  constructor(issueReporter = null, eventBus = null, fetchImpl = globalThis.fetch, options = {}) {
     this._issueReporter = issueReporter;
     this._eventBus = eventBus;
     this._fetchImpl = fetchImpl;
+    this._store = options.store || null;
+    this._settings = options.settings || {
+      endpoint: 'https://generativelanguage.googleapis.com',
+      defaultModel: 'gemini-3.5-flash-lite',
+    };
+    this._intentClassifier = options.intentClassifier || null;
+
     this._mode = 'none';
     this._apiKey = null;
     this._modelOverride = '';
-    this._defaultModel = 'gemini-2.5-flash';
-    this._fallbackHistory = [];
+    this._unlocked = false;
     this._consecutiveFailures = 0;
+    this._initialized = false;
+    this._initPromise = null;
 
     attachContracts(this, {
       stableId: 'engine.LlmChatService',
@@ -28,70 +117,303 @@ export class LlmChatService {
       },
       snapshot: () => ({
         mode: this._mode,
-        fallbackCount: this._fallbackHistory.length,
         hasApiKey: Boolean(this._apiKey),
+        model: this.getEffectiveModel(),
+        modelOverride: this._modelOverride,
+        consecutiveFailures: this._consecutiveFailures,
+        unlocked: this._unlocked,
+        localBundled: false,
       }),
-      onDispose: () => { this._apiKey = null; },
+      onDispose: () => {
+        this._apiKey = null;
+      },
     });
+
+    this._initPromise = this.initialize().catch(() => {});
   }
 
-  initialize() { this._mode = 'none'; }
+  async initialize() {
+    if (this._initialized) return;
+    if (this._initPromise && this._initializing) return this._initPromise;
+    this._initializing = true;
+    try {
+      if (this._store && typeof this._store.open === 'function') {
+        await this._store.open();
+      }
+      if (this._store) {
+        const savedMode = await this._store.get('startup_meta', 'llmMode');
+        const savedKey = await this._store.get('system_auth', 'llmApiKey');
+        const savedModel = await this._store.get('system_auth', 'llmModelOverride');
 
-  setMode(mode) {
-    if (!['none', 'local', 'api'].includes(mode)) throw new Error(`Invalid LLM mode: ${mode}`);
+        if (typeof savedKey === 'string' && savedKey.trim()) {
+          this._apiKey = savedKey.trim();
+        }
+        if (typeof savedModel === 'string') {
+          this._modelOverride = savedModel.trim();
+        }
+
+        if (savedMode === 'api' && this._apiKey) {
+          this._mode = 'api';
+          this._unlocked = true;
+        } else if (savedMode === 'local') {
+          this._mode = 'none';
+          this._unlocked = false;
+        } else {
+          this._mode = 'none';
+          this._unlocked = false;
+        }
+      }
+    } catch (_err) {
+      this._mode = 'none';
+      this._unlocked = false;
+    } finally {
+      this._initialized = true;
+      this._initializing = false;
+    }
+  }
+
+  getEffectiveModel() {
+    return this._modelOverride || this._settings.defaultModel || 'gemini-3.5-flash-lite';
+  }
+
+  getCurrentMode() {
+    return this._mode;
+  }
+
+  getState() {
+    return {
+      mode: this._mode,
+      hasApiKey: Boolean(this._apiKey),
+      model: this.getEffectiveModel(),
+      modelOverride: this._modelOverride,
+      consecutiveFailures: this._consecutiveFailures,
+      unlocked: this._unlocked,
+      localBundled: false,
+    };
+  }
+
+  async setMode(mode) {
+    if (!['none', 'local', 'api'].includes(mode)) {
+      throw new Error(`Invalid LLM mode: ${mode}`);
+    }
+    await this._initPromise;
+
+    if (mode === 'api' && !this._apiKey) {
+      return { ok: false, error: 'APIキー未設定' };
+    }
+
+    if (mode === 'local') {
+      this._mode = 'none';
+      this._unlocked = false;
+      if (this._store) {
+        await this._store.set('startup_meta', 'llmMode', 'none').catch(() => {});
+      }
+      const prev = this._mode;
+      const event = { type: 'engine.llm-mode-changed', sourceId: 'engine.LlmChatService', from: prev, to: 'none' };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+      return { ok: true, mode: 'none', notice: 'wllama未同梱のためローカル方式は使用できません。LLMなしで継続します。' };
+    }
+
     const prev = this._mode;
     this._mode = mode;
+    this._unlocked = mode === 'api';
+
+    if (this._store) {
+      await this._store.set('startup_meta', 'llmMode', mode).catch(() => {});
+    }
+
     const event = { type: 'engine.llm-mode-changed', sourceId: 'engine.LlmChatService', from: prev, to: mode };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
+
+    return { ok: true, mode };
   }
 
-  saveApiKey(key) {
-    this._apiKey = typeof key === 'string' && key.trim() ? key.trim() : null;
+  async saveApiKey(key) {
+    const trimmed = typeof key === 'string' ? key.trim() : '';
+    if (!trimmed) return { ok: false, error: 'APIキーが空です（削除は明示操作のみ）' };
+    this._apiKey = trimmed;
+    if (this._store) {
+      await this._store.set('system_auth', 'llmApiKey', this._apiKey).catch(() => {});
+    }
+    return { ok: true };
   }
 
-  setModelOverride(modelName) {
-    this._modelOverride = typeof modelName === 'string' ? modelName.trim() : '';
+  async deleteApiKey() {
+    this._apiKey = null;
+    if (this._store) {
+      await this._store.delete('system_auth', 'llmApiKey').catch(() => {});
+    }
   }
 
-  _triggerFallback(reason) {
-    this._fallbackHistory.push({ from: this._mode, reason, at: new Date().toISOString() });
-    this._mode = 'none'; // APIキーとモデル名指定は消さない
-    const event = { type: 'engine.llm-fallback', sourceId: 'engine.LlmChatService', reason };
+  async setModelOverride(name) {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (trimmed && !/^[a-zA-Z0-9_\-\.]+$/.test(trimmed)) {
+      return { ok: false };
+    }
+    this._modelOverride = trimmed;
+    if (this._store) {
+      if (this._modelOverride) {
+        await this._store.set('system_auth', 'llmModelOverride', this._modelOverride).catch(() => {});
+      } else {
+        await this._store.delete('system_auth', 'llmModelOverride').catch(() => {});
+      }
+    }
+    return { ok: true };
+  }
+
+  async validateApiKey() {
+    if (!this._apiKey || typeof this._fetchImpl !== 'function') {
+      return { ok: false, status: 0 };
+    }
+    const endpoint = this._settings.endpoint || 'https://generativelanguage.googleapis.com';
+    const model = this.getEffectiveModel();
+    const url = `${endpoint}/v1beta/models/${encodeURIComponent(model)}`;
+    try {
+      const res = await this._fetchImpl(url, {
+        method: 'GET',
+        headers: { 'x-goog-api-key': this._apiKey },
+      });
+      if (res.ok) {
+        this._unlocked = true;
+        return { ok: true, status: res.status };
+      }
+      return { ok: false, status: res.status };
+    } catch (_err) {
+      return { ok: false, status: 0 };
+    }
+  }
+
+  async _triggerFallback(reason, wroteBack, notice, prompt = '') {
+    if (wroteBack) {
+      this._mode = 'none';
+      this._unlocked = false;
+      if (this._store) {
+        await this._store.set('startup_meta', 'llmMode', 'none').catch(() => {});
+      }
+    }
+    const event = { type: 'engine.llm-fallback', sourceId: 'engine.LlmChatService', reason, wroteBack };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
-    return { mode: 'none', reply: `LLMフォールバック（${reason}）のため簡易チャットで継続します。` };
+
+    const basic = simpleChatReply(prompt);
+    return {
+      mode: 'none',
+      reply: basic.reply,
+      intent: classifyIntentByRules(basic.reply),
+      notice: notice || `LLMフォールバック（${reason}）のため簡易チャットで継続します。`,
+      setupRequested: basic.setupRequested,
+    };
+  }
+
+  async _classifyIntent(replyText) {
+    if (!this._intentClassifier || typeof this._intentClassifier.classify !== 'function') {
+      return classifyIntentByRules(replyText);
+    }
+    try {
+      // tfjs初回読み込み・学習で応答を待たせない（学習は背景で継続）
+      const classified = await Promise.race([
+        this._intentClassifier.classify(replyText),
+        new Promise((resolve) => setTimeout(() => resolve(null), 600)),
+      ]);
+      return classified || classifyIntentByRules(replyText);
+    } catch (_err) {
+      return classifyIntentByRules(replyText);
+    }
   }
 
   async sendPrompt(prompt) {
+    await this._initPromise;
+
     if (this._mode === 'none') {
-      return { mode: 'none', reply: `簡易チャット応答（LLMなし）: ${String(prompt ?? '').slice(0, 80)}` };
+      const basic = simpleChatReply(prompt);
+      const intent = await this._classifyIntent(basic.reply);
+      return {
+        mode: 'none',
+        reply: basic.reply,
+        intent,
+        setupRequested: basic.setupRequested,
+      };
     }
+
+    if (this._mode === 'local') {
+      await this.setMode('none');
+      return {
+        mode: 'none',
+        reply: 'wllama未同梱のためローカル方式は使用できません。LLMなしで継続します。',
+        notice: 'ローカルLLMは利用できません。',
+        setupRequested: false,
+        intent: 'bow',
+      };
+    }
+
     if (this._mode === 'api' && this._apiKey && typeof this._fetchImpl === 'function') {
-      const model = this._modelOverride || this._defaultModel;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this._apiKey)}`;
+      const endpoint = this._settings.endpoint || 'https://generativelanguage.googleapis.com';
+      const model = this.getEffectiveModel();
+      const url = `${endpoint}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       try {
         const res = await this._fetchImpl(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': this._apiKey,
+          },
           body: JSON.stringify({ contents: [{ parts: [{ text: String(prompt ?? '') }] }] }),
         });
+
         if (!res.ok) {
           this._consecutiveFailures += 1;
-          return this._triggerFallback(`API_HTTP_${res.status}`);
+          const failureInfo = classifyApiFailure(res.status, { userModel: Boolean(this._modelOverride) });
+          if (failureInfo.reason.startsWith('API_HTTP_5')) {
+            if (this._consecutiveFailures >= 3) {
+              return await this._triggerFallback(failureInfo.reason, true, failureInfo.notice, prompt);
+            }
+          }
+          if (failureInfo.wroteBack) {
+            return await this._triggerFallback(failureInfo.reason, true, failureInfo.notice, prompt);
+          }
+          const basic = simpleChatReply(prompt);
+          return {
+            mode: 'none',
+            reply: basic.reply,
+            intent: classifyIntentByRules(basic.reply),
+            notice: failureInfo.notice,
+            setupRequested: basic.setupRequested,
+          };
         }
+
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         this._consecutiveFailures = 0;
-        return { mode: 'api', reply: text };
+        this._unlocked = true;
+
+        const intent = await this._classifyIntent(text);
+
+        return {
+          mode: 'api',
+          reply: text,
+          intent,
+          setupRequested: false,
+        };
       } catch (_err) {
-        this._consecutiveFailures += 1;
-        return this._triggerFallback('API_NETWORK_ERROR');
+        const basic = simpleChatReply(prompt);
+        return {
+          mode: 'none',
+          reply: basic.reply,
+          intent: classifyIntentByRules(basic.reply),
+          notice: 'オフラインまたは通信例外のため簡易チャットで応答します。',
+          setupRequested: basic.setupRequested,
+        };
       }
     }
-    this._consecutiveFailures += 1;
-    return this._triggerFallback('RUNTIME_NOT_CONNECTED');
-  }
 
-  getCurrentMode() { return this._mode; }
+    const basic = simpleChatReply(prompt);
+    return {
+      mode: 'none',
+      reply: basic.reply,
+      intent: classifyIntentByRules(basic.reply),
+      setupRequested: basic.setupRequested,
+    };
+  }
 }
