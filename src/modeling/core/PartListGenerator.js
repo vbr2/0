@@ -264,6 +264,39 @@ function cylinderInstances(part) {
         });
       }
     }
+  } else if (p.rule === 'stay-cables' || p.rule === 'arch-rib') {
+    // しまなみ海道モデル拡張（2026-12-24）: 斜張橋の扇型ステーとアーチ橋の拱肋・吊材
+    const seg2 = (x0, y0, x1, y1, radius) => instances.push({
+      position: [(x0 + x1) / 2, (y0 + y1) / 2, p.z], radius,
+      height: Math.hypot(x1 - x0, y1 - y0),
+      rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2], color: colors[0],
+    });
+    if (p.rule === 'stay-cables') {
+      // 塔頂側定着高さ towerY0〜towerY1 と橋面定着 deckX0〜deckX1 を等分対応させる扇型
+      const n = p.count;
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : i / (n - 1);
+        seg2(p.towerX, p.towerY0 + (p.towerY1 - p.towerY0) * t,
+          p.deckX0 + (p.deckX1 - p.deckX0) * t, p.deckY, p.radius);
+      }
+    } else {
+      // 拱肋放物線 y = yTop - (yTop-yEnd)*((2x-x0-x1)/(x1-x0))^2 と吊材（拱肋から橋面へ）
+      const archY2 = (x) => p.yTop - (p.yTop - p.yEnd) * Math.pow((2 * x - p.x0 - p.x1) / (p.x1 - p.x0), 2);
+      const n = p.segmentsCount || 24;
+      for (let i = 0; i < n; i++) {
+        const x0 = p.x0 + ((p.x1 - p.x0) * i) / n;
+        const x1 = p.x0 + ((p.x1 - p.x0) * (i + 1)) / n;
+        seg2(x0, archY2(x0), x1, archY2(x1), p.radius);
+      }
+      for (let x = p.x0 + p.spacing; x < p.x1 - 1e-9; x += p.spacing) {
+        const top = archY2(x);
+        if (top - p.deckY < 0.15) continue;
+        instances.push({
+          position: [x, (top + p.deckY) / 2, p.z], radius: p.hangerRadius || 0.04,
+          height: top - p.deckY, rotation: [0, 0, 0], color: colors[0],
+        });
+      }
+    }
   } else if (p.rule === 'straight-railing') {
     const posts = [];
     const n = Math.round((p.xMax - p.xMin) / p.postSpacing);

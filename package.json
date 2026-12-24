@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第4段階＋モデリングエンジン部品リスト生成器（海峡・小島・多径間吊り橋生成規則含む）。全エリア未公開。",
+  "description": "スケートハブ・オープンワールド。本体実装第4段階＋モデリングエンジン部品リスト生成器（しまなみ海道モデル斜張ステー・拱肋生成規則含む）。全エリア未公開。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js"
   },
   "type": "module"
 }
