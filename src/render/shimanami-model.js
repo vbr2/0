@@ -13,6 +13,10 @@ import { ThreeAdapter } from '../modeling/core/ThreeAdapter.js';
 
 export const SHIMANAMI_BRIDGE_CREATED_YEAR = 1999;
 export const SHIMANAMI_STRAIT = { width: 130.0, xMin: 26, xMax: 156, islandsX: [46, 76, 106, 136] };
+// 海面ボックス（中心(91,0,+24)、130×140、上面Y=-0.05）の平面範囲。
+// 地面平面がこの範囲と同一高さで重なると z-fighting で海面がちらつくため、
+// 地面はこの矩形を避けて分割する（skate-stage.js）。
+export const SHIMANAMI_SEA_RECT = { xMin: 26, xMax: 156, zMin: -46, zMax: 94, surfaceY: -0.05 };
 export const KAITAKU_WEST_BOUNDARY_X = 156;
 export const SHIMANAMI_BRIDGE = { xMin: 16, xMax: 166, length: 150.0, deckWidth: 6.0, carriagewayWidth: 3.6, centerZ: 24.0, deckY: 3.0 };
 // 取付勾配: 橋面Y=3.00mと地面道路Y=0の段差3.00mを30.0mで緩和（勾配10%）。

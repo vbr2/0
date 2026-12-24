@@ -13,7 +13,7 @@ export const BRIDGE_SPAN = { xMin: 16, xMax: 166 };
 export const EAST_RAMP = { xMin: 166, xMax: 196 };
 export const ROAD_X_MIN_M = -42.0;
 export const ROAD_X_MAX_WITH_BRIDGE_M = 196.0; // 東側取付道路東端（転回部）
-export const ROAD_X_MAX_NO_BRIDGE_M = 16.0; // 橋なし時代は西岸の橋西端位置まで
+export const ROAD_X_MAX_NO_BRIDGE_M = 12.0; // 橋なし時代は西岸転回部（中心X=12）まで。海面西端X=26へは徒歩路のみ
 
 // 路面高さ。橋なし時代は地面道路のみ（Y=0）。
 export function roadHeightAt(x, bridgeAvailable = true) {

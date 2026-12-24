@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js test/sea-flicker-road-terminus.test.js"
   },
   "type": "module"
 }

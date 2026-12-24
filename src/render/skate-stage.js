@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { buildHubScenery, buildKaitakuScenery, buildShopScenery } from './area-scenery.js';
+import { SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { TOPIC_ANCHORS } from '../areas/circulation-walker.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
@@ -133,13 +134,33 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
 
     // 氷面・リンク構築
     // 大きな平面
-    // 地面はしまなみ海道（橋東端X=166・東側取付道路X=196）まで覆う
-    const groundGeo = new THREE.PlaneGeometry(440, 300);
+    // 地面はしまなみ海道（橋東端X=166・東側取付道路X=196）まで覆う。
+    // 海面上面（Y=-0.05）と地面（Y=-0.05）が同一平面で重なると
+    // z-fighting で海面がちらつく（2026-12-24 Bacon指摘）ため、
+    // ハブ表示時は海面矩形を避けた4分割の地面を使い、他エリアでは
+    // 従来の全面地面を使う。どちらも同じマテリアルで色を共有する。
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.9 });
-    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    const GROUND_Y = -0.05;
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(440, 300), groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.position.set(40, -0.05, 0);
+    groundMesh.position.set(40, GROUND_Y, 0);
+    groundMesh.visible = false; // ハブ初期表示では分割地面を使う
     scene.add(groundMesh);
+    const sea = SHIMANAMI_SEA_RECT;
+    const groundPieces = [
+        // 西岸側（X=-180〜海面西端）、東岸側（海面東端〜X=260）
+        { w: sea.xMin + 180, d: 300, x: (sea.xMin - 180) / 2, z: 0 },
+        { w: 260 - sea.xMax, d: 300, x: (sea.xMax + 260) / 2, z: 0 },
+        // 海面の南北（Xは海面範囲、Zは海面の外側）
+        { w: sea.xMax - sea.xMin, d: sea.zMin + 150, x: (sea.xMin + sea.xMax) / 2, z: (sea.zMin - 150) / 2 },
+        { w: sea.xMax - sea.xMin, d: 150 - sea.zMax, x: (sea.xMin + sea.xMax) / 2, z: (sea.zMax + 150) / 2 },
+    ].map((p) => {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.d), groundMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(p.x, GROUND_Y, p.z);
+        scene.add(mesh);
+        return mesh;
+    });
 
     // リンク面 (幅34m, 奥行34.3m, 北側ボードZ=-17.15に合わせる)
     // ※ 南側寸法未確定 (将来的な拡張や実測値微調整の余地あり)
@@ -196,12 +217,12 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     // リンク中心近傍に配置する場合調整可能だが、仕様に基づき原点または指定位置に
     scene.add(ellipseLine);
 
-    // 氷面モニター平面の輪郭 (14.0 x 8.0m, 中心原点, y=0.01, 半透明)
+    // 氷面モニター平面の輪郭 (14.0 x 8.0m, 中心原点, y=0.03, 半透明)
     const monitorGeo = new THREE.PlaneGeometry(14.0, 8.0);
     const monitorMat = new THREE.MeshBasicMaterial({ color: 0x1e90ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
     const monitorMesh = new THREE.Mesh(monitorGeo, monitorMat);
     monitorMesh.rotation.x = -Math.PI / 2;
-    monitorMesh.position.set(0, 0.01, 0);
+    monitorMesh.position.set(0, 0.03, 0);
     scene.add(monitorMesh);
 
     // 簡易アバター2体作成 (カプセル + 球の頭)
@@ -281,7 +302,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     initPhysicsBodies();
     const hubOnlyMeshes = [rinkMesh, northWall, southWall, westWall, eastWall, ellipseLine, monitorMesh, ...boardStripes,
         ...physicsMeshes.map((m) => m.mesh)];
-    groundMesh.visible = true;
+    groundMesh.visible = false;
+    groundPieces.forEach((m) => { m.visible = true; });
 
     // カメラ位置計算関数
     function updateCameraPosition() {
@@ -604,7 +626,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         hubScenery.group.visible = isSkate;
         kaitakuScenery.group.visible = areaId === 'kaitaku';
         shopScenery.group.visible = areaId === 'shop';
-        groundMesh.visible = true;
+        groundMesh.visible = !isSkate;
+        groundPieces.forEach((m) => { m.visible = isSkate; });
         groundMat.color.setHex(areaId === 'shop' ? 0x4a3b2a : 0x2c4a63);
         scene.background.setHex(areaId === 'kaitaku' ? 0x9fd3e8 : areaId === 'shop' ? 0x2a2118 : 0x16324f);
         if (areaId === 'kaitaku') { target.set(0, 0, 6); cameraDistance = 44; cameraAzimuth = 0; cameraElevation = 1.0; }

@@ -1,5 +1,15 @@
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
-import { buildShimanami, EAST_APPROACH_ROAD, WEST_APPROACH_RAMP } from './shimanami-model.js';
+import { buildShimanami, EAST_APPROACH_ROAD, WEST_APPROACH_RAMP, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
+
+// 橋なし時代（1999年以前）の西側地面道路の終端。
+// 車道は西岸の転回部（中心X=12・半径4.5m）で止まり、海面西端X=26へは
+// 徒歩路（幅2.0m）だけが延びて飛び石入口へ接続する。車道が海面へ
+// はみ出して見えないよう、転回部東端X=16.5から海面まで9.5m空ける。
+export const WEST_FLAT_ROAD = {
+    xMin: -14, xMax: 12, centerZ: 24.0, width: 6.0,
+    turnaroundX: 12, turnaroundRadius: 4.5,
+    footpathXMin: 16.5, footpathXMax: SHIMANAMI_SEA_RECT.xMin, footpathWidth: 2.0,
+};
 
 export function buildHubScenery(THREE) {
     const group = new THREE.Group();
@@ -161,15 +171,25 @@ export function buildHubScenery(THREE) {
     group.add(eastApproachGroup);
     addRamp(EAST_APPROACH_ROAD, eastApproachGroup);
     // 東端の転回部（X=196）
-    const eastTurn = addCircle(7.5, EAST_APPROACH_ROAD.xMax, 0.015, EAST_APPROACH_ROAD.centerZ, 0x4B5563);
+    const eastTurn = addCircle(7.5, EAST_APPROACH_ROAD.xMax, 0.03, EAST_APPROACH_ROAD.centerZ, 0x4B5563);
     eastApproachGroup.add(eastTurn);
-    // 橋なし時代の西側地面道路（X=-14〜16、平坦）
+    // 橋なし時代の西側地面道路（X=-14〜12、平坦）。車道は西岸の転回部で
+    // 止まり、海面西端X=26へは徒歩路だけが延びて飛び石へ接続する。
     const westFlatGroup = new THREE.Group();
     group.add(westFlatGroup);
-    addPlane(30, 6, 1, 0.01, 24, 0x4B5563, undefined, westFlatGroup);
-    for (let tx = -12; tx <= 15; tx += 3) {
-        addPlane(1.5, 0.3, tx, 0.02, 24, 0xFFFFFF, undefined, westFlatGroup);
+    addPlane(WEST_FLAT_ROAD.xMax - WEST_FLAT_ROAD.xMin, WEST_FLAT_ROAD.width,
+        (WEST_FLAT_ROAD.xMin + WEST_FLAT_ROAD.xMax) / 2, 0.01, WEST_FLAT_ROAD.centerZ,
+        0x4B5563, undefined, westFlatGroup);
+    for (let tx = -12; tx <= 9; tx += 3) {
+        addPlane(1.5, 0.3, tx, 0.035, 24, 0xFFFFFF, undefined, westFlatGroup);
     }
+    const westTurn = addCircle(WEST_FLAT_ROAD.turnaroundRadius, WEST_FLAT_ROAD.turnaroundX,
+        0.03, WEST_FLAT_ROAD.centerZ, 0x4B5563);
+    westFlatGroup.add(westTurn);
+    // 徒歩路（砂色・幅2.0m）：転回部東端から海面西端の飛び石入口まで
+    addPlane(WEST_FLAT_ROAD.footpathXMax - WEST_FLAT_ROAD.footpathXMin, WEST_FLAT_ROAD.footpathWidth,
+        (WEST_FLAT_ROAD.footpathXMin + WEST_FLAT_ROAD.footpathXMax) / 2, 0.012,
+        WEST_FLAT_ROAD.centerZ, 0xD9C9A3, undefined, westFlatGroup);
     westFlatGroup.visible = false;
 
     // --- 道路とスポーツカー（スケート所有） ---
@@ -179,10 +199,10 @@ export function buildHubScenery(THREE) {
     addPlane(28, 6, -28, 0.01, 24, 0x4B5563);
     // 白い中央破線
     for (let tx = -39; tx <= -15; tx += 3) {
-        addPlane(1.5, 0.3, tx, 0.02, 24, 0xFFFFFF);
+        addPlane(1.5, 0.3, tx, 0.035, 24, 0xFFFFFF);
     }
     // 西端転回部 半径7.5m円盤 (-42, +24)
-    addCircle(7.5, -42, 0.015, 24, 0x4B5563);
+    addCircle(7.5, -42, 0.03, 24, 0x4B5563);
 
     // スポーツカー 駐車位置(16, 0, +24) 東向き
     // 全長4.50m全幅1.85m全高1.25m 車輪径0.65m
@@ -354,10 +374,10 @@ export function buildKaitakuScenery(THREE) {
     // --- 地面: 緑の大きな平面（80×80） ---
     addPlane(80, 80, 0, 0, 0, 0x228B22);
     // 出現地点(0, +24)付近に目印
-    addPlane(2, 2, 0, 0.01, 24, 0xF59E0B);
+    addPlane(2, 2, 0, 0.035, 24, 0xF59E0B);
 
     // --- 川と橋: 南側 Z:+26〜+30 の東西帯の川、X=0に木の橋 ---
-    addPlane(80, 4, 0, 0.02, 28, 0x3B82F6);
+    addPlane(80, 4, 0, 0.045, 28, 0x3B82F6);
     // 木の橋 (帰還出口 X=0, Z=28)
     addBox(3, 0.3, 4.5, 0, 0.2, 28, 0x8B5A2B);
     addCyl(0.08, 0.08, 1.0, -1.4, 0.7, 26, 0x5C4033);
@@ -464,7 +484,7 @@ export function buildKaitakuScenery(THREE) {
     const farmGroup = new THREE.Group();
     farmGroup.position.set(10, 0, -2);
     // 2.0 × 3.0m の茶色い区画
-    farmGroup.add(addPlane(3.0, 2.0, 10, 0.01, -2, 0x78350F)); farmGroup.position.set(0,0,0);
+    farmGroup.add(addPlane(3.0, 2.0, 10, 0.035, -2, 0x78350F)); farmGroup.position.set(0,0,0);
     // 畝の線＋作物の小さい球
     for (let fz = -0.6; fz <= 0.6; fz += 0.6) {
         farmGroup.add(addBox(2.8, 0.05, 0.1, 10, 0.02, -2 + fz, 0x532200));
@@ -621,13 +641,13 @@ export function buildShopScenery(THREE) {
     addBox(9, 0.35, 0.9, 0, 0.175, -7.65, 0x8B5A2B);
     // 庭園 (Z:-12.5〜-8.1, Y=0, 苔#6B8E55 ＋ 白砂#E5E0D5の面 ＋ 池#60A5FA円盤 ＋ 石灯籠 ＋ 松)
     addPlane(9, 4.4, 0, 0.01, -10.3, 0x6B8E55);
-    addPlane(5, 3.0, -2, 0.015, -10.3, 0xE5E0D5);
+    addPlane(5, 3.0, -2, 0.04, -10.3, 0xE5E0D5);
     // 池円盤
     const pondGeom = new THREE.CircleGeometry(1.2, 16);
     geometries.push(pondGeom);
     const pond = new THREE.Mesh(pondGeom, getMat(0x60A5FA));
     pond.rotation.x = -Math.PI / 2;
-    pond.position.set(2.5, 0.02, -10.3);
+    pond.position.set(2.5, 0.045, -10.3);
     group.add(pond);
     // 石灯籠簡易
     addCyl(0.2, 0.3, 0.8, 2.5, 0.4, -9.2, 0x9CA3AF);

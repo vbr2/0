@@ -71,16 +71,16 @@ test('車が地面道路から勾配・橋上・東側勾配を走行できる',
 test('橋なし時代は西岸までで転回し、橋が消えたら西岸へ戻る', () => {
   const v = new VehicleController();
   v.setBridgeAvailable(false);
-  v.x = 15.9; v.speed = 15; v.direction = 1;
+  v.x = 11.9; v.speed = 15; v.direction = 1;
   v.update(0.1, {});
   assert.equal(v.direction, -1);
-  assert.ok(v.x <= 16);
+  assert.ok(v.x <= 12);
   assert.equal(v.position.y, 0);
   // 橋上にいる状態で橋が消えたら西岸へ戻して停止
   const v2 = new VehicleController();
   v2.x = 91; v2.speed = 10;
   v2.setBridgeAvailable(false);
-  assert.equal(v2.x, 16);
+  assert.equal(v2.x, 12);
   assert.equal(v2.speed, 0);
 });
 
