@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
+import { buildHubScenery, buildKaitakuScenery, buildShopScenery } from './area-scenery.js';
+import { TOPIC_ANCHORS } from '../areas/circulation-walker.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
 // では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
@@ -35,16 +37,16 @@ export function computeAudioListenerPose(target, cameraPosition) {
     };
 }
 
-export function createSkateStage({ canvas, physicsCore, onStatus }) {
+export function createSkateStage({ canvas, physicsCore, onStatus, walker = null }) {
     let renderer, scene, camera;
     let animationFrameId = null;
     let isRunning = false;
     let resizeObserver = null;
 
     // カメラ・操作状態
-    const target = new THREE.Vector3(0, 0, 0);
+    const target = new THREE.Vector3(0, 0, 4);
     // 縦長画面ではリンク全体が収まるよう初期距離を広げる
-    let cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 44 : 30;
+    let cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 56 : 46;
     let cameraAzimuth = 0;
     let cameraElevation = 1.05; // 天頂からの角度
     const minDistance = 8;
@@ -66,6 +68,16 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
     // 再生せず、簡易アバターの速度・姿勢と氷面モニターの発光で示す）
     const performance = { active: false, band: null, slideRate: 1, turnRate: 0.9, lightFactor: 0.7 + 0.6 * 0.8, connected: false };
     let skatePhase = 0;
+    // 第3段階: エリア切替（スケートハブ／開拓／店舗）と簡易景観
+    let currentAreaId = 'skate';
+    let sceneryState = {};
+    let shopMode = 'circulation'; // 'circulation'（回遊）| 'topic'（話題アンカー）
+    let topicTarget = 'idle';
+    const hubScenery = buildHubScenery(THREE);
+    const kaitakuScenery = buildKaitakuScenery(THREE);
+    const shopScenery = buildShopScenery(THREE);
+    kaitakuScenery.group.visible = false;
+    shopScenery.group.visible = false;
     let spinAngle = 0;
 
     // ステータス更新用タイマー
@@ -93,7 +105,10 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
             getListenerPosition: () => ({ x: 0, y: 0, z: 0 }),
             getAudioListenerPose: () => computeAudioListenerPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
             getState: () => ({}),
-            setPerformanceState: () => ({})
+            setPerformanceState: () => ({}),
+            setArea: () => {},
+            setSceneryState: () => {},
+            setShopMode: () => {}
         };
     }
 
@@ -101,6 +116,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x16324f);
     scene.fog = new THREE.FogExp2(0x16324f, 0.006);
+    scene.add(hubScenery.group, kaitakuScenery.group, shopScenery.group);
 
     // ライティング (テクスチャ不使用・色と形のみ)
     const ambientLight = new THREE.HemisphereLight(0xffffff, 0xb0c4de, 0.7);
@@ -157,10 +173,12 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
     eastWall.position.set(rinkWidth / 2 + wallThickness / 2, wallHeight / 2, rinkCenterZ);
     scene.add(eastWall);
     const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.4 });
+    const boardStripes = [];
     for (const [w,d,x,z] of [[rinkWidth+wallThickness,wallThickness+0.04,0,-17.15-wallThickness/2],[rinkWidth+wallThickness,wallThickness+0.04,0,-17.15+rinkDepth+wallThickness/2],[wallThickness+0.04,rinkDepth,-rinkWidth/2-wallThickness/2,rinkCenterZ],[wallThickness+0.04,rinkDepth,rinkWidth/2+wallThickness/2,rinkCenterZ]]) {
       const stripe = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), stripeMat);
       stripe.position.set(x, wallHeight - 0.09, z);
       scene.add(stripe);
+      boardStripes.push(stripe);
     }
 
     // 楕円軌道ライン (a=10.0, b=6.5)
@@ -259,6 +277,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
     }
 
     initPhysicsBodies();
+    const hubOnlyMeshes = [rinkMesh, northWall, southWall, westWall, eastWall, ellipseLine, monitorMesh, ...boardStripes,
+        ...physicsMeshes.map((m) => m.mesh)];
+    groundMesh.visible = true;
 
     // カメラ位置計算関数
     function updateCameraPosition() {
@@ -386,7 +407,37 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         }
         const baseTheta = skatePhase;
 
-        avatars.forEach((avatar) => {
+        if (currentAreaId === 'shop') {
+            // 店舗: 回遊経路（MusicXMLリズム骨格）または話題アンカーへ移動
+            const poses = walker ? walker.getWalkerPoses(elapsedTime) : null;
+            const anchor = TOPIC_ANCHORS[topicTarget] || TOPIC_ANCHORS.idle;
+            const targets = shopMode === 'topic' || !poses
+                ? [anchor.male, anchor.female]
+                : [poses.male, poses.female];
+            avatars.forEach((avatar, i) => {
+                const tg = targets[i];
+                const pos = avatar.mesh.position;
+                const k = Math.min(1, dt * 2.2);
+                pos.x += (tg.x - pos.x) * k;
+                pos.z += (tg.z - pos.z) * k;
+                pos.y += ((tg.y || 0) - pos.y) * k;
+                avatar.mesh.scale.set(1, 1, 1);
+                avatar.mesh.rotation.set(0, tg.yaw ?? avatar.mesh.rotation.y, 0);
+            });
+        } else if (currentAreaId === 'kaitaku') {
+            // 開拓: 出現地点付近で作業待機（伐採等の対象は画面操作で進める）
+            const spots = [{ x: -1.2, z: 20 }, { x: 1.2, z: 20 }];
+            avatars.forEach((avatar, i) => {
+                const tg = spots[i];
+                const pos = avatar.mesh.position;
+                const k = Math.min(1, dt * 2.2);
+                pos.x += (tg.x - pos.x) * k;
+                pos.z += (tg.z - pos.z) * k;
+                pos.y = Math.abs(Math.sin(elapsedTime * 2 + i)) * 0.05;
+                avatar.mesh.scale.set(1, 1, 1);
+                avatar.mesh.rotation.set(0, Math.PI, 0);
+            });
+        } else avatars.forEach((avatar) => {
             const theta = baseTheta + avatar.phaseOffset; // 位相差0.22rad（スケート詳細第11章）
             const x = ellipseA * Math.cos(theta);
             const z = -ellipseB * Math.sin(theta);
@@ -425,6 +476,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
             }
         }
 
+        hubScenery.update({ treeLit: performance.connected }, dt, elapsedTime);
+        if (currentAreaId === 'kaitaku') kaitakuScenery.update(sceneryState, dt, elapsedTime);
+        if (currentAreaId === 'shop') shopScenery.update(sceneryState, dt, elapsedTime);
         renderer.render(scene, camera);
 
         // ステータス・FPS計算 (約0.5秒ごと)
@@ -530,7 +584,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
             cameraPosition: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
             target: { x: target.x, y: target.y, z: target.z },
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
-            performance: { ...performance }
+            performance: { ...performance },
+            currentAreaId, shopMode, topicTarget
         };
     }
 
@@ -539,7 +594,33 @@ export function createSkateStage({ canvas, physicsCore, onStatus }) {
         return { ...performance };
     }
 
+    function setArea(areaId) {
+        currentAreaId = areaId;
+        const isSkate = areaId === 'skate';
+        hubOnlyMeshes.forEach((m) => { m.visible = isSkate; });
+        hubScenery.group.visible = isSkate;
+        kaitakuScenery.group.visible = areaId === 'kaitaku';
+        shopScenery.group.visible = areaId === 'shop';
+        groundMesh.visible = true;
+        groundMat.color.setHex(areaId === 'shop' ? 0x4a3b2a : 0x2c4a63);
+        scene.background.setHex(areaId === 'kaitaku' ? 0x9fd3e8 : areaId === 'shop' ? 0x2a2118 : 0x16324f);
+        if (areaId === 'kaitaku') { target.set(0, 0, 6); cameraDistance = 44; cameraAzimuth = 0; cameraElevation = 1.0; }
+        else if (areaId === 'shop') { target.set(0, 1, -4.5); cameraDistance = 16.5; cameraAzimuth = 0; cameraElevation = 0.85; }
+        else { target.set(0, 0, 4); cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 56 : 46; cameraAzimuth = 0; cameraElevation = 1.05; }
+        updateCameraPosition();
+        return currentAreaId;
+    }
+    function setSceneryState(state = {}) {
+        sceneryState = { ...sceneryState, ...state };
+        if (state.topicTarget) topicTarget = state.topicTarget;
+        return sceneryState;
+    }
+    function setShopMode(mode) { shopMode = mode === 'topic' ? 'topic' : 'circulation'; return shopMode; }
+
     return {
+        setArea,
+        setSceneryState,
+        setShopMode,
         start,
         dispose,
         resetBodies,

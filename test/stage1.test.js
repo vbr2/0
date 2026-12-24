@@ -32,9 +32,9 @@ test('8ゾーン判定（店舗5ゾーンは1階・2階共用）', () => {
   assert.equal(judgeAcousticZone({ areaId: 'skate' }), 'skate');
   assert.equal(judgeAcousticZone({ areaId: 'kaitaku' }), 'kaitaku');
   assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: 8 } }), 'nokisaki');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: 4 } }), 'doma');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: 0 } }), 'stage');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: -4 } }), 'zashiki');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: 0 } }), 'doma');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: -3 } }), 'stage');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: -5 } }), 'zashiki');
   assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: -8 } }), 'engawa_garden');
   assert.equal(judgeAcousticZone({ areaId: 'shop', year: 1800 }), 'shop_past');
 });

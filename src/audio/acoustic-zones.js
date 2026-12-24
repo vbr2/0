@@ -101,21 +101,26 @@ export function judgeAcousticZone({ areaId, position = { x: 0, y: 0, z: 0 }, yea
   }
 
   if (areaId === 'shop') {
-    // 注記: 過去の店舗の最小判定 (year < 1900 の場合は shop_past)
+    // 過去の店舗の最小判定 (year < 1900 の場合は shop_past)
     if (year < 1900) {
       return 'shop_past';
     }
 
-    // 店舗5ゾーンは1階・2階共用なので y 座標は使わず z 座標帯で判定
-    // nokisaki(z >= 6) / doma(2 <= z < 6) / stage(-2 <= z < 2) / zashiki(-6 <= z < -2) / engawa_garden(z < -6)
+    // [店舗詳細第6章に是正]
+    // 1階・2階共用なので y 座標は使わず z 座標帯で判定
+    // nokisaki: z >= 0.9
+    // doma: -2.0 <= z < 0.9
+    // stage: -4.5 <= z < -2.0
+    // zashiki: -7.2 <= z < -4.5
+    // engawa_garden: z < -7.2
     const z = position?.z ?? 0;
-    if (z >= 6) {
+    if (z >= 0.9) {
       return 'nokisaki';
-    } else if (z >= 2) {
+    } else if (z >= -2.0) {
       return 'doma';
-    } else if (z >= -2) {
+    } else if (z >= -4.5) {
       return 'stage';
-    } else if (z >= -6) {
+    } else if (z >= -7.2) {
       return 'zashiki';
     } else {
       return 'engawa_garden';

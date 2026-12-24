@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第2段階（MIDI入力・P2P同期・LLMチャット）。全エリア未公開。",
+  "description": "スケートハブ・オープンワールド。本体実装第3段階（スケート／開拓／店舗エリアのゲーム本体）。全エリア未公開（開発者確認モードで入場）。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js"
   },
   "type": "module"
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ai-game スケートリンク（本体実装 第2段階）</title>
+  <title>ai-game スケートリンク（本体実装 第3段階）</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 12px; background: #0b1220; color: #f1f5f9; }
@@ -37,13 +37,13 @@
 </head>
 <body>
   <div class="header-bar">
-    <h1>ai-game スケートリンク（本体実装 第2段階）</h1>
+    <h1>ai-game スケートリンク（本体実装 第3段階）</h1>
     <div class="year-pill">西暦: <span id="year-display">2026</span></div>
   </div>
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。「音を開始」で確認用チャイムが鳴ります。MIDI演奏中は音高帯でアバターの姿勢・速度が変わり、氷面モニターが発光します（定型動作は未公開のため再生しません）。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東の川の橋から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路とスポーツカーは時代移動用（次段階）。</div>
   </div>
 
   <div class="control-row">
@@ -55,6 +55,55 @@
     <button class="secondary" data-move="-2,0">←</button>
     <button class="secondary" data-move="2,0">→</button>
     <div id="stage-status" class="status-badge">初期化中...</div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="card">
+      <h2>エリア移動（スケートハブ ⇄ 店舗／開拓）</h2>
+      <div class="muted">現在地: <span class="big-state" id="area-current">スケートハブ</span>
+        <span class="muted" id="area-published">全エリア未公開</span></div>
+      <label class="muted"><input type="checkbox" id="dev-entry" checked />
+        開発者確認モード（未公開エリアへ確認用に入場する。公開状態は変更しません）</label>
+      <div class="row">
+        <button id="btn-enter-shop">日本建築の入口から店舗へ</button>
+        <button id="btn-enter-kaitaku">川の橋から開拓へ</button>
+        <button id="btn-return-hub" class="secondary">ハブへ帰還</button>
+      </div>
+      <div class="muted" id="area-msg">入口に近づいて入る操作の代替として、ボタンで入口判定と入場を行います。</div>
+    </div>
+    <div class="card">
+      <h2>開拓（伐採・草刈り・製材）</h2>
+      <div class="muted" id="kaitaku-state">段階1 / 伐採0 / 草刈り0 / 製材総数0 / 丸太0 / 木材0</div>
+      <div class="row">
+        <button id="btn-fell">チェーンソーで伐採</button>
+        <button id="btn-mow" class="secondary">草刈り（1m格子）</button>
+        <button id="btn-mill" class="secondary">製材（丸太→木材4）</button>
+      </div>
+      <div class="row">
+        <button id="btn-farm" class="secondary">畑区画を作る（段階2）</button>
+        <button id="btn-musicball" class="secondary">ミュージックボール筐体（段階3・木材20）</button>
+      </div>
+      <div class="muted" id="kaitaku-msg">段階2: 伐採2・草刈り6・製材4 / 段階3: 伐採5・草刈り20・製材16（3条件AND）</div>
+    </div>
+    <div class="card">
+      <h2>店舗（2階建て回遊・話題・楽器交換）</h2>
+      <div class="muted" id="shop-state">回遊中 / 舞台: 歌舞伎 / 楽器: 未所持 / 木材0</div>
+      <div class="row">
+        <button class="secondary" data-topic="craft_wood">木工</button>
+        <button class="secondary" data-topic="craft_sew">洋裁</button>
+        <button class="secondary" data-topic="welcome">軒先</button>
+        <button class="secondary" data-topic="stage">舞台</button>
+        <button class="secondary" data-topic="zashiki">座敷</button>
+        <button class="secondary" data-topic="garden">庭園</button>
+        <button class="secondary" data-topic="idle">定位置</button>
+        <button id="btn-circulation">回遊に戻る</button>
+      </div>
+      <div class="row">
+        <button id="btn-stage-preset" class="secondary">回り舞台を切り替える</button>
+        <button id="btn-exchange">楽器と交換（木材10）</button>
+      </div>
+      <div class="muted" id="shop-msg">男女アバターは回遊経路P1〜P10（階段2つで2階へ）をリズムで歩きます。話題ボタンでアンカーへ移動します。</div>
+    </div>
   </div>
 
   <div class="panel-grid">
@@ -164,6 +213,7 @@
     import { createSkateStage } from './src/render/skate-stage.js';
     import { judgeAcousticZone, getZoneParams } from './src/audio/acoustic-zones.js';
     import { pitchBandForMidi, cc11Stage } from './src/engine/input-midi-manager.js';
+    import { judgeEntrance } from './src/areas/area-navigation.js';
 
     const app = window.__AI_GAME__;
     const canvas = document.getElementById('stage');
@@ -176,6 +226,7 @@
     const stage = createSkateStage({
       canvas,
       physicsCore: app.physicsCore,
+      walker: app.circulationWalker,
       onStatus: (st) => { if (st.fps != null) currentFps = st.fps; },
     });
     stage.start();
@@ -549,6 +600,123 @@
       document.getElementById('btn-consent').textContent = `解析同意: ${consent ? 'ON' : 'OFF'}`;
       render();
     };
+    // ---- 第3段階: エリア移動・開拓・店舗 ----
+    const areaNames = { skate: 'スケートハブ', kaitaku: '開拓エリア', shop: '店舗エリア' };
+    let currentAreaId = 'skate';
+    let musicBallBuilt = 0;
+    let stagePresetIndex = 0;
+    const stagePresetNames = ['歌舞伎', '講談と落語', 'クラシック', 'ジャズ', '沖縄', 'ロック'];
+    const stagePresetIds = ['kabuki', 'kodan_rakugo', 'classical', 'jazz', 'okinawa', 'rock'];
+    function refreshAreaUi(msg) {
+      const k = app.kaitakuArea.getState();
+      document.getElementById('area-current').textContent = areaNames[currentAreaId];
+      document.getElementById('kaitaku-state').textContent =
+        `段階${k.stage} / 伐採${k.felledTrees.length} / 草刈り${k.mowedCells.length} / 製材総数${k.milledTotal} / 丸太${k.logs} / 木材${k.wood}` +
+        (k.hasFarm ? ' / 畑あり' : '') + (musicBallBuilt ? ` / 筐体${musicBallBuilt}台` : '');
+      const owned = app.shopArea.getState ? app.shopArea.getState() : {};
+      document.getElementById('shop-state').textContent =
+        `${stage.getState().shopMode === 'topic' ? '話題アンカー: ' + app.circulationWalker.getState?.().topicTarget || '' : '回遊中'} / 舞台: ${stagePresetNames[stagePresetIndex]} / 楽器: ${owned.instrument ? '所持' : '未所持'} / 木材${k.wood}`;
+      if (msg) document.getElementById('area-msg').textContent = msg;
+      stage.setSceneryState({ ...k, musicBallBuilt, stagePresetIndex, topicTarget: app.circulationWalker.getState?.().topicTarget });
+      // 端末保存（kaitaku_state相当。演奏記録は保存しない）
+      app.indexedDbStore.set('kaitaku_state', 'progress', { ...k, musicBallBuilt }).catch(() => {});
+    }
+    async function restoreProgress() {
+      try {
+        const saved = await app.indexedDbStore.get('kaitaku_state', 'progress');
+        if (saved) { app.kaitakuArea.restoreState(saved); musicBallBuilt = saved.musicBallBuilt || 0; }
+      } catch (e) { /* 保存が無ければ初期状態 */ }
+      refreshAreaUi();
+    }
+    function enterArea(areaId) {
+      const devEntry = document.getElementById('dev-entry').checked;
+      const year = app.timeMachineService.getCurrentYear();
+      // 入口判定（未公開優先・時代理由の文言分け）。公開状態は area-registry の現行値（全て未公開）
+      const verdict = judgeEntrance({ areaId, published: false, devEntry, year });
+      if (!verdict.allowed) { refreshAreaUi(verdict.message); return; }
+      currentAreaId = areaId;
+      app.gameEngine.switchArea(areaId);
+      stage.setArea(areaId);
+      refreshAreaUi(`${areaNames[areaId]}へ入場しました（開発者確認モード・未公開）。帰還は公開状態で止めません。`);
+      render();
+    }
+    document.getElementById('btn-enter-shop').onclick = () => enterArea('shop');
+    document.getElementById('btn-enter-kaitaku').onclick = () => enterArea('kaitaku');
+    document.getElementById('btn-return-hub').onclick = () => {
+      currentAreaId = 'skate';
+      app.gameEngine.switchArea('skate');
+      stage.setArea('skate');
+      refreshAreaUi('スケートハブへ帰還しました。');
+      render();
+    };
+    let treeSeq = 0, mowSeq = 0;
+    document.getElementById('btn-fell').onclick = () => {
+      const k = app.kaitakuArea.getState();
+      treeSeq = k.felledTrees.length;
+      const res = app.kaitakuArea.fellTree('tree-' + treeSeq, 'chainsaw');
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? `伐採しました（チェーンソー ${res.durationSec}秒相当・斧の1/2）。丸太${res.logs}本。段階${res.stage}。`
+        : 'その木は伐採済みです。';
+      refreshAreaUi();
+    };
+    document.getElementById('btn-mow').onclick = () => {
+      const k = app.kaitakuArea.getState();
+      mowSeq = k.mowedCells.length;
+      const x = -10 + (mowSeq % 20), z = 2 + Math.floor(mowSeq / 20);
+      const res = app.kaitakuArea.mowCell(x, z);
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? `草刈り ${res.mowedCount}単位（1m格子）。段階${res.stage}。` : 'その格子は刈り済みです。';
+      refreshAreaUi();
+    };
+    document.getElementById('btn-mill').onclick = () => {
+      const res = app.kaitakuArea.millLog();
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? `製材しました。木材${res.wood}（製材総数${res.milledTotal}）。段階${res.stage}。`
+        : '丸太がありません。先に伐採してください。';
+      refreshAreaUi();
+    };
+    document.getElementById('btn-farm').onclick = () => {
+      const res = app.kaitakuArea.createFarmPlot();
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? '畑区画（2.0×3.0m）を作成しました。' : (res.message || '畑を作成できません。');
+      refreshAreaUi();
+    };
+    document.getElementById('btn-musicball').onclick = () => {
+      const res = app.musicBallAttraction.buildWithWood(app.kaitakuArea);
+      if (res.success) musicBallBuilt += 1;
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? `ミュージックボール筐体を作成しました（木材20消費、残り${res.remainingWood}）。`
+        : (res.message || '筐体を作成できません。');
+      refreshAreaUi();
+    };
+    document.querySelectorAll('[data-topic]').forEach((btn) => {
+      btn.onclick = () => {
+        app.circulationWalker.setTopicTarget(btn.getAttribute('data-topic'));
+        stage.setShopMode('topic');
+        document.getElementById('shop-msg').textContent = `話題アンカー「${btn.textContent}」へ男女アバターが移動します。`;
+        refreshAreaUi();
+      };
+    });
+    document.getElementById('btn-circulation').onclick = () => {
+      stage.setShopMode('circulation');
+      document.getElementById('shop-msg').textContent = '回遊経路P1〜P10の歩行に戻りました（階段2つで2階へ）。';
+      refreshAreaUi();
+    };
+    document.getElementById('btn-stage-preset').onclick = () => {
+      stagePresetIndex = (stagePresetIndex + 1) % 6;
+      app.shopArea.switchStagePreset(stagePresetIds[stagePresetIndex]);
+      document.getElementById('shop-msg').textContent = `回り舞台を「${stagePresetNames[stagePresetIndex]}」へ切り替え中です（180度回転）。`;
+      refreshAreaUi();
+    };
+    document.getElementById('btn-exchange').onclick = () => {
+      const res = app.shopArea.exchangeInstrument('acoustic_guitar');
+      document.getElementById('shop-msg').textContent = res.success
+        ? '木材10と引き換えに楽器（アコースティックギター）を入手しました。エリアをまたいで持ち運べます。'
+        : (res.message || '交換できません。');
+      refreshAreaUi();
+    };
+    restoreProgress();
+    refreshAreaUi();
     render();
   </script>
 </body>

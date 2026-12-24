@@ -149,6 +149,7 @@ export function createApplication(config = {}) {
   const circulationWalker = new CirculationWalker(eventBus);
   const acousticZoneManager = new AcousticZoneManager(eventBus);
   const shopArea = new ShopArea(eventBus);
+  shopArea.setWallet(kaitakuArea); // 木材所持は開拓側が所有し、店舗の楽器交換が参照する
 
   const areaFactory = new AreaFactory();
   areaFactory.registerArea('skate', () => skateArea);
@@ -224,6 +225,12 @@ export function createApplication(config = {}) {
     spatialAudioEngine,
     acousticZoneManager,
     cameraController,
+    skateArea,
+    kaitakuArea,
+    shopArea,
+    circulationWalker,
+    musicBallAttraction,
+    iceSurfaceMonitor,
   };
 }
 
