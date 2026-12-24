@@ -91,7 +91,7 @@ test('しまなみ配置・道路接続: 海峡130m・橋150m・東側取付道�
   assert.equal(SHIMANAMI_BRIDGE.carriagewayWidth, 3.6);
   assert.equal(SHIMANAMI_BRIDGE.centerZ, 24.0);
   assert.equal(KAITAKU_WEST_BOUNDARY_X, 156);
-  assert.deepEqual(EAST_APPROACH_ROAD, { xMin: 166, xMax: 196, centerZ: 24.0, width: 6.0 });
+  assert.deepEqual(EAST_APPROACH_ROAD, { xMin: 166, xMax: 196, centerZ: 24.0, width: 6.0, yMin: 3.0, yMax: 0 });
   // 車で渡れる前提: 車幅1.90m・左右余裕各0.85m・橋面勾配0%
   assert.equal(SHIMANAMI_BRIDGE_SPEC.vehicle.width, 1.9);
   assert.ok(Math.abs((3.6 - 1.9) / 2 - 0.85) < 1e-9);

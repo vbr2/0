@@ -14,8 +14,11 @@ import { ThreeAdapter } from '../modeling/core/ThreeAdapter.js';
 export const SHIMANAMI_BRIDGE_CREATED_YEAR = 1999;
 export const SHIMANAMI_STRAIT = { width: 130.0, xMin: 26, xMax: 156, islandsX: [46, 76, 106, 136] };
 export const KAITAKU_WEST_BOUNDARY_X = 156;
-export const SHIMANAMI_BRIDGE = { xMin: 16, xMax: 166, length: 150.0, deckWidth: 6.0, carriagewayWidth: 3.6, centerZ: 24.0 };
-export const EAST_APPROACH_ROAD = { xMin: 166, xMax: 196, centerZ: 24.0, width: 6.0 };
+export const SHIMANAMI_BRIDGE = { xMin: 16, xMax: 166, length: 150.0, deckWidth: 6.0, carriagewayWidth: 3.6, centerZ: 24.0, deckY: 3.0 };
+// 取付勾配: 橋面Y=3.00mと地面道路Y=0の段差3.00mを30.0mで緩和（勾配10%）。
+// 西側X=-14〜16、東側X=166〜196。設計書01 AC-S03「30.0m以上で緩和（勾配10%以下）」。
+export const WEST_APPROACH_RAMP = { xMin: -14, xMax: 16, yMin: 0, yMax: 3.0, centerZ: 24.0, width: 6.0 };
+export const EAST_APPROACH_ROAD = { xMin: 166, xMax: 196, centerZ: 24.0, width: 6.0, yMin: 3.0, yMax: 0 };
 
 export const SHIMANAMI_BRIDGE_SPEC = {
   "modelId": "kaitaku-shimanami-bridge",

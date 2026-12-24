@@ -43,10 +43,11 @@ test('車両走行: 加速・減速・停止、道路両端の転回で向きが
   assert.ok(v.speed > 5);
   for (let i = 0; i < 100; i++) v.update(0.1, { brake: true });
   assert.equal(v.speed, 0);
-  v.x = 41.9; v.speed = 15; v.direction = 1;
+  // 橋あり時代は東側取付道路東端X=196の転回部で向きが変わる
+  v.x = 195.9; v.speed = 15; v.direction = 1;
   v.update(0.1, {});
   assert.equal(v.direction, -1);
-  assert.ok(v.x <= 42);
+  assert.ok(v.x <= 196);
 });
 
 test('解錠判定: LLM未完了は時代変更不可、開発者確認モードは解錠扱い、現在への帰還は止めない', () => {

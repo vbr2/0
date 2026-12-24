@@ -22,6 +22,7 @@ export class TimeMachineService {
     this._yearListeners = new Set();
     this._running = false;
     this._vehicle = new VehicleController();
+    this._vehicle.setBridgeAvailable(this._currentYear >= 1999); // しまなみ連続橋の存在開始年
     this._llmReady = false;
     this._devMode = false;
     this._targetYear = null;
@@ -159,6 +160,7 @@ export class TimeMachineService {
     const nextYear = Math.trunc(clampYear(this._exactYear));
     const prevYear = this._currentYear;
     this._currentYear = nextYear;
+    this._vehicle.setBridgeAvailable(nextYear >= 1999);
     if (nextYear === prevYear && !force) return;
     for (const l of this._yearListeners) l(nextYear, prevYear);
     const e1 = {

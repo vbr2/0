@@ -1,5 +1,5 @@
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
-import { buildShimanami, EAST_APPROACH_ROAD } from './shimanami-model.js';
+import { buildShimanami, EAST_APPROACH_ROAD, WEST_APPROACH_RAMP } from './shimanami-model.js';
 
 export function buildHubScenery(THREE) {
     const group = new THREE.Group();
@@ -106,33 +106,88 @@ export function buildHubScenery(THREE) {
     // 橋西端(16, +24)脇に案内標識（開拓入口）
     addCyl(0.1, 0.1, 2.5, 16, 1.25, 20, 0x8B5A2B);
     addBox(1.2, 0.8, 0.1, 16, 2.5, 20, 0xFFFFFF);
-    // 東側取付道路: 橋東端X=166からX=196まで（中心線Z=+24・幅6.0m）を反映。
-    // 取付段差（橋面Y=3.00m）の緩和勾配と開拓側の道路網・西境界X=156以東の
-    // 地形接続は道路セット申し送り（車両走行範囲X=-42〜+42も不変）。
+    // 取付勾配: 橋面Y=3.00mと地面道路Y=0の段差3.00mを30.0mで緩和（勾配10%）。
+    // 西側X=-14〜16、東側X=166〜196（設計書01 AC-S03）。橋と同時に存在し、
+    // 橋なし時代は西側の地面道路がX=16まで平坦に延びる。
+    function addRamp(ramp, parent) {
+        const dx = ramp.xMax - ramp.xMin;
+        const dy = ramp.yMax - ramp.yMin;
+        const slopeLen = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const cx = (ramp.xMin + ramp.xMax) / 2;
+        const cy = (ramp.yMin + ramp.yMax) / 2;
+        // 盛土（くさび形プリズム）: 路面下を地面まで埋める
+        const hw = ramp.width / 2 + 1.2; // 法面の張り出し
+        const v = [
+            [ramp.xMin, 0, ramp.centerZ - hw], [ramp.xMin, 0, ramp.centerZ + hw],
+            [ramp.xMax, 0, ramp.centerZ - hw], [ramp.xMax, 0, ramp.centerZ + hw],
+            [ramp.xMin, ramp.yMin, ramp.centerZ - ramp.width / 2], [ramp.xMin, ramp.yMin, ramp.centerZ + ramp.width / 2],
+            [ramp.xMax, ramp.yMax, ramp.centerZ - ramp.width / 2], [ramp.xMax, ramp.yMax, ramp.centerZ + ramp.width / 2],
+        ];
+        const faces = [
+            [0, 2, 6, 4], [1, 5, 7, 3], // 法面（南北）
+            [4, 6, 7, 5], // 上面（路面下）
+            [0, 4, 5, 1], [2, 3, 7, 6], // 端面
+        ];
+        const pos = [];
+        for (const f of faces) {
+            for (const i of [f[0], f[1], f[2], f[0], f[2], f[3]]) pos.push(...v[i]);
+        }
+        const embGeom = new THREE.BufferGeometry();
+        embGeom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        embGeom.computeVertexNormals();
+        geometries.push(embGeom);
+        parent.add(new THREE.Mesh(embGeom, getMat(0x5B7A4E)));
+        // 路面スラブ（傾斜板）。上面が勾配線に一致するよう厚さ分下げる
+        const slab = addBox(slopeLen, 0.24, ramp.width, cx, cy - 0.12, ramp.centerZ, 0x4B5563, undefined, parent);
+        slab.rotation.z = angle;
+        // 中央破線（勾配に沿う）
+        for (let t = 1.5; t <= dx - 1.5; t += 3) {
+            const dash = addBox(1.5, 0.03, 0.3,
+                ramp.xMin + t, ramp.yMin + dy * t / dx + 0.015, ramp.centerZ, 0xFFFFFF, undefined, parent);
+            dash.rotation.z = angle;
+        }
+        // 路肩の白線（両縁）
+        for (const side of [-1, 1]) {
+            const edge = addBox(slopeLen, 0.03, 0.18, cx, cy + 0.015,
+                ramp.centerZ + side * (ramp.width / 2 - 0.25), 0xE8E8E8, undefined, parent);
+            edge.rotation.z = angle;
+        }
+    }
+    const westRampGroup = new THREE.Group();
+    group.add(westRampGroup);
+    addRamp(WEST_APPROACH_RAMP, westRampGroup);
     const eastApproachGroup = new THREE.Group();
     group.add(eastApproachGroup);
-    const eastRoadLen = EAST_APPROACH_ROAD.xMax - EAST_APPROACH_ROAD.xMin;
-    addPlane(eastRoadLen, EAST_APPROACH_ROAD.width,
-        (EAST_APPROACH_ROAD.xMin + EAST_APPROACH_ROAD.xMax) / 2, 0.01, EAST_APPROACH_ROAD.centerZ, 0x4B5563, undefined, eastApproachGroup);
-    for (let tx = EAST_APPROACH_ROAD.xMin + 1.5; tx <= EAST_APPROACH_ROAD.xMax - 1.5; tx += 3) {
-        addPlane(1.5, 0.3, tx, 0.02, EAST_APPROACH_ROAD.centerZ, 0xFFFFFF, undefined, eastApproachGroup);
+    addRamp(EAST_APPROACH_ROAD, eastApproachGroup);
+    // 東端の転回部（X=196）
+    const eastTurn = addCircle(7.5, EAST_APPROACH_ROAD.xMax, 0.015, EAST_APPROACH_ROAD.centerZ, 0x4B5563);
+    eastApproachGroup.add(eastTurn);
+    // 橋なし時代の西側地面道路（X=-14〜16、平坦）
+    const westFlatGroup = new THREE.Group();
+    group.add(westFlatGroup);
+    addPlane(30, 6, 1, 0.01, 24, 0x4B5563, undefined, westFlatGroup);
+    for (let tx = -12; tx <= 15; tx += 3) {
+        addPlane(1.5, 0.3, tx, 0.02, 24, 0xFFFFFF, undefined, westFlatGroup);
     }
+    westFlatGroup.visible = false;
 
     // --- 道路とスポーツカー（スケート所有） ---
-    // 南側東西直線 中心線Z=+24, X=-42〜+42, 幅6m
-    addPlane(84, 6, 0, 0.01, 24, 0x4B5563);
+    // 南側東西直線 中心線Z=+24、幅6m。地面道路はX=-42〜-14（平坦）で、
+    // 以東は西側取付勾配→連続橋→東側取付勾配→転回部X=196へ接続する。
+    // 旧・X=-42〜+42の平坦道路（海峡上まで延び橋下を通っていた）は廃止。
+    addPlane(28, 6, -28, 0.01, 24, 0x4B5563);
     // 白い中央破線
-    for (let tx = -39; tx <= 39; tx += 3) {
+    for (let tx = -39; tx <= -15; tx += 3) {
         addPlane(1.5, 0.3, tx, 0.02, 24, 0xFFFFFF);
     }
-    // 転回部 半径7.5m円盤 (±42, +24)
+    // 西端転回部 半径7.5m円盤 (-42, +24)
     addCircle(7.5, -42, 0.015, 24, 0x4B5563);
-    addCircle(7.5, 42, 0.015, 24, 0x4B5563);
 
     // スポーツカー 駐車位置(16, 0, +24) 東向き
     // 全長4.50m全幅1.85m全高1.25m 車輪径0.65m
     const carGroup = new THREE.Group();
-    carGroup.position.set(16, 0, 25.5);
+    carGroup.position.set(16, 3.0, 25.5); // 橋西端・橋面上
     group.add(carGroup);
     // 車体赤（車両ローカル座標。走行で carGroup が道路上を移動する）
     addBox(4.5, 0.7, 1.85, 0, 0.5, 0, 0xEF4444, undefined, carGroup);
@@ -195,7 +250,9 @@ export function buildHubScenery(THREE) {
                 buildingGroup.visible = vis.has('japanese-building');
                 // しまなみ: 橋は1999年以降のみ、それ以前は飛び石68個＋島通過徒歩のみ
                 shimanami.setEraState({ hasBridge: vis.has('bridge') });
-                eastApproachGroup.visible = vis.has('bridge'); // 取付道路は橋と同時に存在
+                eastApproachGroup.visible = vis.has('bridge'); // 取付勾配は橋と同時に存在
+                westRampGroup.visible = vis.has('bridge');
+                westFlatGroup.visible = !vis.has('bridge'); // 橋なし時代は平坦な地面道路
                 treeGroup.visible = vis.has('symbol-tree');
                 dodoGroup.visible = vis.has('dodo');
                 towerGroup.visible = vis.has('future-tower');
@@ -207,8 +264,11 @@ export function buildHubScenery(THREE) {
             }
             const vehicle = state && state.vehicle;
             if (vehicle && vehicle.position) {
-                carGroup.position.set(vehicle.position.x, 0, vehicle.position.z);
+                carGroup.position.set(vehicle.position.x, vehicle.position.y || 0, vehicle.position.z);
                 carGroup.rotation.y = vehicle.direction < 0 ? Math.PI : 0;
+                // 取付勾配では路面勾配に合わせてピッチする
+                const pitch = Math.atan(vehicle.roadSlope || 0);
+                carGroup.rotation.z = vehicle.direction < 0 ? -pitch : pitch;
             }
         },
         // 検証用: しまなみモデルの時代状態・三角形数・飛び石数

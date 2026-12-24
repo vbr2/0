@@ -4,7 +4,33 @@
 // 両端に転回部。車両位置・速度は同期対象外で端末ごとに独立に保持する
 // （タイムマシン詳細設計書）。最高速度・加減速度は設計書未決のため開発用暫定値。
 export const ROAD_CENTER_Z = 24.0;
-export const ROAD_HALF_LENGTH_M = 42.0;
+export const ROAD_HALF_LENGTH_M = 42.0; // 旧・地面道路のみの範囲（西端転回部X=-42）
+// しまなみ連続橋（1999年以降）への接続。橋面Y=3.00m、取付勾配は東西とも
+// 30.0mで段差3.00mを緩和（勾配10%）。定数は shimanami-model.js と一致させる。
+export const BRIDGE_DECK_Y_M = 3.0;
+export const WEST_RAMP = { xMin: -14, xMax: 16 };
+export const BRIDGE_SPAN = { xMin: 16, xMax: 166 };
+export const EAST_RAMP = { xMin: 166, xMax: 196 };
+export const ROAD_X_MIN_M = -42.0;
+export const ROAD_X_MAX_WITH_BRIDGE_M = 196.0; // 東側取付道路東端（転回部）
+export const ROAD_X_MAX_NO_BRIDGE_M = 16.0; // 橋なし時代は西岸の橋西端位置まで
+
+// 路面高さ。橋なし時代は地面道路のみ（Y=0）。
+export function roadHeightAt(x, bridgeAvailable = true) {
+  if (!bridgeAvailable) return 0;
+  if (x <= WEST_RAMP.xMin) return 0;
+  if (x < WEST_RAMP.xMax) return BRIDGE_DECK_Y_M * (x - WEST_RAMP.xMin) / (WEST_RAMP.xMax - WEST_RAMP.xMin);
+  if (x <= EAST_RAMP.xMin) return BRIDGE_DECK_Y_M;
+  if (x < EAST_RAMP.xMax) return BRIDGE_DECK_Y_M * (EAST_RAMP.xMax - x) / (EAST_RAMP.xMax - EAST_RAMP.xMin);
+  return 0;
+}
+// 路面勾配 dy/dx（車体のピッチ用）
+export function roadSlopeAt(x, bridgeAvailable = true) {
+  if (!bridgeAvailable) return 0;
+  if (x > WEST_RAMP.xMin && x < WEST_RAMP.xMax) return BRIDGE_DECK_Y_M / (WEST_RAMP.xMax - WEST_RAMP.xMin);
+  if (x > EAST_RAMP.xMin && x < EAST_RAMP.xMax) return -BRIDGE_DECK_Y_M / (EAST_RAMP.xMax - EAST_RAMP.xMin);
+  return 0;
+}
 export const VEHICLE_MAX_SPEED_MPS = 15.0; // 開発用暫定値（高速帯飽和速度と一致）
 export const VEHICLE_ACCEL_MPS2 = 6.0; // 開発用暫定値
 export const VEHICLE_BRAKE_MPS2 = 10.0; // 開発用暫定値
@@ -13,7 +39,22 @@ const LANE_OFFSET_M = 1.5; // 2車線の車線中心（道路幅6.0mの1/4）
 
 export class VehicleController {
   constructor() {
+    this.bridgeAvailable = true; // 現在西暦で橋が存在するか（1999年以降）
     this.reset();
+  }
+
+  // 時代切替で橋の有無を反映する。橋が消えた時点で橋上にいる場合は
+  // 西岸の橋西端位置へ戻す（落下させない）。
+  setBridgeAvailable(available) {
+    this.bridgeAvailable = Boolean(available);
+    if (!this.bridgeAvailable && this.x > ROAD_X_MAX_NO_BRIDGE_M) {
+      this.x = ROAD_X_MAX_NO_BRIDGE_M;
+      this.stop();
+    }
+  }
+
+  get xMax() {
+    return this.bridgeAvailable ? ROAD_X_MAX_WITH_BRIDGE_M : ROAD_X_MAX_NO_BRIDGE_M;
   }
 
   reset() {
@@ -24,7 +65,7 @@ export class VehicleController {
   }
 
   get position() {
-    return { x: this.x, y: 0, z: ROAD_CENTER_Z + (this.direction > 0 ? LANE_OFFSET_M : -LANE_OFFSET_M) };
+    return { x: this.x, y: roadHeightAt(this.x, this.bridgeAvailable), z: ROAD_CENTER_Z + (this.direction > 0 ? LANE_OFFSET_M : -LANE_OFFSET_M) };
   }
 
   get headingRad() {
@@ -48,11 +89,11 @@ export class VehicleController {
     this.speed = Math.max(-VEHICLE_MAX_SPEED_MPS, Math.min(VEHICLE_MAX_SPEED_MPS, this.speed));
     this.x += this.direction * this.speed * dt;
     // 転回部（両端）で向きを変える骨格。後退で端に達した場合も反転する。
-    if (this.x > ROAD_HALF_LENGTH_M) {
-      this.x = ROAD_HALF_LENGTH_M - (this.x - ROAD_HALF_LENGTH_M);
+    if (this.x > this.xMax) {
+      this.x = this.xMax - (this.x - this.xMax);
       this.direction = -1;
-    } else if (this.x < -ROAD_HALF_LENGTH_M) {
-      this.x = -ROAD_HALF_LENGTH_M - (this.x + ROAD_HALF_LENGTH_M);
+    } else if (this.x < ROAD_X_MIN_M) {
+      this.x = ROAD_X_MIN_M - (this.x - ROAD_X_MIN_M);
       this.direction = 1;
     }
     return this.getState();
@@ -69,6 +110,8 @@ export class VehicleController {
       headingRad: this.headingRad,
       direction: this.direction,
       speedMps: this.speed,
+      bridgeAvailable: this.bridgeAvailable,
+      roadSlope: roadSlopeAt(this.x, this.bridgeAvailable),
     };
   }
 }
