@@ -234,6 +234,36 @@ function cylinderInstances(part) {
         });
       }
     }
+  } else if (p.rule === 'cable-parabola-span' || p.rule === 'hangers-span' || p.rule === 'hangers-line') {
+    // 海峡・小島拡張（2026-12-24）: 塔間放物線（任意区間）と、その区間／直線ケーブルからのハンガー
+    const spanY = (x) => p.yCenter + (p.yTop - p.yCenter) * Math.pow((2 * x - p.x0 - p.x1) / (p.x1 - p.x0), 2);
+    if (p.rule === 'cable-parabola-span') {
+      const n = p.segmentsCount || 36;
+      for (let i = 0; i < n; i++) {
+        const x0 = p.x0 + ((p.x1 - p.x0) * i) / n;
+        const x1 = p.x0 + ((p.x1 - p.x0) * (i + 1)) / n;
+        const y0 = spanY(x0), y1 = spanY(x1);
+        instances.push({
+          position: [(x0 + x1) / 2, (y0 + y1) / 2, p.z], radius: p.radius,
+          height: Math.hypot(x1 - x0, y1 - y0),
+          rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2], color: colors[0],
+        });
+      }
+    } else {
+      const topAt = p.rule === 'hangers-span'
+        ? spanY
+        : (x) => p.from[1] + ((p.to[1] - p.from[1]) * (x - p.from[0])) / (p.to[0] - p.from[0]);
+      const xa = p.rule === 'hangers-span' ? p.x0 : Math.min(p.from[0], p.to[0]);
+      const xb = p.rule === 'hangers-span' ? p.x1 : Math.max(p.from[0], p.to[0]);
+      for (let x = xa + p.spacing; x < xb - 1e-9; x += p.spacing) {
+        const top = topAt(x);
+        if (top - p.deckY < 0.15) continue;
+        instances.push({
+          position: [x, (top + p.deckY) / 2, p.z], radius: p.radius,
+          height: top - p.deckY, rotation: [0, 0, 0], color: colors[0],
+        });
+      }
+    }
   } else if (p.rule === 'straight-railing') {
     const posts = [];
     const n = Math.round((p.xMax - p.xMin) / p.postSpacing);
@@ -274,10 +304,52 @@ function ellipsoidInstances(part) {
         color: colors[i % colors.length],
       });
     }
+  } else if (p.rule === 'stepping-stones-ranges') {
+    // 海峡・小島拡張（2026-12-24）: 水隙間ごとの飛び石列（小島を挟む複数区間）
+    let idx = 0;
+    for (const [xMin, xMax] of p.ranges) {
+      const count = Math.max(1, Math.round((xMax - xMin) / p.spacing) + 1);
+      for (let i = 0; i < count; i++, idx++) {
+        const x = count === 1 ? (xMin + xMax) / 2 : xMin + ((xMax - xMin) * i) / (count - 1);
+        const radii = p.radii[idx % p.radii.length];
+        instances.push({
+          position: [x, p.topY - radii[1], (p.z || 0) + (idx % 2 === 0 ? 1 : -1) * p.zigzag],
+          radii, rotation: [0, (idx * 0.7) % Math.PI, 0],
+          color: colors[idx % colors.length],
+        });
+      }
+    }
   } else {
     throw new TypeError(`unsupported ellipsoid-instances rule: ${p.rule}`);
   }
   return { ...part, instances, triangles: instances.length * (p.ballTriangles || 160) };
+}
+
+// --- 海峡・小島拡張（2026-12-24）：円錐台（島）・円錐（樹木）インスタンス ---
+function frustumInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  const seg = p.segments || 24;
+  if (p.rule !== 'explicit') throw new TypeError(`unsupported frustum-instances rule: ${p.rule}`);
+  const instances = p.instances.map((inst, i) => ({
+    position: inst.position, size: inst.size, topRatio: inst.topRatio ?? 0.65,
+    rotation: inst.rotation || [0, 0, 0],
+    color: inst.color || colors[i % colors.length],
+  }));
+  return { ...part, instances, triangles: instances.length * seg * 4 };
+}
+
+function coneInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  const seg = p.segments || 10;
+  if (p.rule !== 'explicit') throw new TypeError(`unsupported cone-instances rule: ${p.rule}`);
+  const instances = p.instances.map((inst, i) => ({
+    position: inst.position, radius: inst.radius, height: inst.height,
+    rotation: inst.rotation || [0, 0, 0],
+    color: inst.color || colors[i % colors.length],
+  }));
+  return { ...part, instances, triangles: instances.length * seg * 2 };
 }
 
 const GENERATORS = {
@@ -287,6 +359,8 @@ const GENERATORS = {
   'box-instances': (part) => boxInstances(part),
   'cylinder-instances': (part) => cylinderInstances(part),
   'ellipsoid-instances': (part) => ellipsoidInstances(part),
+  'frustum-instances': (part) => frustumInstances(part),
+  'cone-instances': (part) => coneInstances(part),
 };
 
 /**

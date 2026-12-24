@@ -173,15 +173,20 @@ export class ThreeAdapter {
     } else if (part.instances) {
       const byColor = new Map();
       for (const inst of part.instances) {
-        if (!byColor.has(inst.color)) byColor.set(inst.color, []);
-        byColor.get(inst.color).push(inst);
+        // 円錐台は上面比ごとに単位形状が変わるため色＋上面比で束ねる
+        const key = part.geometry === 'frustum-instances' ? `${inst.color}|${inst.topRatio}` : inst.color;
+        if (!byColor.has(key)) byColor.set(key, []);
+        byColor.get(key).push(inst);
       }
-      for (const [color, list] of byColor) {
+      for (const [key, list] of byColor) {
+        const color = list[0].color;
         // 橋／浅瀬拡張（2026-12-24）：単位形状＋compose。単位円柱・単位球のスケールは半径そのもの
         let geo;
         if (part.geometry === 'box-instances') geo = new T.BoxGeometry(1, 1, 1);
         else if (part.geometry === 'cylinder-instances') geo = new T.CylinderGeometry(1, 1, 1, part.params?.segments || 10);
         else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, 10, 8);
+        else if (part.geometry === 'frustum-instances') geo = new T.CylinderGeometry(list[0].topRatio ?? 0.65, 1, 1, part.params?.segments || 24);
+        else if (part.geometry === 'cone-instances') geo = new T.ConeGeometry(1, 1, part.params?.segments || 10);
         else geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 8, part.params?.ballSegments?.[1] || 6);
         const mat = this._partMaterial(part, color);
         const instMesh = new T.InstancedMesh(geo, mat, list.length);
@@ -192,7 +197,8 @@ export class ThreeAdapter {
         const scl = new T.Vector3();
         const eul = new T.Euler();
         list.forEach((inst, i) => {
-          if (inst.size) scl.set(inst.size[0], inst.size[1], inst.size[2]);
+          if (part.geometry === 'frustum-instances') scl.set(inst.size[0] / 2, inst.size[1], inst.size[2] / 2);
+          else if (inst.size) scl.set(inst.size[0], inst.size[1], inst.size[2]);
           else if (inst.radii) scl.set(inst.radii[0], inst.radii[1], inst.radii[2]);
           else if (inst.height !== undefined) scl.set(inst.radius, inst.height, inst.radius);
           else scl.set(inst.radius, inst.radius, inst.radius);
