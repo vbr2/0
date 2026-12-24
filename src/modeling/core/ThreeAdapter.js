@@ -104,13 +104,19 @@ export class ThreeAdapter {
     const T = this._THREE;
     const group = new T.Group();
     group.name = modelDef.modelId;
-    group.position.set(Number(modelDef.x || 0), 0, Number(modelDef.z || 0));
+    const pos = Array.isArray(modelDef.position) ? modelDef.position : [modelDef.x || 0, 0, modelDef.z || 0];
+    group.position.set(Number(pos[0] || 0), Number(pos[1] || 0), Number(pos[2] || 0));
 
     const meshes = [];
     const materials = [];
     const geometries = [];
 
     for (const part of modelDef.parts || []) {
+      // 部品リスト生成器の出力（layers / instances / star / params付きcylinder）
+      if (part.layers || part.instances || part.geometry === 'star' || (part.geometry === 'cylinder' && part.params)) {
+        this._addGeneratedPart(group, part, meshes, materials, geometries);
+        continue;
+      }
       const geo = this._createGeometry(part, modelDef);
       // テクスチャ不使用（map なし・色分けのみ）
       const mat = new T.MeshStandardMaterial({
@@ -137,6 +143,71 @@ export class ThreeAdapter {
     const entry = { group, meshes, materials, geometries };
     this._objects.set(modelDef.modelId, entry);
     return { ok: true, modelId: modelDef.modelId, meshCount: meshes.length };
+  }
+
+
+  _partMaterial(part, colorOverride = null) {
+    const T = this._THREE;
+    return new T.MeshStandardMaterial({
+      color: colorOverride || part.color || '#888888',
+      roughness: part.roughness ?? 0.75,
+      metalness: part.metalness ?? 0.05,
+      emissive: part.emissive === 'instance-color' ? (colorOverride || '#000000') : (part.emissive || '#000000'),
+      emissiveIntensity: part.emissiveIntensity ?? 0,
+    });
+  }
+
+  _addGeneratedPart(group, part, meshes, materials, geometries) {
+    const T = this._THREE;
+    const add = (geo, mat, x = 0, y = 0, z = 0) => {
+      const mesh = new T.Mesh(geo, mat);
+      mesh.name = `${group.name}:${part.id || 'part'}`;
+      mesh.position.set(x, y, z);
+      group.add(mesh); meshes.push(mesh); materials.push(mat); geometries.push(geo);
+      return mesh;
+    };
+    if (part.layers) {
+      for (const layer of part.layers) {
+        add(new T.ConeGeometry(layer.radius, layer.height, layer.segments || 24), this._partMaterial(part), 0, layer.centerY, 0);
+      }
+    } else if (part.instances) {
+      const byColor = new Map();
+      for (const inst of part.instances) {
+        if (!byColor.has(inst.color)) byColor.set(inst.color, []);
+        byColor.get(inst.color).push(inst);
+      }
+      for (const [color, list] of byColor) {
+        const geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 8, part.params?.ballSegments?.[1] || 6);
+        const mat = this._partMaterial(part, color);
+        const instMesh = new T.InstancedMesh(geo, mat, list.length);
+        instMesh.name = `${group.name}:${part.id || 'part'}`;
+        const m = new T.Matrix4();
+        list.forEach((inst, i) => {
+          m.makeScale(inst.radius, inst.radius, inst.radius);
+          m.setPosition(inst.position[0], inst.position[1], inst.position[2]);
+          instMesh.setMatrixAt(i, m);
+        });
+        instMesh.instanceMatrix.needsUpdate = true;
+        group.add(instMesh); meshes.push(instMesh); materials.push(mat); geometries.push(geo);
+      }
+    } else if (part.geometry === 'star') {
+      const p = part.params;
+      const shape = new T.Shape();
+      const n = p.points || 8;
+      for (let i = 0; i < n * 2; i++) {
+        const r = i % 2 === 0 ? p.outerRadius : p.outerRadius * (p.innerRatio || 0.45);
+        const a = (i / (n * 2)) * Math.PI * 2 + Math.PI / 2;
+        const x = Math.cos(a) * r, y = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      const geo = new T.ExtrudeGeometry(shape, { depth: p.thickness, bevelEnabled: false });
+      geo.translate(0, 0, -p.thickness / 2);
+      add(geo, this._partMaterial(part), 0, p.centerY, 0);
+    } else if (part.geometry === 'cylinder' && part.params) {
+      const p = part.params;
+      add(new T.CylinderGeometry(p.radius, p.radius, p.height, p.segments || 16), this._partMaterial(part), 0, p.centerY, 0);
+    }
   }
 
   getObjectEntry(modelId) {

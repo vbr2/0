@@ -1,14 +1,15 @@
+// 上限数値の定義元はモデリングエンジン データベース設計書 area_limits（2026-12-24照合・是正）。
 export const QUALITY_PRESETS = {
   high: {
     profile: 'high',
-    maxObjectsPerArea: 500,
-    maxTrianglesPerArea: 250000,
+    maxObjectsPerArea: 800,
+    maxTrianglesPerArea: 1200000,
     lodDistances: [20, 60, 120],
   },
   low: {
     profile: 'low', // iPhone SE 3 / Fire HD 10
-    maxObjectsPerArea: 180,
-    maxTrianglesPerArea: 80000,
+    maxObjectsPerArea: 400,
+    maxTrianglesPerArea: 500000,
     lodDistances: [12, 35, 70],
   },
 };

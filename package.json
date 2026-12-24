@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第4段階（タイムマシン）。全エリア未公開（開発者確認モードで入場・解錠扱い）。",
+  "description": "スケートハブ・オープンワールド。本体実装第4段階＋モデリングエンジン部品リスト生成器。全エリア未公開。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js"
   },
   "type": "module"
 }
