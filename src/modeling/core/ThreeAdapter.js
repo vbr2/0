@@ -177,14 +177,30 @@ export class ThreeAdapter {
         byColor.get(inst.color).push(inst);
       }
       for (const [color, list] of byColor) {
-        const geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 8, part.params?.ballSegments?.[1] || 6);
+        // 橋／浅瀬拡張（2026-12-24）：単位形状＋compose。単位円柱・単位球のスケールは半径そのもの
+        let geo;
+        if (part.geometry === 'box-instances') geo = new T.BoxGeometry(1, 1, 1);
+        else if (part.geometry === 'cylinder-instances') geo = new T.CylinderGeometry(1, 1, 1, part.params?.segments || 10);
+        else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, 10, 8);
+        else geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 8, part.params?.ballSegments?.[1] || 6);
         const mat = this._partMaterial(part, color);
         const instMesh = new T.InstancedMesh(geo, mat, list.length);
         instMesh.name = `${group.name}:${part.id || 'part'}`;
         const m = new T.Matrix4();
+        const pos = new T.Vector3();
+        const quat = new T.Quaternion();
+        const scl = new T.Vector3();
+        const eul = new T.Euler();
         list.forEach((inst, i) => {
-          m.makeScale(inst.radius, inst.radius, inst.radius);
-          m.setPosition(inst.position[0], inst.position[1], inst.position[2]);
+          if (inst.size) scl.set(inst.size[0], inst.size[1], inst.size[2]);
+          else if (inst.radii) scl.set(inst.radii[0], inst.radii[1], inst.radii[2]);
+          else if (inst.height !== undefined) scl.set(inst.radius, inst.height, inst.radius);
+          else scl.set(inst.radius, inst.radius, inst.radius);
+          const rot = inst.rotation || [0, 0, 0];
+          eul.set(rot[0], rot[1], rot[2]);
+          quat.setFromEuler(eul);
+          pos.set(inst.position[0], inst.position[1], inst.position[2]);
+          m.compose(pos, quat, scl);
           instMesh.setMatrixAt(i, m);
         });
         instMesh.instanceMatrix.needsUpdate = true;

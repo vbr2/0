@@ -92,10 +92,130 @@ function star(part) {
   return { ...part, triangles };
 }
 
+// --- 橋／浅瀬向け拡張（2026-12-24）：箱・円柱・楕円体インスタンス ---
+function partColors(part) {
+  return Array.isArray(part.colors) && part.colors.length ? part.colors : [part.color];
+}
+function archY(p, x) {
+  const u = (2 * x) / p.span;
+  return p.yEnds + (p.yCenter - p.yEnds) * (1 - u * u);
+}
+function archSlope(p, x) {
+  // dy/dx = -8 (yCenter-yEnds) x / span^2
+  return (-8 * (p.yCenter - p.yEnds) * x) / (p.span * p.span);
+}
+
+function boxInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  const instances = [];
+  if (p.rule === 'explicit') {
+    p.instances.forEach((inst, i) => instances.push({
+      position: inst.position, size: inst.size,
+      rotation: inst.rotation || [0, 0, 0],
+      color: inst.color || colors[i % colors.length],
+    }));
+  } else if (p.rule === 'arch-planks') {
+    for (let i = 0; i < p.count; i++) {
+      const x = -p.span / 2 + (p.span * (i + 0.5)) / p.count;
+      instances.push({
+        position: [x, archY(p, x) - p.thickness / 2, 0],
+        size: [(p.span / p.count) * 0.92, p.thickness, p.width],
+        rotation: [0, 0, Math.atan(archSlope(p, x))],
+        color: colors[i % colors.length],
+      });
+    }
+  } else if (p.rule === 'arch-beam') {
+    const [thickZ, heightY] = p.section;
+    for (let i = 0; i < p.segments; i++) {
+      const x = -p.span / 2 + (p.span * (i + 0.5)) / p.segments;
+      const angle = Math.atan(archSlope(p, x));
+      instances.push({
+        position: [x, archY(p, x) - p.drop, p.z],
+        size: [p.span / p.segments / Math.cos(angle), heightY, thickZ],
+        rotation: [0, 0, angle],
+        color: colors[i % colors.length],
+      });
+    }
+  } else {
+    throw new TypeError(`unsupported box-instances rule: ${p.rule}`);
+  }
+  return { ...part, instances, triangles: instances.length * 12 };
+}
+
+function cylinderInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  const seg = p.segments || 10;
+  const instances = [];
+  if (p.rule === 'explicit') {
+    p.instances.forEach((inst, i) => instances.push({
+      position: inst.position, radius: inst.radius, height: inst.height,
+      rotation: inst.rotation || [0, 0, 0],
+      color: inst.color || colors[i % colors.length],
+    }));
+  } else if (p.rule === 'arch-railing') {
+    const posts = [];
+    for (let i = 0; i < p.posts; i++) {
+      const x = p.posts === 1 ? 0 : -p.span / 2 + (p.span * i) / (p.posts - 1);
+      const y = archY(p, x);
+      posts.push({ x, y });
+      instances.push({
+        position: [x, y + p.height / 2, p.z], radius: p.postRadius, height: p.height,
+        rotation: [0, 0, 0], color: colors[0],
+      });
+    }
+    for (const rh of p.railHeights) {
+      for (let i = 0; i < posts.length - 1; i++) {
+        const dx = posts[i + 1].x - posts[i].x;
+        const dy = posts[i + 1].y - posts[i].y;
+        instances.push({
+          position: [(posts[i].x + posts[i + 1].x) / 2, (posts[i].y + posts[i + 1].y) / 2 + rh, p.z],
+          radius: p.railRadius, height: Math.hypot(dx, dy),
+          rotation: [0, 0, Math.atan2(dy, dx) - Math.PI / 2],
+          color: colors[0],
+        });
+      }
+    }
+  } else {
+    throw new TypeError(`unsupported cylinder-instances rule: ${p.rule}`);
+  }
+  return { ...part, instances, triangles: instances.length * seg * 4 };
+}
+
+function ellipsoidInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  const instances = [];
+  if (p.rule === 'explicit') {
+    p.instances.forEach((inst, i) => instances.push({
+      position: inst.position, radii: inst.radii,
+      rotation: inst.rotation || [0, 0, 0],
+      color: inst.color || colors[i % colors.length],
+    }));
+  } else if (p.rule === 'stepping-stones') {
+    for (let i = 0; i < p.count; i++) {
+      const x = p.count === 1 ? 0 : p.xMin + ((p.xMax - p.xMin) * i) / (p.count - 1);
+      const radii = p.radii[i % p.radii.length];
+      instances.push({
+        position: [x, p.topY - radii[1], (i % 2 === 0 ? 1 : -1) * p.zigzag],
+        radii, rotation: [0, (i * 0.7) % Math.PI, 0],
+        color: colors[i % colors.length],
+      });
+    }
+  } else {
+    throw new TypeError(`unsupported ellipsoid-instances rule: ${p.rule}`);
+  }
+  return { ...part, instances, triangles: instances.length * (p.ballTriangles || 160) };
+}
+
 const GENERATORS = {
   'layered-cone': (part) => layeredCone(part),
   cylinder: (part) => cylinder(part),
   star: (part) => star(part),
+  'box-instances': (part) => boxInstances(part),
+  'cylinder-instances': (part) => cylinderInstances(part),
+  'ellipsoid-instances': (part) => ellipsoidInstances(part),
 };
 
 /**
@@ -148,7 +268,28 @@ function computeBbox(parts) {
       grow(-p.outerRadius, p.centerY - p.outerRadius, -p.thickness / 2);
       grow(p.outerRadius, p.centerY + p.outerRadius, p.thickness / 2);
     } else if (part.instances) {
-      for (const inst of part.instances) grow(...inst.position, inst.radius);
+      for (const inst of part.instances) {
+        const [x, y, z] = inst.position;
+        if (inst.size) {
+          // 回転Zのみ考慮した近似（箱の4隅）
+          const a = (inst.rotation && inst.rotation[2]) || 0;
+          const ex = Math.abs(Math.cos(a)) * inst.size[0] / 2 + Math.abs(Math.sin(a)) * inst.size[1] / 2;
+          const ey = Math.abs(Math.sin(a)) * inst.size[0] / 2 + Math.abs(Math.cos(a)) * inst.size[1] / 2;
+          grow(x - ex, y - ey, z - inst.size[2] / 2);
+          grow(x + ex, y + ey, z + inst.size[2] / 2);
+        } else if (inst.radii) {
+          grow(x - inst.radii[0], y - inst.radii[1], z - inst.radii[2]);
+          grow(x + inst.radii[0], y + inst.radii[1], z + inst.radii[2]);
+        } else if (inst.height !== undefined) {
+          const a = (inst.rotation && inst.rotation[2]) || 0;
+          const dx = -Math.sin(a) * inst.height / 2;
+          const dy = Math.cos(a) * inst.height / 2;
+          grow(x - Math.abs(dx) - inst.radius, y - Math.abs(dy) - inst.radius, z - inst.radius);
+          grow(x + Math.abs(dx) + inst.radius, y + Math.abs(dy) + inst.radius, z + inst.radius);
+        } else {
+          grow(x, y, z, inst.radius || 0);
+        }
+      }
     }
   }
   return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] };
