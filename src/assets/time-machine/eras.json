@@ -1,29 +1,126 @@
 {
-  "version": "2",
+  "version": "3",
+  "note": "時代差分・年表・経年段階表・図鑑・絶滅動物の定義元はタイムマシン データベース設計書。存在開始年等は開発用暫定値。",
   "eras": [
     {
       "id": "ancient",
       "label": "古代",
-      "startYear": -1000,
-      "endYear": 1602
+      "startYear": -3000,
+      "endYear": 1602,
+      "sky": "#87b5c9",
+      "ground": "#5d7350"
     },
     {
       "id": "edo",
       "label": "江戸",
       "startYear": 1603,
-      "endYear": 1867
+      "endYear": 1867,
+      "sky": "#a8c8dd",
+      "ground": "#66795a"
     },
     {
       "id": "modern",
       "label": "現代",
       "startYear": 1868,
-      "endYear": 2050
+      "endYear": 2050,
+      "sky": "#16324f",
+      "ground": "#2c4a63"
     },
     {
       "id": "future",
       "label": "未来",
       "startYear": 2051,
-      "endYear": 3000
+      "endYear": 3000,
+      "sky": "#2b2350",
+      "ground": "#3d4a6b"
+    }
+  ],
+  "objects": [
+    {
+      "id": "japanese-building",
+      "label": "日本建築（店舗入口）",
+      "areaId": "skate",
+      "kind": "building",
+      "createdYear": 1900,
+      "disappearedYear": null
+    },
+    {
+      "id": "bridge",
+      "label": "川の橋（開拓入口）",
+      "areaId": "skate",
+      "kind": "bridge",
+      "createdYear": 1950,
+      "disappearedYear": null
+    },
+    {
+      "id": "symbol-tree",
+      "label": "シンボルツリー",
+      "areaId": "skate",
+      "kind": "tree",
+      "createdYear": 1980,
+      "disappearedYear": null
+    },
+    {
+      "id": "mammoth",
+      "label": "マンモス（絶滅動物・代替形状）",
+      "areaId": "kaitaku",
+      "kind": "animal",
+      "createdYear": -3000,
+      "disappearedYear": -2000
+    },
+    {
+      "id": "dodo",
+      "label": "ドードー（絶滅動物・代替形状）",
+      "areaId": "skate",
+      "kind": "animal",
+      "createdYear": 1500,
+      "disappearedYear": 1682
+    },
+    {
+      "id": "future-tower",
+      "label": "未来の塔（代替形状）",
+      "areaId": "skate",
+      "kind": "building",
+      "createdYear": 2100,
+      "disappearedYear": null
+    }
+  ],
+  "chronicle": [
+    {
+      "year": -3000,
+      "label": "到達範囲の下限（紀元前3000年）"
+    },
+    {
+      "year": 1500,
+      "label": "ドードーの生息年代（代替）"
+    },
+    {
+      "year": 1603,
+      "label": "江戸時代の始まり"
+    },
+    {
+      "year": 1868,
+      "label": "近代の始まり"
+    },
+    {
+      "year": 1900,
+      "label": "日本建築の存在開始（開発用暫定値）"
+    },
+    {
+      "year": 1950,
+      "label": "橋の存在開始（開発用暫定値）。それ以前は浅瀬を渡る"
+    },
+    {
+      "year": 1980,
+      "label": "シンボルツリーの作成（開発用暫定値）"
+    },
+    {
+      "year": 2026,
+      "label": "現在"
+    },
+    {
+      "year": 2100,
+      "label": "未来の塔の作成（開発用暫定値）"
     }
   ]
 }

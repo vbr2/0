@@ -214,6 +214,8 @@ export function createApplication(config = {}) {
     remoteCodeLoader,
     areaManager,
     timeMachineService,
+    agingController,
+    encyclopediaManager,
     issueTabReporter,
     analyticsReporter,
     llmChatService,

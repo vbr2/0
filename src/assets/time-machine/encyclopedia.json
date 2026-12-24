@@ -1,17 +1,90 @@
 {
-  "version": "2",
+  "version": "3",
+  "note": "図鑑の形式・索引の定義。記録そのものは端末側で保持しファイル正本へ書き戻さない。定義元はタイムマシン データベース設計書。",
   "entries": [
     {
-      "id": "skate-tree",
+      "id": "symbol-tree",
+      "name": "シンボルツリー",
       "label": "シンボルツリー",
       "areaId": "skate",
-      "eraId": "modern"
+      "position": {
+        "x": 22,
+        "z": -22
+      },
+      "createdYear": 1980,
+      "disappearedYear": null,
+      "creator": "公式（代替形状）",
+      "recordKind": "encountered"
     },
     {
-      "id": "kaitaku-music-ball",
-      "label": "演奏ボール",
+      "id": "mammoth",
+      "name": "マンモス（絶滅動物・代替形状）",
+      "label": "マンモス（絶滅動物・代替形状）",
       "areaId": "kaitaku",
-      "eraId": "modern"
+      "position": {
+        "x": -14,
+        "z": -2
+      },
+      "createdYear": -3000,
+      "disappearedYear": -2000,
+      "creator": "公式（代替形状）",
+      "recordKind": "encountered"
+    },
+    {
+      "id": "dodo",
+      "name": "ドードー（絶滅動物・代替形状）",
+      "label": "ドードー（絶滅動物・代替形状）",
+      "areaId": "skate",
+      "position": {
+        "x": 18,
+        "z": -14
+      },
+      "createdYear": 1500,
+      "disappearedYear": 1682,
+      "creator": "公式（代替形状）",
+      "recordKind": "encountered"
+    },
+    {
+      "id": "music-ball-housing",
+      "name": "ミュージックボール筐体",
+      "label": "ミュージックボール筐体",
+      "areaId": "kaitaku",
+      "position": {
+        "x": 0,
+        "z": 6
+      },
+      "createdYear": 2026,
+      "disappearedYear": null,
+      "creator": "プレイヤー",
+      "recordKind": "created"
+    },
+    {
+      "id": "japanese-building",
+      "name": "日本建築（店舗入口）",
+      "label": "日本建築（店舗入口）",
+      "areaId": "skate",
+      "position": {
+        "x": -27,
+        "z": -20
+      },
+      "createdYear": 1900,
+      "disappearedYear": null,
+      "creator": "公式（代替形状）",
+      "recordKind": "encountered"
+    },
+    {
+      "id": "bridge",
+      "name": "川の橋（開拓入口）",
+      "label": "川の橋（開拓入口）",
+      "areaId": "skate",
+      "position": {
+        "x": 29,
+        "z": -4
+      },
+      "createdYear": 1950,
+      "disappearedYear": null,
+      "creator": "公式（代替形状）",
+      "recordKind": "encountered"
     }
   ]
 }

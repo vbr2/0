@@ -1,0 +1,80 @@
+// 時代投影の純粋関数モジュール（DOM / 描画非依存）
+// [定義元: タイムマシン データベース設計書]
+// すべてのオブジェクトに作成年月日と消滅年月日を記録し、
+// 作成年月日より前（currentEraYear < 作成年月日）は配置せず、
+// 消滅年月日以降（currentEraYear >= 消滅年月日）も配置しない。
+// 絶滅動物は生息年代を作成・消滅の記録として同じ規則で扱い、
+// 出現先はスケートと開拓のみ（店舗の過去には出現させない）。
+// 時代区分・環境色・投影オブジェクトの正本データは
+// src/assets/time-machine/eras.json。本モジュールの既定値はその写しで、
+// テストで一致を確認する。存在開始年などの未決値は開発用暫定値。
+import { clampYear } from './time-travel-rules.js';
+
+export const DEFAULT_ERAS = [
+  { id: 'ancient', label: '古代', startYear: -3000, endYear: 1602, sky: '#87b5c9', ground: '#5d7350' },
+  { id: 'edo', label: '江戸', startYear: 1603, endYear: 1867, sky: '#a8c8dd', ground: '#66795a' },
+  { id: 'modern', label: '現代', startYear: 1868, endYear: 2050, sky: '#16324f', ground: '#2c4a63' },
+  { id: 'future', label: '未来', startYear: 2051, endYear: 3000, sky: '#2b2350', ground: '#3d4a6b' },
+];
+
+// 投影オブジェクト（簡易形状・差し替え可能。生産・サンプル承認は別工程）
+// createdYear / disappearedYear は開発用暫定値（日本建築1900年は
+// src/areas/area-navigation.js の既存暫定値と一致させる）。
+export const DEFAULT_ERA_OBJECTS = [
+  { id: 'japanese-building', label: '日本建築（店舗入口）', areaId: 'skate', kind: 'building', createdYear: 1900, disappearedYear: null },
+  { id: 'bridge', label: '川の橋（開拓入口）', areaId: 'skate', kind: 'bridge', createdYear: 1950, disappearedYear: null },
+  { id: 'symbol-tree', label: 'シンボルツリー', areaId: 'skate', kind: 'tree', createdYear: 1980, disappearedYear: null },
+  { id: 'mammoth', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', kind: 'animal', createdYear: -3000, disappearedYear: -2000 },
+  { id: 'dodo', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', kind: 'animal', createdYear: 1500, disappearedYear: 1682 },
+  { id: 'future-tower', label: '未来の塔（代替形状）', areaId: 'skate', kind: 'building', createdYear: 2100, disappearedYear: null },
+];
+
+// 年表骨格（公式側は時代区分・年表の骨格のみ持つ。開発用暫定値）
+export const DEFAULT_CHRONICLE = [
+  { year: -3000, label: '到達範囲の下限（紀元前3000年）' },
+  { year: 1500, label: 'ドードーの生息年代（代替）' },
+  { year: 1603, label: '江戸時代の始まり' },
+  { year: 1868, label: '近代の始まり' },
+  { year: 1900, label: '日本建築の存在開始（開発用暫定値）' },
+  { year: 1950, label: '橋の存在開始（開発用暫定値）。それ以前は浅瀬を渡る' },
+  { year: 1980, label: 'シンボルツリーの作成（開発用暫定値）' },
+  { year: 2026, label: '現在' },
+  { year: 2100, label: '未来の塔の作成（開発用暫定値）' },
+];
+
+export function eraForYear(year, eras = DEFAULT_ERAS) {
+  const y = clampYear(year);
+  return eras.find((e) => y >= e.startYear && y <= e.endYear) || eras[eras.length - 1];
+}
+
+export function isObjectVisibleAt(obj, year) {
+  const y = clampYear(year);
+  if (obj.createdYear != null && y < obj.createdYear) return false;
+  if (obj.disappearedYear != null && y >= obj.disappearedYear) return false;
+  return true;
+}
+
+// 現在西暦に対する時代投影一式を返す。
+export function projectEra(year, data = {}) {
+  const y = Math.trunc(clampYear(year));
+  const eras = data.eras || DEFAULT_ERAS;
+  const objects = data.objects || DEFAULT_ERA_OBJECTS;
+  const era = eraForYear(y, eras);
+  const visible = objects.filter((o) => isObjectVisibleAt(o, y));
+  const visibleIds = visible.map((o) => o.id);
+  const hasBridge = visibleIds.includes('bridge');
+  return {
+    year: y,
+    eraId: era.id,
+    eraLabel: era.label,
+    sky: era.sky,
+    ground: era.ground,
+    visibleIds,
+    visibleObjects: visible,
+    hasJapaneseBuilding: visibleIds.includes('japanese-building'),
+    hasBridge,
+    // 橋が無い時代は浅瀬を渡って開拓へ入る（全時代入場できる）
+    kaitakuEntrance: hasBridge ? 'bridge' : 'shoal',
+    animals: visible.filter((o) => o.kind === 'animal'),
+  };
+}

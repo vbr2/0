@@ -13,40 +13,40 @@ export function buildHubScenery(THREE) {
         return mat;
     }
 
-    function addBox(w, h, d, x, y, z, color, opts) {
+    function addBox(w, h, d, x, y, z, color, opts, parent = group) {
         const geom = new THREE.BoxGeometry(w, h, d);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addCyl(rt, rb, h, x, y, z, color, opts) {
+    function addCyl(rt, rb, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.CylinderGeometry(rt, rb, h, 16);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addCone(r, h, x, y, z, color, opts) {
+    function addCone(r, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.ConeGeometry(r, h, 16);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addPlane(w, h, x, y, z, color, opts) {
+    function addPlane(w, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.PlaneGeometry(w, h);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
@@ -61,30 +61,32 @@ export function buildHubScenery(THREE) {
     }
 
     // --- 日本建築（店舗所有・入口） ---
-    // リンク北西、中心(-27, 0, -20)
+    // リンク北西、中心(-27, 0, -20)。時代投影で出現・消失する（作成年は開発用暫定値）
+    const buildingGroup = new THREE.Group();
+    group.add(buildingGroup);
     const jpX = -27, jpZ = -20;
     // 白壁 1階
-    addBox(8, 4, 6, jpX, 2, jpZ, 0xEEEEEE);
+    addBox(8, 4, 6, jpX, 2, jpZ, 0xEEEEEE, undefined, buildingGroup);
     // 白壁 2階
-    addBox(7, 3, 5, jpX, 5.5, jpZ, 0xDDDDDD);
+    addBox(7, 3, 5, jpX, 5.5, jpZ, 0xDDDDDD, undefined, buildingGroup);
     // 瓦屋根 (回転Box2枚で三角プリズム代替)
     const roofMat = getMat(0x333333);
     const roof1 = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 3.5), roofMat);
     roof1.position.set(jpX, 7.2, jpZ + 1);
     roof1.rotation.x = 0.4;
-    group.add(roof1);
+    buildingGroup.add(roof1);
     geometries.push(roof1.geometry);
     const roof2 = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 3.5), roofMat);
     roof2.position.set(jpX, 7.2, jpZ - 1);
     roof2.rotation.x = -0.4;
-    group.add(roof2);
+    buildingGroup.add(roof2);
     geometries.push(roof2.geometry);
     // 入口の暗い開口
-    addBox(1.5, 2.2, 0.2, jpX, 1.1, jpZ + 3.05, 0x111111);
+    addBox(1.5, 2.2, 0.2, jpX, 1.1, jpZ + 3.05, 0x111111, undefined, buildingGroup);
     // 暖簾の青い板
-    addBox(1.4, 0.8, 0.1, jpX, 1.8, jpZ + 3.1, 0x2563EB);
+    addBox(1.4, 0.8, 0.1, jpX, 1.8, jpZ + 3.1, 0x2563EB, undefined, buildingGroup);
     // 軒
-    addBox(8.6, 0.3, 1.0, jpX, 4.1, jpZ + 3.3, 0x5C4033);
+    addBox(8.6, 0.3, 1.0, jpX, 4.1, jpZ + 3.3, 0x5C4033, undefined, buildingGroup);
 
     // 入口前案内標識 (-21, -20)
     const signX = -21, signZ = -20;
@@ -94,23 +96,27 @@ export function buildHubScenery(THREE) {
     // --- 川と橋（開拓所有・入口） ---
     // 川: 南北帯 X:26〜32, Z:-30〜+20 の青い平面 (中心X=29, Z=-5, 幅6, 長さ50)
     addPlane(6, 50, 29, 0.02, -5, 0x3B82F6);
-    // 橋: Z=-4で東西に架かる木の橋 (X: 25〜33, 幅2)
+    // 橋: Z=-4で東西に架かる木の橋 (X: 25〜33, 幅2)。時代投影で出現・消失
+    const bridgeGroup = new THREE.Group();
+    group.add(bridgeGroup);
     // 3分割アーチ状 (西側、中央高、東側)
-    addBox(2.6, 0.3, 2, 27, 0.4, -4, 0x8B5A2B);
-    addBox(2.6, 0.5, 2, 29, 0.6, -4, 0x8B5A2B);
-    addBox(2.6, 0.3, 2, 31, 0.4, -4, 0x8B5A2B);
+    addBox(2.6, 0.3, 2, 27, 0.4, -4, 0x8B5A2B, undefined, bridgeGroup);
+    addBox(2.6, 0.5, 2, 29, 0.6, -4, 0x8B5A2B, undefined, bridgeGroup);
+    addBox(2.6, 0.3, 2, 31, 0.4, -4, 0x8B5A2B, undefined, bridgeGroup);
     // 欄干2本
-    addCyl(0.05, 0.05, 0.8, 29, 1.0, -5, 0x5C4033);
-    addCyl(0.05, 0.05, 0.8, 29, 1.0, -3, 0x5C4033);
-    addBox(8, 0.1, 0.1, 29, 1.3, -5, 0x5C4033);
-    addBox(8, 0.1, 0.1, 29, 1.3, -3, 0x5C4033);
+    addCyl(0.05, 0.05, 0.8, 29, 1.0, -5, 0x5C4033, undefined, bridgeGroup);
+    addCyl(0.05, 0.05, 0.8, 29, 1.0, -3, 0x5C4033, undefined, bridgeGroup);
+    addBox(8, 0.1, 0.1, 29, 1.3, -5, 0x5C4033, undefined, bridgeGroup);
+    addBox(8, 0.1, 0.1, 29, 1.3, -3, 0x5C4033, undefined, bridgeGroup);
     // 橋の西端(25, -4)に案内標識
     addCyl(0.1, 0.1, 2.5, 25, 1.25, -4, 0x8B5A2B);
     addBox(1.2, 0.8, 0.1, 25, 2.5, -4, 0xFFFFFF);
-    // 浅瀬 (Z=+6付近に浅い水色帯と飛び石)
-    addPlane(6, 4, 29, 0.03, 6, 0x93C5FD);
+    // 浅瀬 (Z=+6付近に浅い水色帯と飛び石)。橋が無い時代に使う入口
+    const shoalGroup = new THREE.Group();
+    group.add(shoalGroup);
+    addPlane(6, 4, 29, 0.03, 6, 0x93C5FD, undefined, shoalGroup);
     for (let tz = 4; tz <= 8; tz += 1.5) {
-        addCyl(0.4, 0.4, 0.2, 29 + (tz % 2 === 0 ? 0.8 : -0.8), 0.1, tz, 0x9CA3AF);
+        addCyl(0.4, 0.4, 0.2, 29 + (tz % 2 === 0 ? 0.8 : -0.8), 0.1, tz, 0x9CA3AF, undefined, shoalGroup);
     }
 
     // --- 道路とスポーツカー（スケート所有） ---
@@ -126,11 +132,13 @@ export function buildHubScenery(THREE) {
 
     // スポーツカー 駐車位置(16, 0, +24) 東向き
     // 全長4.50m全幅1.85m全高1.25m 車輪径0.65m
-    const carX = 16, carZ = 24;
-    // 車体赤
-    addBox(4.5, 0.7, 1.85, carX, 0.5, carZ, 0xEF4444);
+    const carGroup = new THREE.Group();
+    carGroup.position.set(16, 0, 25.5);
+    group.add(carGroup);
+    // 車体赤（車両ローカル座標。走行で carGroup が道路上を移動する）
+    addBox(4.5, 0.7, 1.85, 0, 0.5, 0, 0xEF4444, undefined, carGroup);
     // キャビン
-    addBox(2.2, 0.55, 1.6, carX - 0.3, 1.05, carZ, 0x111111);
+    addBox(2.2, 0.55, 1.6, -0.3, 1.05, 0, 0x111111, undefined, carGroup);
     // 車輪4個 (径0.65, 幅0.3)
     const wheelOffset = [
         [1.3, 0.95], [1.3, -0.95], [-1.3, 0.95], [-1.3, -0.95]
@@ -140,22 +148,39 @@ export function buildHubScenery(THREE) {
         geometries.push(cylGeom);
         const wMesh = new THREE.Mesh(cylGeom, getMat(0x1F2937));
         wMesh.rotation.z = Math.PI / 2;
-        wMesh.position.set(carX + wx, 0.325, carZ + wz);
-        group.add(wMesh);
+        wMesh.position.set(wx, 0.325, wz);
+        carGroup.add(wMesh);
     });
 
     // --- 巨大クリスマスツリー代替 ---
-    // 北東(22, -22)に円錐3段＋幹
-    // ※未公開モデルの代替である旨コメント
-    const treeX = 22, treeZ = -22;
-    // 幹
-    addCyl(0.6, 0.8, 3, treeX, 1.5, treeZ, 0x5C4033);
-    // 円錐3段 (下、中、上)
-    const treeTrunk1 = addCone(3.5, 3.5, treeX, 3.5, treeZ, 0x15803D);
-    const treeTrunk2 = addCone(2.6, 3.0, treeX, 6.0, treeZ, 0x16A34A);
-    const treeTrunk3 = addCone(1.6, 2.5, treeX, 8.2, treeZ, 0x22C55E);
-
+    // 北東(22, -22)に円錐3段＋幹。※未公開モデルの代替。時代投影・経年で大きさが変わる
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(22, 0, -22);
+    group.add(treeGroup);
+    addCyl(0.6, 0.8, 3, 0, 1.5, 0, 0x5C4033, undefined, treeGroup);
+    const treeTrunk1 = addCone(3.5, 3.5, 0, 3.5, 0, 0x15803D, undefined, treeGroup);
+    const treeTrunk2 = addCone(2.6, 3.0, 0, 6.0, 0, 0x16A34A, undefined, treeGroup);
+    const treeTrunk3 = addCone(1.6, 2.5, 0, 8.2, 0, 0x22C55E, undefined, treeGroup);
     const treeMeshes = [treeTrunk1, treeTrunk2, treeTrunk3];
+
+    // --- 絶滅動物代替（生産・サンプル承認は別工程。簡易形状） ---
+    // ドードー代替 (18, -14): 丸い体＋頭＋くちばし
+    const dodoGroup = new THREE.Group();
+    dodoGroup.position.set(18, 0, -14);
+    group.add(dodoGroup);
+    addCyl(0.55, 0.7, 0.9, 0, 0.55, 0, 0x9CA3AF, undefined, dodoGroup);
+    addCyl(0.28, 0.32, 0.5, 0.35, 1.2, 0, 0xD1D5DB, undefined, dodoGroup);
+    addCone(0.16, 0.55, 0.75, 1.15, 0, 0xF59E0B, undefined, dodoGroup).rotation.z = -Math.PI / 2;
+    dodoGroup.visible = false;
+    // マンモス代替は開拓側の出現のためハブには置かない（図鑑・投影判定のみ）
+
+    // --- 未来の塔代替 (-34, +10) ---
+    const towerGroup = new THREE.Group();
+    towerGroup.position.set(-34, 0, 10);
+    group.add(towerGroup);
+    addCyl(1.6, 2.4, 14, 0, 7, 0, 0xC7D2FE, undefined, towerGroup);
+    addCone(1.8, 3, 0, 15.5, 0, 0x818CF8, undefined, towerGroup);
+    towerGroup.visible = false;
 
     return {
         group,
@@ -168,6 +193,28 @@ export function buildHubScenery(THREE) {
                 m.material.emissive.setHex(emissiveColor);
                 m.material.emissiveIntensity = emissiveIntensity;
             });
+            // 第4段階: 時代投影（作成前・消滅以降は配置しない）と車両移動
+            const proj = state && state.eraProjection;
+            if (proj) {
+                const vis = new Set(proj.visibleIds || []);
+                buildingGroup.visible = vis.has('japanese-building');
+                bridgeGroup.visible = vis.has('bridge');
+                // 橋が無い時代は浅瀬を目立たせる（常時表示だが橋ありでは薄くしない簡易表現）
+                shoalGroup.visible = true;
+                treeGroup.visible = vis.has('symbol-tree');
+                dodoGroup.visible = vis.has('dodo');
+                towerGroup.visible = vis.has('future-tower');
+                const aging = state.treeAging;
+                if (aging && treeGroup.visible) {
+                    const sc = aging.scaleFactor || 1;
+                    treeGroup.scale.set(sc, sc, sc);
+                }
+            }
+            const vehicle = state && state.vehicle;
+            if (vehicle && vehicle.position) {
+                carGroup.position.set(vehicle.position.x, 0, vehicle.position.z);
+                carGroup.rotation.y = vehicle.direction < 0 ? Math.PI : 0;
+            }
         },
         dispose() {
             geometries.forEach(g => g.dispose());
@@ -192,40 +239,40 @@ export function buildKaitakuScenery(THREE) {
         return mat;
     }
 
-    function addBox(w, h, d, x, y, z, color, opts) {
+    function addBox(w, h, d, x, y, z, color, opts, parent = group) {
         const geom = new THREE.BoxGeometry(w, h, d);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addCyl(rt, rb, h, x, y, z, color, opts) {
+    function addCyl(rt, rb, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.CylinderGeometry(rt, rb, h, 16);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addCone(r, h, x, y, z, color, opts) {
+    function addCone(r, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.ConeGeometry(r, h, 16);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addPlane(w, h, x, y, z, color, opts) {
+    function addPlane(w, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.PlaneGeometry(w, h);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
@@ -454,31 +501,31 @@ export function buildShopScenery(THREE) {
         return mat;
     }
 
-    function addBox(w, h, d, x, y, z, color, opts) {
+    function addBox(w, h, d, x, y, z, color, opts, parent = group) {
         const geom = new THREE.BoxGeometry(w, h, d);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addCyl(rt, rb, h, x, y, z, color, opts) {
+    function addCyl(rt, rb, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.CylinderGeometry(rt, rb, h, 16);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 
-    function addPlane(w, h, x, y, z, color, opts) {
+    function addPlane(w, h, x, y, z, color, opts, parent = group) {
         const geom = new THREE.PlaneGeometry(w, h);
         geometries.push(geom);
         const mesh = new THREE.Mesh(geom, getMat(color, opts));
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(x, y, z);
-        group.add(mesh);
+        parent.add(mesh);
         return mesh;
     }
 

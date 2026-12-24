@@ -108,7 +108,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             setPerformanceState: () => ({}),
             setArea: () => {},
             setSceneryState: () => {},
-            setShopMode: () => {}
+            setShopMode: () => {},
+            setEraState: () => {}
         };
     }
 
@@ -476,7 +477,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             }
         }
 
-        hubScenery.update({ treeLit: performance.connected }, dt, elapsedTime);
+        hubScenery.update({ treeLit: performance.connected, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging }, dt, elapsedTime);
         if (currentAreaId === 'kaitaku') kaitakuScenery.update(sceneryState, dt, elapsedTime);
         if (currentAreaId === 'shop') shopScenery.update(sceneryState, dt, elapsedTime);
         renderer.render(scene, camera);
@@ -616,11 +617,20 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         return sceneryState;
     }
     function setShopMode(mode) { shopMode = mode === 'topic' ? 'topic' : 'circulation'; return shopMode; }
+    function setEraState(state = {}) {
+        sceneryState = { ...sceneryState, eraProjection: state.eraProjection, vehicle: state.vehicle, treeAging: state.treeAging };
+        if (currentAreaId === 'skate' && state.eraProjection) {
+            if (state.eraProjection.sky) scene.background.set(state.eraProjection.sky);
+            if (state.eraProjection.ground) groundMat.color.set(state.eraProjection.ground);
+        }
+        return sceneryState;
+    }
 
     return {
         setArea,
         setSceneryState,
         setShopMode,
+        setEraState,
         start,
         dispose,
         resetBodies,

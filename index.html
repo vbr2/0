@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ai-game スケートリンク（本体実装 第3段階）</title>
+  <title>ai-game スケートリンク（本体実装 第4段階）</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 12px; background: #0b1220; color: #f1f5f9; }
@@ -33,17 +33,20 @@
     #qr-canvas { background: #fff; border-radius: 6px; width: 220px; height: 220px; display: none; margin: 6px auto; }
     .big-state { font-size: 14px; font-weight: 700; color: #fde68a; }
     label { font-size: 12px; color: #cbd5e1; }
+    #era-fade { position: fixed; inset: 0; background: #f8fafc; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 50; }
+    select { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px; font-size: 12px; }
   </style>
 </head>
 <body>
+  <div id="era-fade"></div>
   <div class="header-bar">
-    <h1>ai-game スケートリンク（本体実装 第3段階）</h1>
+    <h1>ai-game スケートリンク（本体実装 第4段階）</h1>
     <div class="year-pill">西暦: <span id="year-display">2026</span></div>
   </div>
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東の川の橋から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路とスポーツカーは時代移動用（次段階）。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東の川の橋から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠。開発者確認モードでは確認用に解錠扱い）。</div>
   </div>
 
   <div class="control-row">
@@ -103,6 +106,41 @@
         <button id="btn-exchange">楽器と交換（木材10）</button>
       </div>
       <div class="muted" id="shop-msg">男女アバターは回遊経路P1〜P10（階段2つで2階へ）をリズムで歩きます。話題ボタンでアンカーへ移動します。</div>
+    </div>
+  </div>
+
+
+  <div class="panel-grid">
+    <div class="card">
+      <h2>タイムマシン（スポーツカーで時代移動）</h2>
+      <div class="muted">現在: <span class="big-state" id="tm-year">西暦2026年</span>
+        <span id="tm-era">現代</span></div>
+      <div class="muted" id="tm-unlock">解錠状態を確認中...</div>
+      <div class="muted" id="tm-vehicle">速度 0.0 m/s（滞留帯・西暦は進みません）</div>
+      <div class="row">
+        <button id="btn-car-forward">前進（加速）</button>
+        <button id="btn-car-reverse" class="secondary">後退（減速・逆行）</button>
+        <button id="btn-car-brake" class="secondary">ブレーキ</button>
+        <button id="btn-car-stop" class="secondary">停止</button>
+      </div>
+      <div class="row">
+        <input id="tm-target-year" type="text" inputmode="numeric" placeholder="目標年（例: 1800 / -500 / 2500）" style="flex:1" />
+        <button id="btn-car-target">目標年へ走る</button>
+        <button id="btn-car-home" class="secondary">現在（2026年）へ帰還</button>
+      </div>
+      <div class="muted" id="tm-projection">時代投影: -</div>
+      <div class="muted" id="tm-msg">速度しきい値: 0.5m/s未満は滞留、0.5〜5.0m/s未満は1年/秒、5.0m/s以上は最大50年/秒。到達範囲は紀元前3000年〜西暦3000年。</div>
+    </div>
+    <div class="card">
+      <h2>図鑑・年表（端末内のみ・同期対象外）</h2>
+      <div class="row">
+        <select id="enc-area"><option value="">場所: すべて</option><option value="skate">スケート</option><option value="kaitaku">開拓</option><option value="shop">店舗</option></select>
+        <select id="enc-era"><option value="">時代: すべて</option><option value="ancient">古代</option><option value="edo">江戸</option><option value="modern">現代</option><option value="future">未来</option></select>
+        <select id="enc-kind"><option value="">別: すべて</option><option value="encountered">出会った</option><option value="created">作成した</option></select>
+        <button id="btn-enc-search" class="secondary">検索</button>
+      </div>
+      <pre id="enc-list">まだ登録がありません。時代を移動して絶滅動物などに出会うと登録されます。</pre>
+      <div class="muted" id="chronicle-list"></div>
     </div>
   </div>
 
@@ -193,7 +231,8 @@
       <div class="card">
         <h2>タイムマシン（西暦操作）</h2>
         <div class="muted">現在西暦: <strong id="year-label">2026</strong></div>
-        <input id="year-slider" type="range" min="1868" max="2100" value="2026" />
+        <input id="year-slider" type="range" min="-3000" max="3000" value="2026" />
+        <div class="muted">スライダーは目標年の指定のみ（時代変更はスポーツカー走行で行います）</div>
         <div class="muted">モデル経年段階（skate-tree / 1980年作成）: <strong id="aging-label">weathered</strong></div>
         <div style="margin-top:8px;">
           <button id="btn-issue" class="secondary">テスト課題記録</button>
@@ -214,6 +253,8 @@
     import { judgeAcousticZone, getZoneParams } from './src/audio/acoustic-zones.js';
     import { pitchBandForMidi, cc11Stage } from './src/engine/input-midi-manager.js';
     import { judgeEntrance } from './src/areas/area-navigation.js';
+    import { projectEra, DEFAULT_CHRONICLE } from './src/time-machine/era-projector.js';
+    import { formatYear } from './src/time-machine/time-travel-rules.js';
 
     const app = window.__AI_GAME__;
     const canvas = document.getElementById('stage');
@@ -566,7 +607,7 @@
     }
     function render() {
       const year = app.timeMachineService.getCurrentYear();
-      document.getElementById('year-display').textContent = String(year);
+      document.getElementById('year-display').textContent = formatYear(year);
       document.getElementById('year-label').textContent = String(year);
       const slider = document.getElementById('year-slider');
       if (document.activeElement !== slider) slider.value = String(year);
@@ -586,8 +627,7 @@
     document.getElementById('btn-kaitaku').onclick = () => { app.gameEngine.switchArea('kaitaku'); render(); };
     document.getElementById('btn-shop').onclick = () => { app.gameEngine.switchArea('shop'); render(); };
     document.getElementById('year-slider').oninput = (ev) => {
-      app.timeMachineService.setCurrentYear(Number(ev.target.value));
-      render();
+      document.getElementById('tm-target-year').value = ev.target.value;
     };
     document.getElementById('btn-issue').onclick = () => {
       app.issueTabReporter.reportIssue({ area_id: app.gameEngine.getSystemStatus().currentAreaId || 'skate', error_code: 'UI_TEST', message: 'manual check' });
@@ -683,7 +723,12 @@
     };
     document.getElementById('btn-musicball').onclick = () => {
       const res = app.musicBallAttraction.buildWithWood(app.kaitakuArea);
-      if (res.success) musicBallBuilt += 1;
+      if (res.success) {
+        musicBallBuilt += 1;
+        app.encyclopediaManager.registerEntry('music-ball-housing',
+          { recordKind: 'created', year: tm.getCurrentYear(), areaId: 'kaitaku', creator: 'プレイヤー' });
+        refreshEncyclopedia();
+      }
       document.getElementById('kaitaku-msg').textContent = res.success
         ? `ミュージックボール筐体を作成しました（木材20消費、残り${res.remainingWood}）。`
         : (res.message || '筐体を作成できません。');
@@ -715,6 +760,115 @@
         : (res.message || '交換できません。');
       refreshAreaUi();
     };
+
+    // ---- 第4段階: タイムマシン・時代投影・図鑑 ----
+    const tm = app.timeMachineService;
+    let carThrottle = 0;
+    let carBrake = false;
+    const encounteredIds = new Set();
+    function refreshUnlock() {
+      const devMode = document.getElementById('dev-entry').checked;
+      const llmReady = Boolean(app.llmChatService.getState().unlocked);
+      tm.setUnlockState({ llmReady, devMode });
+      const u = tm.getUnlockState();
+      document.getElementById('tm-unlock').textContent = u.unlocked
+        ? '解錠済み（LLMセットアップ完了）'
+        : (u.devUnlocked
+          ? '未解錠（LLMセットアップ未完了）。開発者確認モードのため確認用に解錠扱いです'
+          : '未解錠（LLMセットアップ完了で解錠。現在への帰還は止めません）');
+    }
+    function refreshEncyclopedia() {
+      const filter = {
+        areaId: document.getElementById('enc-area').value || undefined,
+        eraId: document.getElementById('enc-era').value || undefined,
+        recordKind: document.getElementById('enc-kind').value || undefined,
+      };
+      const rows = app.encyclopediaManager.listEntries(filter);
+      document.getElementById('enc-list').textContent = rows.length
+        ? rows.map((e) => `${e.name}｜${e.recordKind === 'created' ? '作成した' : '出会った'}｜${e.areaId || '-'}｜作成・生息 ${formatYear(e.createdYear ?? 2026)}${e.disappearedYear ? '〜' + formatYear(e.disappearedYear) : ''}｜作成した人: ${e.creator}`).join('\n')
+        : '該当する登録がありません。';
+      app.indexedDbStore.set('timemachine_state', 'encyclopedia', app.encyclopediaManager.serialize()).catch(() => {});
+    }
+    function refreshEra() {
+      refreshUnlock();
+      const year = tm.getCurrentYear();
+      const proj = projectEra(year);
+      const treeAging = app.agingController.evaluateVisualAging(
+        { createdYear: 1980, kind: 'tree' }, year);
+      stage.setEraState({ eraProjection: proj, vehicle: tm.getVehicleState(), treeAging });
+      document.getElementById('tm-year').textContent = formatYear(year);
+      document.getElementById('tm-era').textContent = proj.eraLabel;
+      document.getElementById('year-display').textContent = formatYear(year);
+      const entranceLabel = proj.kaitakuEntrance === 'bridge' ? '橋' : '浅瀬（橋が無い時代）';
+      const animalLabel = proj.animals.length ? proj.animals.map((a) => a.label).join('、') : 'なし';
+      document.getElementById('tm-projection').textContent =
+        `時代投影: 日本建築 ${proj.hasJapaneseBuilding ? 'あり' : 'なし（店舗入場停止）'} / 開拓入口 ${entranceLabel} / ツリー ${proj.visibleIds.includes('symbol-tree') ? 'あり（経年 ' + treeAging.stage + '）' : 'なし'} / 絶滅動物 ${animalLabel}`;
+      // 出会った動物・建物を図鑑へ登録（端末内のみ）
+      for (const obj of proj.visibleObjects) {
+        if (!encounteredIds.has(obj.id)) {
+          encounteredIds.add(obj.id);
+          app.encyclopediaManager.registerEntry(obj.id, { recordKind: 'encountered', year, areaId: obj.areaId });
+        }
+      }
+      refreshEncyclopedia();
+    }
+    function refreshVehicleUi() {
+      const v = tm.getVehicleState();
+      const bandLabel = { dwell: '滞留帯・西暦は進みません', slow: '緩速帯・1年/秒', high: '高速帯' }[v.speedBand];
+      document.getElementById('tm-vehicle').textContent =
+        `速度 ${v.speedMps.toFixed(1)} m/s（${bandLabel} / 西暦進行 ${v.yearRate.toFixed(1)} 年/秒）位置 x=${v.position.x.toFixed(0)}` +
+        (v.targetYear != null ? ` / 目標 ${formatYear(v.targetYear)} へ走行中` : '');
+      if (v.message) document.getElementById('tm-msg').textContent = v.message;
+      const fade = document.getElementById('era-fade');
+      fade.style.opacity = v.fadeRemainingSec > 0 ? String(Math.min(0.85, v.fadeRemainingSec / v.fadeSec)) : '0';
+      stage.setEraState({ eraProjection: projectEra(tm.getCurrentYear()), vehicle: v,
+        treeAging: app.agingController.evaluateVisualAging({ createdYear: 1980, kind: 'tree' }, tm.getCurrentYear()) });
+    }
+    setInterval(() => {
+      const before = tm.getCurrentYear();
+      tm.updateLocalVehicle({ throttle: carThrottle, brake: carBrake }, 0.1);
+      if (carThrottle !== 0 || carBrake || tm.getVehicleState().targetYear != null
+          || tm.getVehicleState().fadeRemainingSec > 0 || Math.abs(tm.getVehicleState().speedMps) > 0) {
+        refreshVehicleUi();
+        if (tm.getCurrentYear() !== before) { refreshEra(); render(); }
+      }
+    }, 100);
+    document.getElementById('btn-car-forward').onclick = () => { carThrottle = 1; carBrake = false; refreshUnlock(); };
+    document.getElementById('btn-car-reverse').onclick = () => { carThrottle = -1; carBrake = false; refreshUnlock(); };
+    document.getElementById('btn-car-brake').onclick = () => { carThrottle = 0; carBrake = true; };
+    document.getElementById('btn-car-stop').onclick = () => { carThrottle = 0; carBrake = false; tm.updateLocalVehicle({ brake: true }, 0.1); refreshVehicleUi(); };
+    document.getElementById('btn-car-target').onclick = () => {
+      refreshUnlock();
+      const raw = document.getElementById('tm-target-year').value.trim();
+      const target = Number(raw);
+      if (!raw || !Number.isFinite(target)) {
+        document.getElementById('tm-msg').textContent = '目標年を数値で入力してください（紀元前は負数。例: -500）。';
+        return;
+      }
+      const res = tm.setTargetYear(target);
+      document.getElementById('tm-msg').textContent = res.ok
+        ? `${formatYear(res.targetYear)} へ走ります。到着時に減速停止し、0.6秒フェードで時代が切り替わります。`
+        : res.message;
+      carThrottle = 0; carBrake = false;
+    };
+    document.getElementById('btn-car-home').onclick = () => {
+      tm.returnToPresent();
+      document.getElementById('tm-msg').textContent = '現在（2026年）へ帰還します（解錠状態によらず止めません）。';
+      carThrottle = 0; carBrake = false;
+    };
+    document.getElementById('btn-enc-search').onclick = refreshEncyclopedia;
+    document.getElementById('dev-entry').addEventListener('change', refreshEra);
+    document.getElementById('chronicle-list').textContent =
+      '年表骨格: ' + DEFAULT_CHRONICLE.map((c) => `${formatYear(c.year)} ${c.label}`).join(' / ');
+    tm.onYearChange(() => { refreshEra(); });
+    (async () => {
+      try {
+        const saved = await app.indexedDbStore.get('timemachine_state', 'encyclopedia');
+        if (saved) { app.encyclopediaManager.restore(saved); saved.forEach((r) => encounteredIds.add(r.id)); }
+      } catch (e) { /* 保存が無ければ初期状態 */ }
+      refreshEra();
+      refreshVehicleUi();
+    })();
     restoreProgress();
     refreshAreaUi();
     render();
