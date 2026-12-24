@@ -17,6 +17,7 @@ export const DEFAULT_ENCYCLOPEDIA_ENTRIES = [
   { id: 'japanese-building', name: '日本建築（店舗入口）', label: '日本建築（店舗入口）', areaId: 'skate', position: { x: -27, z: -14 }, createdYear: 1900, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
   { id: 'shimanami-strait', name: 'しまなみ海道モデル 海峡・島', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', position: { x: 91, z: 24 }, createdYear: null, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
   { id: 'bridge', name: 'しまなみ海道モデル 連続橋（開拓入口）', label: 'しまなみ海道モデル 連続橋（開拓入口）', areaId: 'skate', position: { x: 91, z: 24 }, createdYear: 1999, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
+  { id: 'skate-road', name: '道路（全区間歩道）', label: '道路（全区間歩道）', areaId: 'skate', position: { x: 86, z: 24 }, createdYear: 1960, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
 ];
 
 export class EncyclopediaManager {

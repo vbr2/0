@@ -1,5 +1,6 @@
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
-import { buildShimanami, EAST_APPROACH_ROAD, WEST_APPROACH_RAMP, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
+import { buildShimanami, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
+import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
@@ -100,65 +101,18 @@ export function buildHubScenery(THREE) {
     // 橋西端(16, +24)脇に案内標識（開拓入口）
     addCyl(0.1, 0.1, 2.5, 16, 1.25, 20, 0x8B5A2B);
     addBox(1.2, 0.8, 0.1, 16, 2.5, 20, 0xFFFFFF);
-    // 取付勾配: 橋面Y=3.00mと地面道路Y=0の段差3.00mを30.0mで緩和（勾配10%）。
-    // 西側X=-14〜16、東側X=166〜196（設計書01 AC-S03）。橋と同時に存在し、
-    // 橋なし時代は西側の地面道路がX=16まで平坦に延びる。
-    function addRamp(ramp, parent) {
-        const dx = ramp.xMax - ramp.xMin;
-        const dy = ramp.yMax - ramp.yMin;
-        const slopeLen = Math.hypot(dx, dy);
-        const angle = Math.atan2(dy, dx);
-        const cx = (ramp.xMin + ramp.xMax) / 2;
-        const cy = (ramp.yMin + ramp.yMax) / 2;
-        // 盛土（くさび形プリズム）: 路面下を地面まで埋める
-        const hw = ramp.width / 2 + 1.2; // 法面の張り出し
-        const v = [
-            [ramp.xMin, 0, ramp.centerZ - hw], [ramp.xMin, 0, ramp.centerZ + hw],
-            [ramp.xMax, 0, ramp.centerZ - hw], [ramp.xMax, 0, ramp.centerZ + hw],
-            [ramp.xMin, ramp.yMin, ramp.centerZ - ramp.width / 2], [ramp.xMin, ramp.yMin, ramp.centerZ + ramp.width / 2],
-            [ramp.xMax, ramp.yMax, ramp.centerZ - ramp.width / 2], [ramp.xMax, ramp.yMax, ramp.centerZ + ramp.width / 2],
-        ];
-        const faces = [
-            [0, 2, 6, 4], [1, 5, 7, 3], // 法面（南北）
-            [4, 6, 7, 5], // 上面（路面下）
-            [0, 4, 5, 1], [2, 3, 7, 6], // 端面
-        ];
-        const pos = [];
-        for (const f of faces) {
-            for (const i of [f[0], f[1], f[2], f[0], f[2], f[3]]) pos.push(...v[i]);
-        }
-        const embGeom = new THREE.BufferGeometry();
-        embGeom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        embGeom.computeVertexNormals();
-        geometries.push(embGeom);
-        parent.add(new THREE.Mesh(embGeom, getMat(0x5B7A4E)));
-        // 路面スラブ（傾斜板）。上面が勾配線に一致するよう厚さ分下げる
-        const slab = addBox(slopeLen, 0.24, ramp.width, cx, cy - 0.12, ramp.centerZ, 0x4B5563, undefined, parent);
-        slab.rotation.z = angle;
-        // 中央破線（勾配に沿う）
-        for (let t = 1.5; t <= dx - 1.5; t += 3) {
-            const dash = addBox(1.5, 0.03, 0.3,
-                ramp.xMin + t, ramp.yMin + dy * t / dx + 0.015, ramp.centerZ, 0xFFFFFF, undefined, parent);
-            dash.rotation.z = angle;
-        }
-        // 路肩の白線（両縁）
-        for (const side of [-1, 1]) {
-            const edge = addBox(slopeLen, 0.03, 0.18, cx, cy + 0.015,
-                ramp.centerZ + side * (ramp.width / 2 - 0.25), 0xE8E8E8, undefined, parent);
-            edge.rotation.z = angle;
-        }
-    }
-    const westRampGroup = new THREE.Group();
-    group.add(westRampGroup);
-    addRamp(WEST_APPROACH_RAMP, westRampGroup);
-    const eastApproachGroup = new THREE.Group();
-    group.add(eastApproachGroup);
-    addRamp(EAST_APPROACH_ROAD, eastApproachGroup);
-    // 東端の転回部（X=196）
-    const eastTurn = addCircle(7.5, EAST_APPROACH_ROAD.xMax, 0.03, EAST_APPROACH_ROAD.centerZ, 0x4B5563);
-    eastApproachGroup.add(eastTurn);
-    // 橋なし時代の西側地面道路（X=-14〜12、平坦）。車道は西岸の転回部で
-    // 止まり、海面西端X=26へは徒歩路だけが延びて飛び石へ接続する。
+    // --- 道路（承認済みモデル定義 skate-road、全区間歩道） ---
+    // 両側歩道各3.0m＋緩衝帯各1.0m、全幅14.0m、歩行経路X=-42〜214。
+    // 2026-12-24承認（評点4.0・存在開始年1960年）。橋上歩道は橋モデル側
+    // （1999年）。1960年以前は道路を配置しない。1960〜1998年は西側平坦
+    // 区間のみ表示し、西岸転回部・砂色徒歩路・飛び石へ接続する。
+    // 旧簡易形状（平坦道路・取付勾配の盛土/路面/破線・転回円盤）は
+    // 本物へ差し替え済み。
+    const skateRoad = buildSkateRoad(THREE);
+    group.add(skateRoad.group);
+    // 橋なし時代の西岸接続（車道は転回部で止まり、海面西端へは徒歩路のみ）。
+    // 転回部・徒歩路は道路の有無によらず橋なし時代の徒歩接続として表示し、
+    // 舗装の転回円盤は道路存在時（1960年以降）のみ表示する。
     const westFlatGroup = new THREE.Group();
     group.add(westFlatGroup);
     addPlane(WEST_FLAT_ROAD.xMax - WEST_FLAT_ROAD.xMin, WEST_FLAT_ROAD.width,
@@ -170,23 +124,14 @@ export function buildHubScenery(THREE) {
     const westTurn = addCircle(WEST_FLAT_ROAD.turnaroundRadius, WEST_FLAT_ROAD.turnaroundX,
         0.03, WEST_FLAT_ROAD.centerZ, 0x4B5563);
     westFlatGroup.add(westTurn);
+    westFlatGroup.visible = false;
     // 徒歩路（砂色・幅2.0m）：転回部東端から海面西端の飛び石入口まで
+    const footpathGroup = new THREE.Group();
+    group.add(footpathGroup);
     addPlane(WEST_FLAT_ROAD.footpathXMax - WEST_FLAT_ROAD.footpathXMin, WEST_FLAT_ROAD.footpathWidth,
         (WEST_FLAT_ROAD.footpathXMin + WEST_FLAT_ROAD.footpathXMax) / 2, 0.012,
-        WEST_FLAT_ROAD.centerZ, 0xD9C9A3, undefined, westFlatGroup);
-    westFlatGroup.visible = false;
-
-    // --- 道路とスポーツカー（スケート所有） ---
-    // 南側東西直線 中心線Z=+24、幅6m。地面道路はX=-42〜-14（平坦）で、
-    // 以東は西側取付勾配→連続橋→東側取付勾配→転回部X=196へ接続する。
-    // 旧・X=-42〜+42の平坦道路（海峡上まで延び橋下を通っていた）は廃止。
-    addPlane(28, 6, -28, 0.01, 24, 0x4B5563);
-    // 白い中央破線
-    for (let tx = -39; tx <= -15; tx += 3) {
-        addPlane(1.5, 0.3, tx, 0.035, 24, 0xFFFFFF);
-    }
-    // 西端転回部 半径7.5m円盤 (-42, +24)
-    addCircle(7.5, -42, 0.03, 24, 0x4B5563);
+        WEST_FLAT_ROAD.centerZ, 0xD9C9A3, undefined, footpathGroup);
+    footpathGroup.visible = false;
 
     // スポーツカー 駐車位置(16, 0, +24) 東向き
     // 全長4.50m全幅1.85m全高1.25m 車輪径0.65m
@@ -255,9 +200,11 @@ export function buildHubScenery(THREE) {
                 buildingSignGroup.visible = vis.has('japanese-building');
                 // しまなみ: 橋は1999年以降のみ、それ以前は飛び石68個＋島通過徒歩のみ
                 shimanami.setEraState({ hasBridge: vis.has('bridge') });
-                eastApproachGroup.visible = vis.has('bridge'); // 取付勾配は橋と同時に存在
-                westRampGroup.visible = vis.has('bridge');
-                westFlatGroup.visible = !vis.has('bridge'); // 橋なし時代は平坦な地面道路
+                // 道路: 1960年以降のみ。橋なし時代は西側平坦区間のみ＋
+                // 西岸転回部・砂色徒歩路で飛び石へ接続（車は渡れない）
+                skateRoad.setEraState({ present: vis.has('skate-road'), hasBridge: vis.has('bridge') });
+                westFlatGroup.visible = vis.has('skate-road') && !vis.has('bridge');
+                footpathGroup.visible = !vis.has('bridge');
                 treeGroup.visible = vis.has('symbol-tree');
                 dodoGroup.visible = vis.has('dodo');
                 towerGroup.visible = vis.has('future-tower');
@@ -285,6 +232,14 @@ export function buildHubScenery(THREE) {
                 steppingStoneCount: shimanami.steppingStoneCount,
             };
         },
+        // 検証用: 道路の時代状態・三角形数・西岸接続
+        getRoadState() {
+            return {
+                ...skateRoad.getState(),
+                westFlatVisible: westFlatGroup.visible,
+                footpathVisible: footpathGroup.visible,
+            };
+        },
         // 検証用: 日本建築の時代状態・配置・三角形数
         getJapaneseBuildingState() {
             return japaneseBuilding.getState();
@@ -301,6 +256,7 @@ export function buildHubScenery(THREE) {
         dispose() {
             japaneseBuilding.dispose();
             shimanami.dispose();
+            skateRoad.dispose();
             skateTree.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());

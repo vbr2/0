@@ -19,11 +19,13 @@ export const DEFAULT_ERAS = [
 
 // 投影オブジェクト。しまなみ海道モデルは2026-12-24承認済み（存在開始年1999年）。
 // 日本建築も2026-12-24承認済み（存在開始年1900年、それ以前は店舗入場停止）。
+// 道路（全区間歩道）も2026-12-24承認済み（存在開始年1960年、橋上歩道は1999年）。
 // 海峡・島は常時存在（createdYear: null）。その他の createdYear は開発用暫定値。
 export const DEFAULT_ERA_OBJECTS = [
   { id: 'japanese-building', label: '日本建築（店舗入口）', areaId: 'skate', kind: 'building', createdYear: 1900, disappearedYear: null },
   { id: 'shimanami-strait', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', kind: 'terrain', createdYear: null, disappearedYear: null },
   { id: 'bridge', label: 'しまなみ海道モデル 連続橋（開拓入口）', areaId: 'skate', kind: 'bridge', createdYear: 1999, disappearedYear: null },
+  { id: 'skate-road', label: '道路（全区間歩道）', areaId: 'skate', kind: 'road', createdYear: 1960, disappearedYear: null },
   { id: 'symbol-tree', label: 'シンボルツリー', areaId: 'skate', kind: 'tree', createdYear: 1980, disappearedYear: null },
   { id: 'mammoth', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', kind: 'animal', createdYear: -3000, disappearedYear: -2000 },
   { id: 'dodo', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', kind: 'animal', createdYear: 1500, disappearedYear: 1682 },
@@ -37,6 +39,7 @@ export const DEFAULT_CHRONICLE = [
   { year: 1603, label: '江戸時代の始まり' },
   { year: 1868, label: '近代の始まり' },
   { year: 1900, label: '日本建築の存在開始（2026-12-24承認）' },
+  { year: 1960, label: '道路（全区間歩道）の存在開始（2026-12-24承認）。それ以前は舗装道路なし' },
   { year: 1980, label: 'シンボルツリーの作成（開発用暫定値）' },
   { year: 1999, label: 'しまなみ海道モデル連続橋の存在開始。それ以前は飛び石と島を渡る徒歩のみ' },
   { year: 2026, label: '現在' },
@@ -74,6 +77,7 @@ export function projectEra(year, data = {}) {
     visibleObjects: visible,
     hasJapaneseBuilding: visibleIds.includes('japanese-building'),
     hasBridge,
+    hasRoad: visibleIds.includes('skate-road'),
     // 橋が無い時代は飛び石68個＋島通過の徒歩で開拓へ入る（全時代入場できる）
     kaitakuEntrance: hasBridge ? 'bridge' : 'stepping-stones',
     animals: visible.filter((o) => o.kind === 'animal'),

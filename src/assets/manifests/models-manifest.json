@@ -1,5 +1,5 @@
 {
-  "version": "3",
+  "version": "4",
   "models": [
     {
       "modelId": "skate-tree",
@@ -43,19 +43,19 @@
     },
     {
       "modelId": "kaitaku-shimanami-bridge",
-      "name": "しまなみ海道モデル 連続橋",
+      "name": "しまなみ海道モデル 連続橋（全区間歩道・橋上張り出し）",
       "type": "structure",
       "areaId": "skate",
       "definition": "src/assets/models/kaitaku-shimanami-bridge.json",
-      "triangles": 13416,
+      "triangles": 20064,
       "createdYear": 1999,
-      "version": "2",
+      "version": "3",
       "published": true,
       "approval": {
         "date": "2026-12-24",
         "approver": "Bacon",
         "score": 4.0,
-        "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+        "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
       }
     },
     {
@@ -72,6 +72,23 @@
         "approver": "Bacon",
         "score": 4.0,
         "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+      }
+    },
+    {
+      "modelId": "skate-road",
+      "name": "道路（全区間歩道・南側直線・取付勾配・歩行接続）",
+      "type": "structure",
+      "areaId": "skate",
+      "definition": "src/assets/models/skate-road.json",
+      "triangles": 7392,
+      "createdYear": 1960,
+      "version": "4",
+      "published": true,
+      "approval": {
+        "date": "2026-12-24",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
       }
     }
   ]

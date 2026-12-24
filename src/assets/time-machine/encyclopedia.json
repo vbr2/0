@@ -1,5 +1,5 @@
 {
-  "version": "3",
+  "version": "4",
   "note": "図鑑の形式・索引の定義。記録そのものは端末側で保持しファイル正本へ書き戻さない。定義元はタイムマシン データベース設計書。",
   "entries": [
     {
@@ -96,6 +96,20 @@
         "z": 24
       },
       "createdYear": 1999,
+      "disappearedYear": null,
+      "creator": "公式（承認済みモデル）",
+      "recordKind": "encountered"
+    },
+    {
+      "id": "skate-road",
+      "name": "道路（全区間歩道）",
+      "label": "道路（全区間歩道）",
+      "areaId": "skate",
+      "position": {
+        "x": 86,
+        "z": 24
+      },
+      "createdYear": 1960,
       "disappearedYear": null,
       "creator": "公式（承認済みモデル）",
       "recordKind": "encountered"

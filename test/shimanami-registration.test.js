@@ -22,7 +22,10 @@ test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア
   assert.deepEqual(strait, SHIMANAMI_STRAIT_SPEC);
   for (const def of [bridge, strait]) {
     assert.equal(def.published, true);
-    assert.equal(def.version, '2');
+  }
+  assert.equal(bridge.version, '3'); // 全区間歩道承認で橋上歩道追加
+  assert.equal(strait.version, '2');
+  for (const def of [bridge, strait]) {
     assert.deepEqual(def.position, [91, 0, 24]);
     assert.equal(def.approval.date, '2026-12-24');
     assert.equal(def.approval.score, 4.0);
@@ -32,7 +35,7 @@ test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア
   assert.deepEqual(bridge.bridgeTypes, ['cable-stayed', 'suspension', 'cable-stayed', 'arch', 'suspension']);
   const manifest = readJson('../src/assets/manifests/models-manifest.json');
   const byId = new Map(manifest.models.map((m) => [m.modelId, m]));
-  assert.equal(byId.get('kaitaku-shimanami-bridge').triangles, 13416);
+  assert.equal(byId.get('kaitaku-shimanami-bridge').triangles, 20064);
   assert.equal(byId.get('kaitaku-shimanami-bridge').createdYear, 1999);
   assert.equal(byId.get('kaitaku-shimanami-bridge').published, true);
   assert.equal(byId.get('kaitaku-shimanami-strait').triangles, 16044);
@@ -44,10 +47,10 @@ test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア
 test('しまなみ承認登録: 生成実測（部品・三角形・bbox・飛び石68個・構造ゲート）', () => {
   const bridge = generatePartList(SHIMANAMI_BRIDGE_SPEC);
   const strait = generatePartList(SHIMANAMI_STRAIT_SPEC);
-  assert.equal(bridge.parts.length, 45);
-  assert.equal(bridge.triangles, 13416);
-  assert.deepEqual(bridge.bbox.min, [-76, 0, -3.9]);
-  assert.deepEqual(bridge.bbox.max, [76, 10, 3.9]);
+  assert.equal(bridge.parts.length, 52);
+  assert.equal(bridge.triangles, 20064);
+  assert.deepEqual(bridge.bbox.min, [-76, 0, -7]);
+  assert.deepEqual(bridge.bbox.max, [76, 10, 7]);
   assert.equal(strait.parts.length, 11);
   assert.equal(strait.triangles, 16044);
   assert.equal(strait.parts.find((p) => p.id === 'stepping-stones').instances.length, 68);
@@ -101,7 +104,7 @@ test('しまなみ配置・道路接続: 海峡130m・橋150m・東側取付道�
 test('しまなみ描画: 本物Group生成と橋／飛び石の時代切替', () => {
   const shimanami = buildShimanami(THREE);
   assert.equal(shimanami.steppingStoneCount, 68);
-  assert.equal(shimanami.bridgeGenerated.triangles, 13416);
+  assert.equal(shimanami.bridgeGenerated.triangles, 20064);
   assert.equal(shimanami.straitGenerated.triangles, 16044);
   assert.deepEqual(shimanami.getState(), { hasBridge: true, bridgeVisible: true, steppingStonesVisible: false });
   shimanami.setEraState({ hasBridge: false });
