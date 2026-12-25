@@ -1,5 +1,5 @@
 {
-  "version": "8",
+  "version": "9",
   "models": [
     {
       "modelId": "skate-tree",
@@ -124,6 +124,40 @@
         "score": 4.0,
         "note": "この構成で承認"
       }
+    },
+    {
+      "modelId": "avatar-body-male",
+      "name": "アバター本体 男性（Human Base Meshes・腱駆動）",
+      "type": "character",
+      "areaId": "shop",
+      "definition": "src/assets/models/avatar-body-male.json",
+      "triangles": 9004,
+      "createdYear": null,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認（合わせてアバター本体を登録）"
+      }
+    },
+    {
+      "modelId": "avatar-body-female",
+      "name": "アバター本体 女性（Human Base Meshes・腱駆動）",
+      "type": "character",
+      "areaId": "shop",
+      "definition": "src/assets/models/avatar-body-female.json",
+      "triangles": 9204,
+      "createdYear": null,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認（合わせてアバター本体を登録）"
+      }
     }
   ],
   "motions": [
@@ -215,13 +249,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -240,13 +274,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -265,13 +299,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -290,13 +324,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -315,13 +349,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -340,13 +374,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -365,13 +399,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     },
     {
@@ -390,13 +424,13 @@
       "definition": "src/assets/motions/intent-pose-map.json",
       "loop": false,
       "playAudio": false,
-      "version": "1",
+      "version": "2",
       "published": true,
       "approval": {
         "date": "2026-12-25",
         "approver": "Bacon",
-        "score": 4.0,
-        "note": "茶道七則の男女別動作はこの構成で承認"
+        "score": 3.5,
+        "note": "歌舞伎の所作による男女別動作はこの構成で承認"
       }
     }
   ]

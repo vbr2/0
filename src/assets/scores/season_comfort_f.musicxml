@@ -5,7 +5,7 @@
   <part id="P1">
     <measure number="1">
       <attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-      <direction><sound tempo="60"/></direction>
+      <direction><sound tempo="54"/></direction>
       <note><pitch><step>A</step><octave>3</octave></pitch><duration>8</duration><type>half</type><lyric><text>fire_warm_f</text></lyric></note>
       <note><pitch><step>B</step><octave>3</octave></pitch><duration>8</duration><type>half</type><lyric><text>fire_rub_f</text></lyric></note>
     </measure>

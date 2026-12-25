@@ -78,11 +78,12 @@ test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開�
   assert.ok(areas.areas.every((a) => a.published === false));
 });
 
-// 茶道七則 承認・本登録（2026-12-25 22:07 JST Bacon承認、評点4.0）
+// 茶道七則 承認・本登録（2026-12-25 22:07 JST Bacon承認、評点4.0）→
+// 歌舞伎の所作 承認・本登録（2026-12-25 22:38 JST Bacon承認、評点3.5）で様式差し替え
 import { INTENTS, classifyIntentByRules } from '../src/net/intent-classifier.js';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-const SHICHI = { tea_serve: [2, 72, 66], charcoal_place: [2, 60, 66], season_comfort: [2, 96, 60], flower_arrange: [2, 72, 66], early_ready: [2, 72, 120], umbrella_ready: [2, 72, 72], guest_care: [2, 66, 60], wave: [1, 96, 96] };
-test('AC-T9 茶道七則本登録：楽譜16件・ポーズ41件・分類器置換・マニフェスト・全エリア未公開', () => {
+const SHICHI = { tea_serve: [2, 60, 60], charcoal_place: [2, 54, 60], season_comfort: [2, 84, 54], flower_arrange: [2, 60, 60], early_ready: [2, 66, 96], umbrella_ready: [2, 60, 66], guest_care: [2, 54, 54], wave: [1, 84, 84] }; // 歌舞伎所作版テンポ（見得の間）
+test('AC-KB5 歌舞伎所作本登録：楽譜16件・ポーズ44件・分類器不変・マニフェスト・全エリア未公開', () => {
   assert.deepEqual(INTENTS, ['tea_serve', 'charcoal_place', 'season_comfort', 'flower_arrange', 'early_ready', 'umbrella_ready', 'guest_care']);
   assert.equal(classifyIntentByRules('茶は服のよきように点てます。'), 'tea_serve');
   assert.equal(classifyIntentByRules('炭は湯の沸くようにいたします。'), 'charcoal_place');
@@ -105,23 +106,23 @@ test('AC-T9 茶道七則本登録：楽譜16件・ポーズ41件・分類器置�
     }
   }
   const shichiPoses = Object.entries(defs.poses).filter(([n]) => n.endsWith('_m') || n.endsWith('_f'));
-  assert.equal(shichiPoses.length, 41);
+  assert.equal(shichiPoses.length, 44); // 歌舞伎所作版（見得ポーズ追加）
   for (const [name, p] of shichiPoses) {
     assert.equal(p.skeletal.length, 16, name); assert.equal(p.expressions.length, 12, name); assert.equal(p.eyeLook.length, 4, name);
     for (const v of [...p.skeletal, ...p.expressions, ...p.eyeLook]) assert.ok(v >= 0 && v <= 1, name);
   }
   for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(defs.intents[old], undefined, old);
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.version, '8');
+  assert.equal(man.version, '9'); // 歌舞伎所作・アバター本体登録で8→9
   assert.equal(man.motions.length, 12); // スケート4件＋七則・wave 8件
   for (const id of Object.keys(SHICHI)) {
     const m = man.motions.find((x) => x.intentId === id);
-    assert.ok(m && m.published === true && m.approval.score === 4.0, id);
+    assert.ok(m && m.published === true && m.approval.score === 3.5, id);
   }
   const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
   assert.ok(areas.areas.every((a) => a.published === false));
 });
-test('AC-T9 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
+test('AC-KB5 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
   for (const [variant, suffix] of [['male', 'm'], ['female', 'f']]) {
     for (const id of Object.keys(SHICHI)) {
       const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);

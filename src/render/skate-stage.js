@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three/three.module.min.js';
 import { buildHubScenery, buildKaitakuScenery, buildShopScenery } from './area-scenery.js';
 import { SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { TOPIC_ANCHORS } from '../areas/circulation-walker.js';
+import { loadAvatarBodies, applyAvatarPose } from './avatar-body-model.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
 // では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
@@ -110,7 +111,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             setArea: () => {},
             setSceneryState: () => {},
             setShopMode: () => {},
-            setEraState: () => {}
+            setEraState: () => {},
+            setAvatarPose: () => false
         };
     }
 
@@ -245,9 +247,25 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     }
 
     avatars = [
-        { mesh: createAvatar(0xff4500), phaseOffset: 0.0 },     // 赤系
-        { mesh: createAvatar(0x1e90ff), phaseOffset: 0.22 }    // 青系
+        { mesh: createAvatar(0xff4500), phaseOffset: 0.0, variant: 'male' },     // 男性（立役）
+        { mesh: createAvatar(0x1e90ff), phaseOffset: 0.22, variant: 'female' }   // 女性（女形）
     ];
+    // アバター本体（Human Base Meshes男女・腱駆動、本登録済み）を取得できたら
+    // 簡易アバター（カプセル＋球）から差し替える。取得失敗時は簡易表示を維持。
+    let avatarPoses = {};
+    let avatarBodyLoaded = false;
+    loadAvatarBodies(THREE).then((loaded) => {
+        if (!loaded) return;
+        avatarPoses = loaded.poses || {};
+        for (const avatar of avatars) {
+            const body = loaded[avatar.variant];
+            if (!body) continue;
+            avatar.mesh.clear();
+            avatar.mesh.add(body);
+            avatar.body = body;
+        }
+        avatarBodyLoaded = true;
+    }).catch(() => {});
 
     // 物理物体作成 (球3個・箱2個)
     const physicsObjectsConfig = [
@@ -610,7 +628,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
             tree: hubScenery.getTreeState(),
-            currentAreaId, shopMode, topicTarget
+            currentAreaId, shopMode, topicTarget, avatarBodyLoaded
         };
     }
 
@@ -651,7 +669,16 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         return sceneryState;
     }
 
+    // 腱行列ポーズ（ポーズ名またはポーズ定義）を男女アバター本体へ適用する
+    function setAvatarPose(variant, poseNameOrPose) {
+        const avatar = avatars.find((a) => a.variant === variant);
+        const pose = typeof poseNameOrPose === 'string' ? avatarPoses[poseNameOrPose] : poseNameOrPose;
+        if (!avatar?.body || !pose) return false;
+        return applyAvatarPose(avatar.body, pose);
+    }
+
     return {
+        setAvatarPose,
         setArea,
         setSceneryState,
         setShopMode,
