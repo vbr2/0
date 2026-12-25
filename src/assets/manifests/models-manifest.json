@@ -1,5 +1,5 @@
 {
-  "version": "6",
+  "version": "7",
   "models": [
     {
       "modelId": "skate-tree",
@@ -116,6 +116,80 @@
       "definition": "src/assets/models/shop-interior.json",
       "triangles": 15692,
       "createdYear": 1900,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認"
+      }
+    }
+  ],
+  "motions": [
+    {
+      "intentId": "glide_deep",
+      "name": "低重心グライド",
+      "type": "motion",
+      "areaId": "skate",
+      "score": "src/assets/scores/glide_deep.musicxml",
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": true,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認"
+      }
+    },
+    {
+      "intentId": "ice_dance_step",
+      "name": "ワルツ型ステップ",
+      "type": "motion",
+      "areaId": "skate",
+      "score": "src/assets/scores/ice_dance_step.musicxml",
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": true,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認"
+      }
+    },
+    {
+      "intentId": "spin_high",
+      "name": "スピン加速・保持・減速",
+      "type": "motion",
+      "areaId": "skate",
+      "score": "src/assets/scores/spin_high.musicxml",
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": true,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認"
+      }
+    },
+    {
+      "intentId": "jump_arc",
+      "name": "助走→滞空→着氷",
+      "type": "motion",
+      "areaId": "skate",
+      "score": "src/assets/scores/jump_arc.musicxml",
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
       "version": "1",
       "published": true,
       "approval": {

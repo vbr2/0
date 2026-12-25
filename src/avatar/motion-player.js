@@ -73,7 +73,52 @@ export class MotionPlayer {
     return true;
   }
 
-  syncToMusicTick(_tickInfo) {}
+  // タイムライン再生: events=[{timeSec,durationSec,midi,poseName,isRest}]
+  playTimeline(intentId, events, options = {}) {
+    if (!Array.isArray(events) || !events.length) return false;
+    this._timeline = { intentId, events, loop: !!options.loop, position: 0, onEnded: options.onEnded || null };
+    this._currentClip = intentId;
+    this._applyTimelineAt(0);
+    return true;
+  }
+  _poseValues(poseName, midi) {
+    const clip = this._defs.poses[poseName] || this._defs.poses.idle_skate || this._defs.poses.idle;
+    if (!clip?.skeletal) return null;
+    const scale = midi == null ? 1.0 : Math.max(0.1, Math.min(2.0, 1.0 + (midi - 60) * 0.05));
+    return clip.skeletal.map((v) => applyScaleToTendonRow(v, scale, false));
+  }
+  _applyTimelineAt(pos) {
+    const tl = this._timeline; if (!tl) return;
+    const evs = tl.events;
+    let cur = evs[0], next = null;
+    for (let i = 0; i < evs.length; i++) {
+      if (pos >= evs[i].timeSec) { cur = evs[i]; next = evs[i + 1] || null; }
+    }
+    const from = this._poseValues(cur.isRest ? 'idle_skate' : cur.poseName, cur.midi);
+    if (!from) return;
+    let values = from;
+    if (next && cur.durationSec > 0) {
+      const t = Math.max(0, Math.min(1, (pos - cur.timeSec) / cur.durationSec));
+      const to = this._poseValues(next.isRest ? 'idle_skate' : next.poseName, next.midi);
+      if (to) values = from.map((v, i) => v + ((to[i] ?? v) - v) * t);
+    }
+    this._tendonMatrix.setMatrix(values);
+  }
+  update(deltaTime) {
+    const tl = this._timeline; if (!tl) return;
+    tl.position += Number(deltaTime || 0);
+    const last = tl.events[tl.events.length - 1];
+    const total = last.timeSec + last.durationSec;
+    if (tl.position >= total) {
+      if (tl.loop) tl.position -= total;
+      else { const cb = tl.onEnded; this._timeline = null; this._currentClip = null; this.playByPoseName('idle_skate'); cb?.(); return; }
+    }
+    this._applyTimelineAt(tl.position);
+  }
+  syncToMusicTick(tickInfo) {
+    if (tickInfo?.poseName) this.playByPoseName(tickInfo.poseName);
+    else if (tickInfo?.isRest) this.playByPoseName('idle_skate');
+  }
 
   stop() {
     if (!this._currentClip) return;
