@@ -1,27 +1,30 @@
+// 茶道七則意図ID（2026-12-25 22:07 JST Bacon承認「茶道七則の男女別動作はこの構成で承認します」評点4.0により本登録）
+// 旧意図ID 7種（bow・apologize・happy・think・work・cheer・bye）はラベルから外しエイリアスなし。waveは分類ラベルに含めず維持のみ。
 export const INTENTS = [
-  'bow',
-  'apologize',
-  'happy',
-  'think',
-  'work',
-  'cheer',
-  'bye'
+  'tea_serve',
+  'charcoal_place',
+  'season_comfort',
+  'flower_arrange',
+  'early_ready',
+  'umbrella_ready',
+  'guest_care'
 ];
 
 const INTENT_SET = new Set(INTENTS);
 
 const RULES = [
-  { intent: 'bow', keywords: ['こんにちは', '初めまして', 'はじめまして', 'よろしく', 'お辞儀'] },
-  { intent: 'apologize', keywords: ['すみません', '申し訳', 'ごめん', '謝罪', '失礼', '許して'] },
-  { intent: 'happy', keywords: ['嬉しい', 'やった', 'ありがとう', '最高', '楽しい', '良かった', '笑', 'w'] },
-  { intent: 'cheer', keywords: ['頑張', 'ファイト', '応援', 'いける', '負けるな', 'エイエイオー'] },
-  { intent: 'bye', keywords: ['さようなら', 'またね', 'バイバイ', '失礼します', 'お疲れ様', '良い一日を'] },
-  { intent: 'work', keywords: ['作業', '進め', 'コード', '実装', '修正', '作成', 'タスク', '実行', '開発'] }
+  { intent: 'tea_serve', keywords: ['お茶', '一服', '点て', '茶碗', '飲みやすい', '服のよき'] },
+  { intent: 'charcoal_place', keywords: ['炭', '湯', '沸く', '釜', '注ぐ'] },
+  { intent: 'season_comfort', keywords: ['夏', '冬', '涼し', '暖か', 'うちわ', '火に当'] },
+  { intent: 'flower_arrange', keywords: ['花', '野', '活け', '生け', '摘'] },
+  { intent: 'early_ready', keywords: ['早め', '刻限', '時計', '急ぐ', '時間'] },
+  { intent: 'umbrella_ready', keywords: ['雨', '傘', '降ら', '雨の用意'] },
+  { intent: 'guest_care', keywords: ['相客', 'お客様', '皆様', 'こんにちは', 'よろしく', '申し訳', 'ありがとう', '感謝'] }
 ];
 
 export function classifyIntentByRules(text) {
   if (!text || typeof text !== 'string') {
-    return 'think';
+    return 'guest_care';
   }
   for (const rule of RULES) {
     for (const kw of rule.keywords) {
@@ -30,79 +33,72 @@ export function classifyIntentByRules(text) {
       }
     }
   }
-  return 'think';
+  return 'guest_care';
 }
 
 const TRAINING_DATA = [
-  { text: 'こんにちは！お辞儀いたします。今日も楽しく対話しましょう。', intent: 'bow' },
-  { text: 'こんにちは。何か話しかけてください。', intent: 'bow' },
-  { text: 'どういたしまして！お役に立てて嬉しいです。', intent: 'happy' },
-  { text: 'さようなら！またいつでもお声がけくださいね。', intent: 'bye' },
-  { text: 'いえいえ、気にしないでくださいね。', intent: 'apologize' },
-  { text: 'セットアップで職人対話モデリングとタイムマシンが使えるようになります。', intent: 'cheer' },
-  { text: 'なるほど、考えてみます。', intent: 'think' },
-  { text: '初めまして、どうぞよろしくお願いします。', intent: 'bow' },
-  { text: '本日はお招きいただきありがとうございます。', intent: 'bow' },
-  { text: '失礼いたします、よろしくお願いいたします。', intent: 'bow' },
-  { text: '新しく担当になりました、よろしくです。', intent: 'bow' },
-  { text: 'お世話になっております、よろしくどうぞ。', intent: 'bow' },
-  { text: '皆様、初めまして。よろしくおねがいします。', intent: 'bow' },
-  { text: 'ご挨拶申し上げます。よろしくどうぞ。', intent: 'bow' },
-  { text: 'おじぎをしながらよろしく挨拶します。', intent: 'bow' },
+  { text: '茶は服のよきように点てます。', intent: 'tea_serve' },
+  { text: 'お茶を一服いかがですか。', intent: 'tea_serve' },
+  { text: '茶碗を温めてお茶を点てます。', intent: 'tea_serve' },
+  { text: '飲みやすい加減でお茶をどうぞ。', intent: 'tea_serve' },
+  { text: '一服のお茶でほっとしましょう。', intent: 'tea_serve' },
+  { text: 'お茶の点て方をご案内します。', intent: 'tea_serve' },
+  { text: '茶碗を持ってお茶を味わってください。', intent: 'tea_serve' },
+  { text: '服のよきように点てたお茶です。', intent: 'tea_serve' },
 
-  { text: '本当に申し訳ありませんでした。', intent: 'apologize' },
-  { text: 'ごめんなさい、私のミスです。', intent: 'apologize' },
-  { text: '深くお詫び申し上げます。', intent: 'apologize' },
-  { text: 'すみませんでした、気をつけます。', intent: 'apologize' },
-  { text: '大変なご迷惑をおかけして申し訳ない。', intent: 'apologize' },
-  { text: '許してください、失敗しました。', intent: 'apologize' },
-  { text: '謝罪いたします、すいません。', intent: 'apologize' },
-  { text: '不手際がありまして、申し訳ございません。', intent: 'apologize' },
+  { text: '炭は湯の沸くように置きます。', intent: 'charcoal_place' },
+  { text: '釜の湯が沸いてきました。', intent: 'charcoal_place' },
+  { text: '炭をくべて火を整えます。', intent: 'charcoal_place' },
+  { text: 'お湯を注いで温めます。', intent: 'charcoal_place' },
+  { text: '湯の沸く音が聞こえます。', intent: 'charcoal_place' },
+  { text: '釜に炭を足しましょう。', intent: 'charcoal_place' },
+  { text: '沸いた湯を注ぎます。', intent: 'charcoal_place' },
+  { text: '炭火で湯を沸かします。', intent: 'charcoal_place' },
 
-  { text: 'やったー！とても嬉しいです！', intent: 'happy' },
-  { text: 'ありがとうございます、最高です！', intent: 'happy' },
-  { text: 'すごく楽しいですね、嬉しいな。', intent: 'happy' },
-  { text: 'うまくいって良かったです、ハッピー！', intent: 'happy' },
-  { text: '感謝します、本当に嬉しいです。', intent: 'happy' },
-  { text: 'わあ、素晴らしい！嬉しい気分です。', intent: 'happy' },
-  { text: '大成功ですね、ありがとう！', intent: 'happy' },
-  { text: '喜びで胸がいっぱいです、楽しい。', intent: 'happy' },
+  { text: '夏は涼しく、冬は暖かにいたします。', intent: 'season_comfort' },
+  { text: 'うちわで涼しい風を送ります。', intent: 'season_comfort' },
+  { text: '冬は暖かくしてお待ちください。', intent: 'season_comfort' },
+  { text: '火に当たって暖まってください。', intent: 'season_comfort' },
+  { text: '夏の涼しさをお楽しみください。', intent: 'season_comfort' },
+  { text: '暖かい部屋でおくつろぎください。', intent: 'season_comfort' },
+  { text: 'うちわをご用意しました。', intent: 'season_comfort' },
+  { text: '冬の寒さに暖かく備えます。', intent: 'season_comfort' },
 
-  { text: 'うーん、どういうことでしょうか。', intent: 'think' },
-  { text: '少し考えてみますね。', intent: 'think' },
-  { model: '構造を検討中...', intent: 'think' },
-  { text: '何が原因なのか思案しています。', intent: 'think' },
-  { text: 'ふむ、なかなか難しい問題ですね。', intent: 'think' },
-  { text: 'ちょっと頭を整理させてください。', intent: 'think' },
-  { text: 'どうすべきか考え込んでいます。', intent: 'think' },
-  { text: '推論中です、少々お待ちを。', intent: 'think' },
+  { text: '花は野にあるように活けます。', intent: 'flower_arrange' },
+  { text: '野の花を摘んできました。', intent: 'flower_arrange' },
+  { text: '花を生けて飾りましょう。', intent: 'flower_arrange' },
+  { text: '摘んだ花を活けてください。', intent: 'flower_arrange' },
+  { text: '野にあるような花の姿です。', intent: 'flower_arrange' },
+  { text: '花入に花を活けます。', intent: 'flower_arrange' },
+  { text: '季節の花を摘みました。', intent: 'flower_arrange' },
+  { text: '花の傾きを整えて活けます。', intent: 'flower_arrange' },
 
-  { text: 'タスクを進めてコードを実装します。', intent: 'work' },
-  { text: '作業を開始してプログラムを書きます。', intent: 'work' },
-  { text: 'バグを修正して機能を開発中です。', intent: 'work' },
-  { text: 'ドキュメントを作成して作業を進めます。', intent: 'work' },
-  { text: 'コードレビューを行って修正します。', intent: 'work' },
-  { text: '現在、システムの実装作業中です。', intent: 'work' },
-  { text: '指示されたタスクを遂行します。', intent: 'work' },
-  { text: 'ファイルを作成してビルドします。', intent: 'work' },
+  { text: '刻限は早めにご用意ください。', intent: 'early_ready' },
+  { text: '時計を見て早めに動きましょう。', intent: 'early_ready' },
+  { text: '時間に余裕を持って急ぎます。', intent: 'early_ready' },
+  { text: '早めの準備が大切です。', intent: 'early_ready' },
+  { text: '刻限まであと少しです。', intent: 'early_ready' },
+  { text: '時計を確認して急いでください。', intent: 'early_ready' },
+  { text: '時間を守って早めにどうぞ。', intent: 'early_ready' },
+  { text: '急ぐときほど早めの支度を。', intent: 'early_ready' },
 
-  { text: 'がんばれ！ファイトですよ！', intent: 'cheer' },
-  { text: '応援しています、負けないで！', intent: 'cheer' },
-  { text: 'きっとうまくいきます、エイエイオー！', intent: 'cheer' },
-  { text: '君ならできる、がんばって！', intent: 'cheer' },
-  { text: 'ファイト一発、応援してるよ。', intent: 'cheer' },
-  { text: '全力でサポート、応援します！', intent: 'cheer' },
-  { text: '負けずに最後まで頑張りましょう。', intent: 'cheer' },
-  { text: 'いけるいける、ファイト！', intent: 'cheer' },
+  { text: '降らずとも雨の用意をいたします。', intent: 'umbrella_ready' },
+  { text: '傘をご用意しました。', intent: 'umbrella_ready' },
+  { text: '雨が降りそうです。', intent: 'umbrella_ready' },
+  { text: '雨の用意をして出かけましょう。', intent: 'umbrella_ready' },
+  { text: '傘を差してお帰りください。', intent: 'umbrella_ready' },
+  { text: '降らなくても傘は持ってください。', intent: 'umbrella_ready' },
+  { text: '雨上がりの庭をご覧ください。', intent: 'umbrella_ready' },
+  { text: '傘立てに傘があります。', intent: 'umbrella_ready' },
 
-  { text: 'それではさようなら、また会いましょう。', intent: 'bye' },
-  { text: 'バイバイ、お疲れ様でした！', intent: 'bye' },
-  { text: 'またお話しできるのを楽しみにしています。', intent: 'bye' },
-  { text: 'そろそろ失礼します、お疲れ様。', intent: 'bye' },
-  { text: '良い一日を、さようなら。', intent: 'bye' },
-  { text: 'お先に失礼します、バイバイ。', intent: 'bye' },
-  { text: 'またね、お疲れ様でした。', intent: 'bye' },
-  { text: 'これで終了します、さようなら。', intent: 'bye' }
+  { text: '相客の皆様、ありがとうございます。', intent: 'guest_care' },
+  { text: 'こんにちは、よろしくお願いします。', intent: 'guest_care' },
+  { text: 'お客様へ心を配ります。', intent: 'guest_care' },
+  { text: '申し訳ありません、ありがとうございます。', intent: 'guest_care' },
+  { text: '皆様に感謝いたします。', intent: 'guest_care' },
+  { text: 'こんにちは。何か話しかけてください。', intent: 'guest_care' },
+  { text: '相客に心せよと申します。', intent: 'guest_care' },
+  { text: 'よろしくどうぞ、ありがとうございます。', intent: 'guest_care' }
 ];
 
 const FEATURE_DIM = 256;
@@ -245,7 +241,7 @@ export function createIntentClassifier(options = {}) {
         if (INTENT_SET.has(intent)) {
           return intent;
         }
-        return 'think';
+        return 'guest_care';
       } catch (e) {
         return classifyIntentByRules(text);
       }

@@ -2,39 +2,46 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
+// 茶道七則意図ID（2026-12-25 22:07 JST Bacon承認により本登録）。旧意図ID 7種はラベルから外しエイリアスなし、既定はguest_care。
+const INTENT_RULES = [
+  { intent: 'tea_serve', keywords: ['お茶', '一服', '点て', '茶碗', '飲みやすい', '服のよき'] },
+  { intent: 'charcoal_place', keywords: ['炭', '湯', '沸く', '釜', '注ぐ'] },
+  { intent: 'season_comfort', keywords: ['夏', '冬', '涼し', '暖か', 'うちわ', '火に当'] },
+  { intent: 'flower_arrange', keywords: ['花', '野', '活け', '生け', '摘'] },
+  { intent: 'early_ready', keywords: ['早め', '刻限', '時計', '急ぐ', '時間'] },
+  { intent: 'umbrella_ready', keywords: ['雨', '傘', '降ら', '雨の用意'] },
+  { intent: 'guest_care', keywords: ['相客', 'お客様', '皆様', 'こんにちは', 'よろしく', '申し訳', 'ありがとう', '感謝'] },
+];
+
 export function classifyIntentByRules(replyText) {
   const text = String(replyText || '');
-  if (/こんにちは|お辞儀|よろしく|はじめまして/.test(text)) return 'bow';
-  if (/ありがとう|感謝|お礼|サンキュー/.test(text)) return 'happy';
-  if (/ごめん|謝罪|申し訳|すまない|許して/.test(text)) return 'apologize';
-  if (/さようなら|バイバイ|またね|お別れ|失礼/.test(text)) return 'bye';
-  if (/助け|使い方|ヘルプ|案内|セットアップ|どうすれば/.test(text)) return 'cheer';
-  if (/考え|思案|どうしよう|悩む|むむ/.test(text)) return 'think';
-  if (/仕事|作業|働く|作る|進め/.test(text)) return 'work';
-  return 'think';
+  for (const rule of INTENT_RULES) {
+    if (rule.keywords.some((kw) => text.includes(kw))) return rule.intent;
+  }
+  return 'guest_care';
 }
 
 export function simpleChatReply(prompt) {
   const p = String(prompt || '');
   if (/こんにちは|はじめまして|お辞儀/.test(p)) {
-    return { reply: 'こんにちは！お辞儀いたします。今日も楽しく対話しましょう。', setupRequested: false, intent: 'bow' };
+    return { reply: 'こんにちは！お辞儀いたします。今日も楽しく対話しましょう。', setupRequested: false, intent: 'guest_care' };
   }
   if (/ありがとう|サンキュー/.test(p)) {
-    return { reply: 'どういたしまして！お役に立てて嬉しいです。', setupRequested: false, intent: 'happy' };
+    return { reply: 'どういたしまして！お役に立てて嬉しいです。', setupRequested: false, intent: 'guest_care' };
   }
   if (/さようなら|バイバイ/.test(p)) {
-    return { reply: 'さようなら！またいつでもお声がけくださいね。', setupRequested: false, intent: 'bye' };
+    return { reply: 'さようなら！またいつでもお声がけくださいね。', setupRequested: false, intent: 'guest_care' };
   }
   if (/ごめん|謝罪|すまない/.test(p)) {
-    return { reply: 'いえいえ、気にしないでくださいね。', setupRequested: false, intent: 'apologize' };
+    return { reply: 'いえいえ、気にしないでくださいね。', setupRequested: false, intent: 'guest_care' };
   }
   if (/セットアップ|LLM|AIを使|職人/.test(p)) {
-    return { reply: 'セットアップで職人対話モデリングとタイムマシンが使えるようになります。下のセットアップ欄からどうぞ。', setupRequested: true, intent: 'cheer' };
+    return { reply: 'セットアップで職人対話モデリングとタイムマシンが使えるようになります。下のセットアップ欄からどうぞ。', setupRequested: true, intent: 'early_ready' };
   }
   if (/助けて|使い方|ヘルプ/.test(p)) {
-    return { reply: 'お手伝いですね。チャットで話しかけたり、MIDI演奏や2端末接続を試したりできます。', setupRequested: false, intent: 'cheer' };
+    return { reply: 'お手伝いですね。チャットで話しかけたり、MIDI演奏や2端末接続を試したりできます。', setupRequested: false, intent: 'guest_care' };
   }
-  return { reply: p.trim() ? `なるほど、「${p.slice(0, 60)}」ですね。考えてみます。` : 'こんにちは。何か話しかけてください。', setupRequested: false, intent: 'think' };
+  return { reply: p.trim() ? `なるほど、「${p.slice(0, 60)}」ですね。考えてみます。` : 'こんにちは。何か話しかけてください。', setupRequested: false, intent: 'guest_care' };
 }
 
 export function classifyApiFailure(status, { userModel } = {}) {
@@ -344,7 +351,7 @@ export class LlmChatService {
         reply: 'wllama未同梱のためローカル方式は使用できません。LLMなしで継続します。',
         notice: 'ローカルLLMは利用できません。',
         setupRequested: false,
-        intent: 'bow',
+        intent: 'guest_care',
       };
     }
 

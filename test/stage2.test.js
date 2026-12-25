@@ -212,11 +212,11 @@ test('LLM: LLMなしで起動し応答、セットアップ導線、意図判定
   assert.equal(svc.getCurrentMode(), 'none');
   const res = await svc.sendPrompt('こんにちは');
   assert.equal(res.mode, 'none');
-  assert.equal(res.intent, 'bow');
+  assert.equal(res.intent, 'guest_care'); // 2026-12-25 茶道七則承認登録で旧bow→guest_care
   const setup = await svc.sendPrompt('セットアップしたい');
   assert.equal(setup.setupRequested, true);
-  assert.equal(classifyIntentByRules('ありがとう、嬉しい'), 'happy');
-  assert.equal(simpleChatReply('さようなら').intent, 'bye');
+  assert.equal(classifyIntentByRules('ありがとう、嬉しい'), 'guest_care'); // 茶道七則: 感謝はguest_care
+  assert.equal(simpleChatReply('さようなら').intent, 'guest_care'); // 茶道七則: 旧byeは廃止し既定guest_care
 });
 
 test('LLM: モード永続化とAPIキー（IndexedDBのみ・自動削除しない）', async () => {
@@ -290,12 +290,12 @@ test('意図分類器: tfjs遅延読み込みで分類し、失敗時は規則�
   globalThis.require = createRequire(import.meta.url);
   const classifier = createIntentClassifier();
   assert.equal(classifier.isTfjsLoaded(), false);
-  assert.equal(await classifier.classify('こんにちは！お辞儀いたします。今日も楽しく対話しましょう。'), 'bow');
+  assert.equal(await classifier.classify('こんにちは！お辞儀いたします。今日も楽しく対話しましょう。'), 'guest_care'); // 茶道七則ラベル
   assert.equal(classifier.isTfjsLoaded(), true);
   classifier.dispose();
 
   const failing = createIntentClassifier({ loader: async () => { throw new Error('no tfjs'); } });
-  assert.equal(await failing.classify('ありがとう、嬉しいです'), 'happy');
+  assert.equal(await failing.classify('ありがとう、嬉しいです'), 'guest_care'); // 茶道七則: 感謝はguest_care
 });
 
 test('同梱ライブラリ（QR・tfjs）のSHA-256一致とwllama段階分け', () => {

@@ -30,7 +30,7 @@ for (const [id, sp] of Object.entries(SPEC)) {
 }
 test('AC-M2 腱値0〜1・16行', () => {
   for (const [name, p] of Object.entries(defs.poses)) {
-    if (name === 'bow' || name === 'idle') continue; // 既存4行ポーズは対象外（店舗7種整備は残工程）
+    // 茶道七則ポーズ41件も骨格16行（旧bow・idle 4行ポーズは2026-12-25七則登録で除去）
     assert.equal(p.skeletal.length, 16, name);
     for (const v of p.skeletal) assert.ok(v >= 0 && v <= 1, name);
   }
@@ -68,12 +68,71 @@ test('AC-M5 未登録の意図IDは再生しない', () => {
 
 test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開維持', () => {
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.motions.length, 4);
-  for (const m of man.motions) {
+  assert.equal(man.motions.length, 12); // 2026-12-25 茶道七則登録でスケート4件＋七則・wave 8件
+  for (const m of man.motions.filter((x) => x.areaId === 'skate')) {
     assert.equal(m.published, true, m.intentId);
     assert.equal(defs.intents[m.intentId].published, true, m.intentId);
     assert.equal(defs.intents[m.intentId].score, m.score, m.intentId);
   }
   const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
   assert.ok(areas.areas.every((a) => a.published === false));
+});
+
+// 茶道七則 承認・本登録（2026-12-25 22:07 JST Bacon承認、評点4.0）
+import { INTENTS, classifyIntentByRules } from '../src/net/intent-classifier.js';
+import { AvatarController } from '../src/avatar/avatar-controller.js';
+const SHICHI = { tea_serve: [2, 72, 66], charcoal_place: [2, 60, 66], season_comfort: [2, 96, 60], flower_arrange: [2, 72, 66], early_ready: [2, 72, 120], umbrella_ready: [2, 72, 72], guest_care: [2, 66, 60], wave: [1, 96, 96] };
+test('AC-T9 茶道七則本登録：楽譜16件・ポーズ41件・分類器置換・マニフェスト・全エリア未公開', () => {
+  assert.deepEqual(INTENTS, ['tea_serve', 'charcoal_place', 'season_comfort', 'flower_arrange', 'early_ready', 'umbrella_ready', 'guest_care']);
+  assert.equal(classifyIntentByRules('茶は服のよきように点てます。'), 'tea_serve');
+  assert.equal(classifyIntentByRules('炭は湯の沸くようにいたします。'), 'charcoal_place');
+  assert.equal(classifyIntentByRules('夏は涼しく、冬は暖かにいたします。'), 'season_comfort');
+  assert.equal(classifyIntentByRules('花は野にあるように活けます。'), 'flower_arrange');
+  assert.equal(classifyIntentByRules('刻限は早めに、時計を見て急ぎます。'), 'early_ready');
+  assert.equal(classifyIntentByRules('降らずとも雨の用意をいたします。'), 'umbrella_ready');
+  assert.equal(classifyIntentByRules('相客の皆様、ありがとうございます。'), 'guest_care');
+  assert.equal(classifyIntentByRules('何でもない文章'), 'guest_care'); // 既定
+  assert.deepEqual(defs.rules.map((r) => r.wording), ['茶は服のよきように点て', '炭は湯の沸くように', '夏は涼しく、冬は暖かに', '花は野にあるように', '刻限は早めに', '降らずとも雨の用意', '相客に心せよ']);
+  for (const [id, [measures, bpmM, bpmF]] of Object.entries(SHICHI)) {
+    assert.equal(defs.intents[id].published, true, id);
+    assert.equal(defs.intents[id].playAudio, false, id);
+    for (const [variant, suffix, bpm] of [['male', 'm', bpmM], ['female', 'f', bpmF]]) {
+      assert.equal(defs.intents[id].variants[variant].score, `src/assets/scores/${id}_${suffix}.musicxml`);
+      const xml = readFileSync(new URL(`../src/assets/scores/${id}_${suffix}.musicxml`, import.meta.url), 'utf8');
+      const meta = parseMusicXmlMeta(xml);
+      assert.equal(meta.measures, measures, id); assert.equal(meta.bpm, bpm, id + variant); assert.equal(meta.repeat, false, id);
+      for (const e of parseMusicXmlTimeline(xml)) assert.ok(defs.poses[e.poseName], e.poseName);
+    }
+  }
+  const shichiPoses = Object.entries(defs.poses).filter(([n]) => n.endsWith('_m') || n.endsWith('_f'));
+  assert.equal(shichiPoses.length, 41);
+  for (const [name, p] of shichiPoses) {
+    assert.equal(p.skeletal.length, 16, name); assert.equal(p.expressions.length, 12, name); assert.equal(p.eyeLook.length, 4, name);
+    for (const v of [...p.skeletal, ...p.expressions, ...p.eyeLook]) assert.ok(v >= 0 && v <= 1, name);
+  }
+  for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(defs.intents[old], undefined, old);
+  const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
+  assert.equal(man.version, '8');
+  assert.equal(man.motions.length, 12); // スケート4件＋七則・wave 8件
+  for (const id of Object.keys(SHICHI)) {
+    const m = man.motions.find((x) => x.intentId === id);
+    assert.ok(m && m.published === true && m.approval.score === 4.0, id);
+  }
+  const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
+  assert.ok(areas.areas.every((a) => a.published === false));
+});
+test('AC-T9 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
+  for (const [variant, suffix] of [['male', 'm'], ['female', 'f']]) {
+    for (const id of Object.keys(SHICHI)) {
+      const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);
+      const ac = new AvatarController(tm, mp, null, 'player', variant);
+      mp.loadMotionDefinitions(defs);
+      assert.equal(mp.playByIntent(id, 1.0, variant), false, '楽譜未読み込みは再生しない');
+      mp.loadScoreXml(id, readFileSync(new URL(`../src/assets/scores/${id}_${suffix}.musicxml`, import.meta.url), 'utf8'), variant);
+      assert.equal(ac.triggerMotion(id), true, `${variant} ${id}`);
+      ac.update(100); assert.equal(mp._currentClip, `idle_${suffix}`, `${variant} ${id}`);
+    }
+    const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm); mp.loadMotionDefinitions(defs);
+    for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(mp.playByIntent(old, 1.0, variant), false, old);
+  }
 });

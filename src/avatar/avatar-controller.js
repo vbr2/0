@@ -2,11 +2,12 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
 export class AvatarController {
-  constructor(tendonMatrix, motionPlayer, eventBus = null, role = 'player') {
+  constructor(tendonMatrix, motionPlayer, eventBus = null, role = 'player', variant = null) {
     this._tendonMatrix = tendonMatrix;
     this._motionPlayer = motionPlayer;
     this._eventBus = eventBus;
     this._role = role;
+    this._variant = variant; // 男女別バリアント（male／female、着物の所作）
     this._position = { x: 0, y: 0, z: 0 };
     this._rotation = { x: 0, y: 0, z: 0 };
     this._lastMotion = null;
@@ -38,7 +39,7 @@ export class AvatarController {
     });
   }
 
-  update(_deltaTime) {}
+  update(deltaTime) { this._motionPlayer.update(deltaTime); }
 
   applyTendonFrame(values) {
     this._tendonMatrix.setMatrix(values);
@@ -46,7 +47,7 @@ export class AvatarController {
 
   triggerMotion(intentOrPoseId) {
     const ok =
-      this._motionPlayer.playByIntent(intentOrPoseId) ||
+      this._motionPlayer.playByIntent(intentOrPoseId, 1.0, this._variant) ||
       this._motionPlayer.playByPoseName(intentOrPoseId);
     if (ok) {
       this._lastMotion = intentOrPoseId;

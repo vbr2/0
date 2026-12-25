@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Motion</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <direction><sound tempo="66"/></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><lyric><text>tea_receive_f</text></lyric></note>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><lyric><text>tea_lift_f</text></lyric></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>half</type><lyric><text>tea_sip_f</text></lyric></note>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>half</type><lyric><text>tea_lower_f</text></lyric></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>half</type><lyric><text>idle_f</text></lyric></note>
+    </measure>
+  </part>
+</score-partwise>

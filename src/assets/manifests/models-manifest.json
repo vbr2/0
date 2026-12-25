@@ -1,5 +1,5 @@
 {
-  "version": "7",
+  "version": "8",
   "models": [
     {
       "modelId": "skate-tree",
@@ -197,6 +197,206 @@
         "approver": "Bacon",
         "score": 4.0,
         "note": "この構成で承認"
+      }
+    },
+    {
+      "intentId": "tea_serve",
+      "name": "茶は服のよきように点て（点てる／飲む）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/tea_serve_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/tea_serve_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "charcoal_place",
+      "name": "炭は湯の沸くように（炭をくべる／お湯を注ぐ）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/charcoal_place_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/charcoal_place_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "season_comfort",
+      "name": "夏は涼しく、冬は暖かに（うちわで仰ぐ／火に当たる）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/season_comfort_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/season_comfort_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "flower_arrange",
+      "name": "花は野にあるように（花を摘む／花を活ける）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/flower_arrange_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/flower_arrange_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "early_ready",
+      "name": "刻限は早めに（時計を見る／急ぐ）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/early_ready_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/early_ready_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "umbrella_ready",
+      "name": "降らずとも雨の用意（雨が止んだ／傘を指す）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/umbrella_ready_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/umbrella_ready_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "guest_care",
+      "name": "相客に心せよ（女性を気遣う／感謝する）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/guest_care_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/guest_care_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
+      }
+    },
+    {
+      "intentId": "wave",
+      "name": "手振り（維持）",
+      "type": "motion",
+      "areaId": "shop",
+      "variants": {
+        "male": {
+          "score": "src/assets/scores/wave_m.musicxml"
+        },
+        "female": {
+          "score": "src/assets/scores/wave_f.musicxml"
+        }
+      },
+      "definition": "src/assets/motions/intent-pose-map.json",
+      "loop": false,
+      "playAudio": false,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "茶道七則の男女別動作はこの構成で承認"
       }
     }
   ]
