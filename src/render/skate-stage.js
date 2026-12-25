@@ -631,7 +631,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         groundMat.color.setHex(areaId === 'shop' ? 0x4a3b2a : 0x2c4a63);
         scene.background.setHex(areaId === 'kaitaku' ? 0x9fd3e8 : areaId === 'shop' ? 0x2a2118 : 0x16324f);
         if (areaId === 'kaitaku') { target.set(0, 0, 6); cameraDistance = 44; cameraAzimuth = 0; cameraElevation = 1.0; }
-        else if (areaId === 'shop') { target.set(0, 1, -4.5); cameraDistance = 16.5; cameraAzimuth = 0; cameraElevation = 0.85; }
+        else if (areaId === 'shop') { target.set(0, 1.2, -8.2); cameraDistance = 30; cameraAzimuth = 0; cameraElevation = 0.85; } // 承認平面（奥行21.00m）が収まる画角
         else { target.set(0, 0, 4); cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 56 : 46; cameraAzimuth = 0; cameraElevation = 1.05; }
         updateCameraPosition();
         return currentAreaId;

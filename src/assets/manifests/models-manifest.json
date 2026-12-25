@@ -1,5 +1,5 @@
 {
-  "version": "5",
+  "version": "6",
   "models": [
     {
       "modelId": "skate-tree",
@@ -32,13 +32,13 @@
       "definition": "src/assets/models/shop-building.json",
       "triangles": 15524,
       "createdYear": 1900,
-      "version": "9",
+      "version": "10",
       "published": true,
       "approval": {
         "date": "2026-12-24",
         "approver": "Bacon",
         "score": 4.0,
-        "note": "この構成で承認（存在開始年1900年案含む）"
+        "note": "この構成で承認（存在開始年1900年案含む）。2026-12-25 店舗内部に合わせ左右反転"
       }
     },
     {
@@ -106,6 +106,23 @@
         "approver": "Bacon",
         "score": 4.5,
         "note": "一体成形方式で承認"
+      }
+    },
+    {
+      "modelId": "shop-interior",
+      "name": "店舗内部（承認平面への差し替え）",
+      "type": "building",
+      "areaId": "shop",
+      "definition": "src/assets/models/shop-interior.json",
+      "triangles": 15692,
+      "createdYear": 1900,
+      "version": "1",
+      "published": true,
+      "approval": {
+        "date": "2026-12-25",
+        "approver": "Bacon",
+        "score": 4.0,
+        "note": "この構成で承認"
       }
     }
   ]

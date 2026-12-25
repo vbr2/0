@@ -2,6 +2,7 @@ import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
 import { buildShimanami, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
+import { buildShopInterior } from './shop-interior-model.js';
 import { buildSportsCar, SPORTS_CAR } from './sports-car-model.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
@@ -80,7 +81,8 @@ export function buildHubScenery(THREE) {
     // ハブ北西、配置(-27, 0, -14)、正面（土間入口）は+Z側でリンク向き。
     // うなぎの寝床型（土間間口10.80m×奥行21.00m、左右中庭、屋内廊下、
     // くの字階段、舞台＋回り舞台、2階ベランダ）。2026-12-24承認
-    // （評点4.0・存在開始年1900年）。1900年以前は配置せず店舗入場停止。
+    // （評点4.0・存在開始年1900年）。2026-12-25 店舗内部承認に合わせ
+    // 左右反転済み（version 10、平面図左側=+X）。1900年以前は配置せず店舗入場停止。
     // 旧仮形状（幅12m・1965年）は本物へ差し替え済み。
     const japaneseBuilding = buildJapaneseBuilding(THREE);
     const buildingGroup = japaneseBuilding.group;
@@ -532,10 +534,18 @@ export function buildKaitakuScenery(THREE) {
 }
 
 export function buildShopScenery(THREE) {
+    // 店舗内部（承認済みモデル定義 shop-interior、2026-12-25 Bacon承認・本登録）
+    // 平面図左側=+X、平面図右側=-X（舞台X=+3.30、右廊下1階X=-3.15、左廊下2階X=+3.15）。
+    // 旧・手組み簡易形状は承認モデル（モデリングエンジン生産、30部品種・
+    // 900インスタンス・15,692三角形）へ差し替え済み。2階床は半透明表示、
+    // 回り舞台は6舞台切替で回転する（shop-interior-model.js）。
+    // 外観・屋根は登録済み日本建築モデル（shop-building、左右反転済み）が担う。
+    // エリアpublishedは未公開維持。
+    const interior = buildShopInterior(THREE);
     const group = new THREE.Group();
+    group.add(interior.group);
     const geometries = [];
     const materials = [];
-
     const matCache = new Map();
     function getMat(color, opts = {}) {
         const key = `${color}_${JSON.stringify(opts)}`;
@@ -545,205 +555,36 @@ export function buildShopScenery(THREE) {
         matCache.set(key, mat);
         return mat;
     }
-
-    function addBox(w, h, d, x, y, z, color, opts, parent = group) {
-        const geom = new THREE.BoxGeometry(w, h, d);
-        geometries.push(geom);
-        const mesh = new THREE.Mesh(geom, getMat(color, opts));
-        mesh.position.set(x, y, z);
-        parent.add(mesh);
-        return mesh;
-    }
-
-    function addCyl(rt, rb, h, x, y, z, color, opts, parent = group) {
-        const geom = new THREE.CylinderGeometry(rt, rb, h, 16);
-        geometries.push(geom);
-        const mesh = new THREE.Mesh(geom, getMat(color, opts));
-        mesh.position.set(x, y, z);
-        parent.add(mesh);
-        return mesh;
-    }
-
-    function addPlane(w, h, x, y, z, color, opts, parent = group) {
-        const geom = new THREE.PlaneGeometry(w, h);
-        geometries.push(geom);
-        const mesh = new THREE.Mesh(geom, getMat(color, opts));
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(x, y, z);
-        parent.add(mesh);
-        return mesh;
-    }
-
-    // --- 床ゾーン色分け ---
-    // 軒先 (Z:+0.9〜+2.4, Y=0, 敷石#6E6D68)
-    addPlane(9, 1.5, 0, 0, 1.65, 0x6E6D68);
-    // 土間 (Z:-2.0〜+0.9, Y=0, #8C7B6B)
-    addPlane(9, 2.9, 0, 0, -0.55, 0x8C7B6B);
-    // 舞台 (Z:-4.5〜-2.0, Y=+0.40, #C89F72)
-    addBox(9, 0.4, 2.5, 0, 0.2, -3.25, 0xC89F72);
-    // 座敷 (Z:-7.2〜-4.5, Y=+0.45, 畳#8B9A6B)
-    addBox(9, 0.45, 2.7, 0, 0.225, -5.85, 0x8B9A6B);
-    // 畳の目地線
-    for (let zx = -3.5; zx <= 3.5; zx += 1.8) {
-        addBox(0.05, 0.46, 2.7, zx, 0.23, -5.85, 0x4E5D3B);
-    }
-    // 1階縁側 (Z:-8.1〜-7.2, Y=+0.35, 木色)
-    addBox(9, 0.35, 0.9, 0, 0.175, -7.65, 0x8B5A2B);
-    // 庭園 (Z:-12.5〜-8.1, Y=0, 苔#6B8E55 ＋ 白砂#E5E0D5の面 ＋ 池#60A5FA円盤 ＋ 石灯籠 ＋ 松)
-    addPlane(9, 4.4, 0, 0.01, -10.3, 0x6B8E55);
-    addPlane(5, 3.0, -2, 0.04, -10.3, 0xE5E0D5);
-    // 池円盤
-    const pondGeom = new THREE.CircleGeometry(1.2, 16);
-    geometries.push(pondGeom);
-    const pond = new THREE.Mesh(pondGeom, getMat(0x60A5FA));
-    pond.rotation.x = -Math.PI / 2;
-    pond.position.set(2.5, 0.045, -10.3);
-    group.add(pond);
-    // 石灯籠簡易
-    addCyl(0.2, 0.3, 0.8, 2.5, 0.4, -9.2, 0x9CA3AF);
-    // 松簡易
-    addCyl(0.15, 0.2, 1.2, -3.5, 0.6, -11.5, 0x5C4033);
-    const pineLeaves = new THREE.ConeGeometry(0.8, 1.5, 8);
-    geometries.push(pineLeaves);
-    const pMesh = new THREE.Mesh(pineLeaves, getMat(0x166534));
-    pMesh.position.set(-3.5, 1.8, -11.5);
-    group.add(pMesh);
-
-    // --- 壁は低く（高さ1.2m程度の腰壁） ---
-    // 東壁 X=+4.5, Z:-7.2〜+0.9
-    addBox(0.2, 1.2, 8.1, 4.5, 0.6, -3.15, 0xD4D4D4);
-    // 西壁 X=-4.5, Z:-7.2〜+0.9
-    addBox(0.2, 1.2, 8.1, -4.5, 0.6, -3.15, 0xD4D4D4);
-    // 奥壁 Z=-7.2, X:-4.5〜+4.5
-    addBox(9, 1.2, 0.2, 0, 0.6, -7.2, 0xD4D4D4);
-
-    // 襖(Z=-4.5、中央開口X:-1.3〜+1.3、#E5DEC9)
-    addBox(2.2, 1.2, 0.1, -3.0, 0.6, -4.5, 0xE5DEC9);
-    addBox(2.2, 1.2, 0.1, 3.0, 0.6, -4.5, 0xE5DEC9);
-    // 黒御簾(舞台西側、#1E1B18)
-    addBox(1.5, 0.8, 1.0, -3.5, 0.8, -3.25, 0x1E1B18);
-    // 床の間(座敷東側、Y=+0.55、掛軸の板)
-    addBox(1.8, 0.9, 0.5, 3.1, 0.85, -6.8, 0xD97706);
-    addBox(0.6, 0.7, 0.05, 3.1, 1.0, -7.0, 0xFFFFFF);
-
-    // --- 回り舞台: 舞台中央(0, -3.25)に直径2.20mの円盤 ---
-    const stageDiskGroup = new THREE.Group();
-    stageDiskGroup.position.set(0, 0.41, -3.25);
-    const diskGeom = new THREE.CylinderGeometry(1.1, 1.1, 0.05, 32);
-    geometries.push(diskGeom);
-    const diskMesh = new THREE.Mesh(diskGeom, getMat(0xB45309));
-    stageDiskGroup.add(diskMesh);
-    // 小さい舞台装置（色の違うキューブ）
-    const setPropGeom = new THREE.BoxGeometry(0.8, 0.8, 0.8);
-    geometries.push(setPropGeom);
-    const setPropMesh = new THREE.Mesh(setPropGeom, getMat(0x3B82F6));
-    setPropMesh.position.set(0, 0.4, 0);
-    stageDiskGroup.add(setPropMesh);
-    group.add(stageDiskGroup);
-
-    // --- 2階: 床版(Z:-7.2〜-2.0、座敷畳床Y=+3.45)半透明(0.55)、柱 ---
-    const floor2Mat = getMat(0x8B9A6B, { transparent: true, opacity: 0.55 });
-    const floor2Geom = new THREE.BoxGeometry(9, 0.1, 5.2);
-    geometries.push(floor2Geom);
-    const floor2 = new THREE.Mesh(floor2Geom, floor2Mat);
-    floor2.position.set(0, 3.45, -4.6);
-    group.add(floor2);
-
-    // 2階縁側
-    const engawa2Mat = getMat(0x8B5A2B, { transparent: true, opacity: 0.55 });
-    const engawa2Geom = new THREE.BoxGeometry(9, 0.1, 0.9);
-    geometries.push(engawa2Geom);
-    const engawa2 = new THREE.Mesh(engawa2Geom, engawa2Mat);
-    engawa2.position.set(0, 3.35, -7.65);
-    group.add(engawa2);
-
-    // 柱を四隅と中間に立てる
-    const pillarPositions = [
-        [-4.4, 1.8, -7.1], [4.4, 1.8, -7.1],
-        [-4.4, 1.8, -2.1], [4.4, 1.8, -2.1],
-        [0, 1.8, -7.1], [0, 1.8, -2.1]
-    ];
-    pillarPositions.forEach(([px, py, pz]) => {
-        addCyl(0.12, 0.12, 3.6, px, py, pz, 0x5C4033);
-    });
-    // ※屋根は付けない（俯瞰確認のため）
-
-    // --- 階段2つ: 東(X+3.95)・西(X-3.95) ---
-    // 下端Z=-2.0/Y=+0.40 から 上端Z=-6.30/Y=+3.40 へ 17段
-    const stairSteps = 17;
-    const zStart = -2.0, zEnd = -6.30;
-    const yStart = 0.40, yEnd = 3.40;
-    for (let i = 0; i < stairSteps; i++) {
-        const t = i / (stairSteps - 1);
-        const sz = zStart + (zEnd - zStart) * t;
-        const sy = yStart + (yEnd - yStart) * t;
-        // 西階段
-        addBox(0.7, 0.1, 0.35, -3.95, sy, sz, 0x8B5A2B);
-        // 東階段
-        addBox(0.7, 0.1, 0.35, 3.95, sy, sz, 0x8B5A2B);
-    }
-
-    // --- 什器 ---
-    // 木工作業台(西壁X=-3.9付近)
-    addBox(1.2, 0.8, 0.8, -3.9, 0.4, -1.0, 0x78350F);
-    // 型紙裁断台(東壁X=+3.9付近)
-    addBox(1.2, 0.8, 1.6, 3.9, 0.4, -1.5, 0x9A3412);
-    // 棚
-    addBox(0.5, 2.0, 1.8, 4.0, 1.0, -5.5, 0x5C4033);
-
-    // 話題アンカー位置に小さい円盤の目印（7対、薄い色）
+    // 話題アンカー目印（7対の中心、承認構成の初期確定値。gardenはベランダ）
+    const anchorOrder = ['craft_wood', 'craft_sew', 'welcome', 'stage', 'zashiki', 'garden', 'idle'];
     const anchorCoords = [
-        [-3.0, 0.02, 1.6],  // 軒先西
-        [3.0, 0.02, 1.6],   // 軒先東
-        [0.0, 0.02, -0.5],  // 土間中央
-        [0.0, 0.42, -3.25], // 舞台中央
-        [0.0, 0.47, -5.85], // 座敷中央
-        [-3.9, 0.85, -1.0], // 作業台西
-        [3.9, 0.85, -1.5]   // 裁断台東
+        [-3.55, 0.02, -1.15], [-3.55, 0.02, -3.35], [0, 0.02, -0.2],
+        [3.3, 0.68, -2.9], [0, 0.37, -8.0], [0, 3.37, -18.3], [0, 0.02, -2.9],
     ];
-    const anchorMeshes = [];
-    anchorCoords.forEach(([ax, ay, az]) => {
+    const anchorMeshes = anchorCoords.map(([ax, ay, az], idx) => {
         const aGeom = new THREE.CircleGeometry(0.3, 16);
         geometries.push(aGeom);
         const aMesh = new THREE.Mesh(aGeom, getMat(0x93C5FD, { transparent: true, opacity: 0.5 }));
         aMesh.rotation.x = -Math.PI / 2;
         aMesh.position.set(ax, ay, az);
         group.add(aMesh);
-        anchorMeshes.push({ mesh: aMesh, baseZ: az, baseX: ax });
+        return { mesh: aMesh, id: anchorOrder[idx] };
     });
-
-    let currentPresetAngle = 0;
-
     return {
         group,
+        interior,
         update(state, dt, elapsed) {
             if (!state) return;
-
-            // 回り舞台回転処理
-            const presetIndex = state.stagePresetIndex || 0;
-            const targetAngle = presetIndex * (Math.PI / 3);
-            // 補間回転
-            currentPresetAngle += (targetAngle - currentPresetAngle) * Math.min(1, dt * 5);
-            if (stageDiskGroup) {
-                stageDiskGroup.rotation.y = currentPresetAngle;
-            }
-
-            // state.topicTarget のアンカー目印を強調（色・大きさ）
-            const targetIdx = state.topicTarget !== undefined ? state.topicTarget : -1;
+            interior.update(state, dt);
+            const target = state.topicTarget;
             anchorMeshes.forEach((item, idx) => {
-                const isTarget = (idx === targetIdx);
-                if (isTarget) {
-                    item.mesh.scale.set(1.5, 1.5, 1.5);
-                    item.mesh.material.color.setHex(0xEF4444);
-                    item.mesh.material.opacity = 0.9;
-                } else {
-                    item.mesh.scale.set(1, 1, 1);
-                    item.mesh.material.color.setHex(0x93C5FD);
-                    item.mesh.material.opacity = 0.5;
-                }
+                const isTarget = (item.id === target) || (idx === target);
+                item.mesh.scale.setScalar(isTarget ? 1.5 : 1);
+                item.mesh.material = getMat(isTarget ? 0xEF4444 : 0x93C5FD, { transparent: true, opacity: isTarget ? 0.9 : 0.5 });
             });
         },
         dispose() {
+            interior.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());
             matCache.clear();

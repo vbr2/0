@@ -84,7 +84,7 @@ test('店舗: 楽器交換は木材10（不足時は交換せず不足分、成�
   assert.equal(shop.getState().instrument, true);
 });
 
-test('店舗: 回り舞台6舞台と話題アンカー7対・回遊経路P1〜P10', () => {
+test('店舗: 回り舞台6舞台と話題アンカー7対・承認一周経路55.40m', () => {
   assert.deepEqual(STAGE_PRESETS.map((s) => s.id),
     ['kabuki', 'kodan_rakugo', 'classical', 'jazz', 'okinawa', 'rock']);
   const shop = new ShopArea();
@@ -97,10 +97,10 @@ test('店舗: 回り舞台6舞台と話題アンカー7対・回遊経路P1〜P1
   }
   assert.equal(ROUTE_POINTS.length, 10);
   const w = new CirculationWalker();
-  assert.ok(Math.abs(w.getState().routeLength - 30.4) < 0.5, `route ${w.getState().routeLength}`);
+  assert.ok(Math.abs(w.getState().routeLength - 55.40) < 1e-9, `route ${w.getState().routeLength}`);
   const p0 = w.positionAt(0);
-  assert.deepEqual([p0.x, p0.z, p0.y], [0, 0.45, 0]);
-  // 2階区間（P5〜P7）では床Yが3.35付近になる
+  assert.deepEqual([p0.x, p0.z, p0.y], [1.65, -4.55, 0.60]); // 左右反転後（平面図左側=+X）
+  // 2階区間（左廊下2階・前廊下）では床Yが3.35になる
   let maxY = 0;
   for (let d = 0; d < w.getState().routeLength; d += 0.2) maxY = Math.max(maxY, w.positionAt(d).y);
   assert.ok(maxY >= 3.35);
@@ -116,13 +116,15 @@ test('回遊リズム: 音符で進み休符で止まり、男女で位相がず
   assert.notDeepEqual([poses.male.x, poses.male.z], [poses.female.x, poses.female.z]);
 });
 
-test('音響ゾーン: 店舗5ゾーンは第6章のZ帯・1階2階共用', () => {
-  const z = (zz, y = 0) => judgeAcousticZone({ areaId: 'shop', position: { x: 0, y, z: zz }, year: 2026 });
-  assert.equal(z(1.5), 'nokisaki');
-  assert.equal(z(0), 'doma');
-  assert.equal(z(-3.25), 'stage');
-  assert.equal(z(-5.6, 3.45), 'zashiki'); // 2階でも同じゾーン
-  assert.equal(z(-7.65, 3.35), 'engawa_garden');
+test('音響ゾーン: 店舗7ゾーンは承認平面の領域判定・1階2階共用', () => {
+  const z = (x, y, zz) => judgeAcousticZone({ areaId: 'shop', position: { x, y, z: zz }, year: 2026 });
+  assert.equal(z(0, 0, 1.65), 'nokisaki');
+  assert.equal(z(0, 0, -0.2), 'doma');
+  assert.equal(z(3.3, 0.66, -2.9), 'stage');
+  assert.equal(z(0, 3.35, -8), 'zashiki'); // 2階でも同じゾーン
+  assert.equal(z(4.5, 0, -8), 'courtyard');
+  assert.equal(z(0, 3.35, -18.3), 'balcony');
+  assert.equal(z(0, 0.35, -18.15), 'engawa_garden');
   assert.equal(judgeAcousticZone({ areaId: 'kaitaku' }), 'kaitaku');
 });
 

@@ -6,6 +6,8 @@ export const ACOUSTIC_ZONE_IDS = [
   'stage',
   'zashiki',
   'engawa_garden',
+  'courtyard',
+  'balcony',
   'kaitaku',
   'skate',
   'shop_past'
@@ -22,7 +24,7 @@ export const DEFAULT_ZONE_PARAMS = {
   delayFb: 0.0,
 };
 
-// 8ゾーン分の特性値
+// 10ゾーン分の特性値（店舗7・計10。courtyard・balconyは店舗内部要件定義書第4章・第20章の初期確定値、2026-12-25承認）
 export const ZONE_PARAMS = {
   nokisaki: {
     dry: 0.9,
@@ -69,6 +71,26 @@ export const ZONE_PARAMS = {
     delayMs: 10,
     delayFb: 0.0,
   },
+  courtyard: {
+    // 中庭: 板塀と壁に囲まれた半屋外。反射は残るが屋根がなく高域は抜ける
+    dry: 0.9,
+    wet: 0.2,
+    lpHz: 16000,
+    hpHz: 30,
+    rt60: 0.7,
+    delayMs: 25,
+    delayFb: 0.1,
+  },
+  balcony: {
+    // ベランダ: 屋根なし開放で日本庭園へ開く。ほぼドライ
+    dry: 0.95,
+    wet: 0.08,
+    lpHz: 19000,
+    hpHz: 25,
+    rt60: 0.45,
+    delayMs: 12,
+    delayFb: 0.02,
+  },
   kaitaku: {
     dry: 0.9,
     wet: 0.1,
@@ -106,21 +128,25 @@ export function judgeAcousticZone({ areaId, position = { x: 0, y: 0, z: 0 }, yea
       return 'shop_past';
     }
 
-    // [店舗詳細第6章に是正]
-    // 1階・2階共用なので y 座標は使わず z 座標帯で判定
-    // nokisaki: z >= 0.9
-    // doma: -2.0 <= z < 0.9
-    // stage: -4.5 <= z < -2.0
-    // zashiki: -7.2 <= z < -4.5
-    // engawa_garden: z < -7.2
+    // [定義元: 店舗内部要件定義書第4章・第20章（承認平面、X・Z・Y領域判定、1階・2階共用）]
+    // balcony: Y>=2.0 かつ Z<-17.70（ベランダ床Y=+3.35）
+    // courtyard: |X|>3.60 かつ -11.00<=Z<-5.00（左右中庭）
+    // nokisaki: Z>=+0.90 / stage: X>+1.20（平面図左側、第13章左右反転） かつ -5.00<=Z<-0.80 かつ Y<2.0
+    // doma: Z>=-5.00 / zashiki: -17.70<=Z<-5.00 / engawa_garden: Z<-17.70（後廊下1階・庭園側）
+    const x = position?.x ?? 0;
+    const y = position?.y ?? 0;
     const z = position?.z ?? 0;
-    if (z >= 0.9) {
+    if (y >= 2.0 && z < -17.70) {
+      return 'balcony';
+    } else if (Math.abs(x) > 3.60 && z >= -11.00 && z < -5.00) {
+      return 'courtyard';
+    } else if (z >= 0.90) {
       return 'nokisaki';
-    } else if (z >= -2.0) {
-      return 'doma';
-    } else if (z >= -4.5) {
+    } else if (x > 1.20 && z >= -5.00 && z < -0.80 && y < 2.0) {
       return 'stage';
-    } else if (z >= -7.2) {
+    } else if (z >= -5.00) {
+      return 'doma';
+    } else if (z >= -17.70) {
       return 'zashiki';
     } else {
       return 'engawa_garden';

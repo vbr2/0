@@ -1,6 +1,6 @@
 {
-  "version": "2",
-  "note": "計8ゾーン・7値（エンジン詳細第10章手順1、店舗詳細第8章）。コード側正本は src/audio/acoustic-zones.js",
+  "version": "3",
+  "note": "計10ゾーン・7値（店舗内部要件定義書第4章。courtyard・balconyは初期確定値）。コード側正本は src/audio/acoustic-zones.js",
   "zones": {
     "nokisaki": {
       "dry": 0.9,
@@ -46,6 +46,24 @@
       "rt60": 0.4,
       "delayMs": 10,
       "delayFb": 0
+    },
+    "courtyard": {
+      "dry": 0.9,
+      "wet": 0.2,
+      "lpHz": 16000,
+      "hpHz": 30,
+      "rt60": 0.7,
+      "delayMs": 25,
+      "delayFb": 0.1
+    },
+    "balcony": {
+      "dry": 0.95,
+      "wet": 0.08,
+      "lpHz": 19000,
+      "hpHz": 25,
+      "rt60": 0.45,
+      "delayMs": 12,
+      "delayFb": 0.02
     },
     "kaitaku": {
       "dry": 0.9,

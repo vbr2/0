@@ -27,20 +27,22 @@ import {
   computeAudioListenerPose,
 } from '../src/render/skate-stage.js';
 
-test('8ゾーン判定（店舗5ゾーンは1階・2階共用）', () => {
-  assert.equal(ACOUSTIC_ZONE_IDS.length, 8);
+test('10ゾーン判定（店舗7ゾーンは1階・2階共用、中庭・ベランダ追加）', () => {
+  assert.equal(ACOUSTIC_ZONE_IDS.length, 10);
   assert.equal(judgeAcousticZone({ areaId: 'skate' }), 'skate');
   assert.equal(judgeAcousticZone({ areaId: 'kaitaku' }), 'kaitaku');
   assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: 8 } }), 'nokisaki');
   assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: 0 } }), 'doma');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: -3 } }), 'stage');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.45, z: -5 } }), 'zashiki');
-  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0, z: -8 } }), 'engawa_garden');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 3.3, y: 0.66, z: -2.9 } }), 'stage');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.35, z: -8 } }), 'zashiki');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 0.35, z: -18.15 } }), 'engawa_garden');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 4.5, y: 0, z: -8 } }), 'courtyard');
+  assert.equal(judgeAcousticZone({ areaId: 'shop', position: { x: 0, y: 3.35, z: -18.3 } }), 'balcony');
   assert.equal(judgeAcousticZone({ areaId: 'shop', year: 1800 }), 'shop_past');
 });
 
-test('ゾーンパラメータは8件×7値、skateはニュートラル既定', () => {
-  assert.equal(Object.keys(ZONE_PARAMS).length, 8);
+test('ゾーンパラメータは10件×7値、skateはニュートラル既定', () => {
+  assert.equal(Object.keys(ZONE_PARAMS).length, 10);
   for (const id of ACOUSTIC_ZONE_IDS) {
     assert.deepEqual(Object.keys(ZONE_PARAMS[id]).sort(),
       ['delayFb', 'delayMs', 'dry', 'hpHz', 'lpHz', 'rt60', 'wet']);
