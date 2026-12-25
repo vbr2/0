@@ -1,0 +1,48 @@
+{
+ "id": "pattern-kimono-houmongi-female",
+ "published": true,
+ "style": "訪問着代表形（淡い色、裾模様の色分け、お太鼓結び）",
+ "pieces": [
+  {
+   "name": "前身頃",
+   "widthM": 0.39,
+   "heightM": 0.62,
+   "wrapBone": "chest/abdomen",
+   "note": "淡い藤色、白の重ね襟"
+  },
+  {
+   "name": "後身頃",
+   "widthM": 0.39,
+   "heightM": 0.62,
+   "wrapBone": "chest/abdomen"
+  },
+  {
+   "name": "袖",
+   "widthM": 0.22,
+   "heightM": 0.72,
+   "wrapBone": "upperArm/forearm",
+   "note": "骨追従のみ、振袖ではない"
+  },
+  {
+   "name": "帯",
+   "widthM": 0.4,
+   "heightM": 0.19,
+   "wrapBone": "pelvis",
+   "note": "お太鼓結び"
+  },
+  {
+   "name": "裾",
+   "widthM": 0.46,
+   "heightM": 0.58,
+   "wrapBone": "pelvis",
+   "note": "裾模様の色分け丸"
+  }
+ ],
+ "version": "1",
+ "approval": {
+  "date": "2026-12-25",
+  "approver": "Bacon",
+  "score": 3.5,
+  "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
+ }
+}

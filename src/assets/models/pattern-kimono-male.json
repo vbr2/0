@@ -1,0 +1,48 @@
+{
+ "id": "pattern-kimono-hakama-male",
+ "published": true,
+ "style": "着物＋袴代表形（紺の着物、角帯、袴）",
+ "pieces": [
+  {
+   "name": "前身頃",
+   "widthM": 0.44,
+   "heightM": 0.64,
+   "wrapBone": "chest/abdomen",
+   "note": "紺、白の重ね襟"
+  },
+  {
+   "name": "後身頃",
+   "widthM": 0.44,
+   "heightM": 0.64,
+   "wrapBone": "chest/abdomen"
+  },
+  {
+   "name": "袖",
+   "widthM": 0.26,
+   "heightM": 0.74,
+   "wrapBone": "upperArm/forearm",
+   "note": "骨追従のみ"
+  },
+  {
+   "name": "帯",
+   "widthM": 0.44,
+   "heightM": 0.09,
+   "wrapBone": "pelvis",
+   "note": "角帯"
+  },
+  {
+   "name": "袴",
+   "widthM": 0.52,
+   "heightM": 0.72,
+   "wrapBone": "pelvis",
+   "note": "前中心と左右に襞の色分け"
+  }
+ ],
+ "version": "1",
+ "approval": {
+  "date": "2026-12-25",
+  "approver": "Bacon",
+  "score": 3.5,
+  "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
+ }
+}

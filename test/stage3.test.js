@@ -86,7 +86,7 @@ test('店舗: 楽器交換は木材10（不足時は交換せず不足分、成�
 
 test('店舗: 回り舞台6舞台と話題アンカー7対・承認一周経路55.40m', () => {
   assert.deepEqual(STAGE_PRESETS.map((s) => s.id),
-    ['kabuki', 'kodan_rakugo', 'classical', 'jazz', 'okinawa', 'rock']);
+    ['kodan', 'rakugo', 'classical', 'jazz', 'okinawa', 'rock']); // 2026-12-25承認: kabuki廃止・講談/落語分割
   const shop = new ShopArea();
   assert.equal(shop.switchStagePreset('jazz').success, true);
   assert.equal(shop.switchStagePreset('unknown').success, false);

@@ -13,9 +13,9 @@ const female = readJson('../src/assets/models/avatar-body-female.json');
 const defs = readJson('../src/assets/motions/intent-pose-map.json');
 
 test('AC-A7 アバター本体本登録：男女仕様JSON・61骨・published=true・マニフェスト・全エリア未公開', () => {
-  for (const [spec, parts, tris] of [[male, 54, 9004], [female, 55, 9204]]) {
+  for (const [spec, parts, tris] of [[male, 76, 10228], [female, 79, 10800]]) { // 2026-12-25承認: 着物衣装・髪型へ差し替え
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.version, '1', spec.id);
+    assert.equal(spec.version, '2', spec.id);
     assert.equal(spec.approval.score, 3.5, spec.id);
     assert.equal(spec.bones.length, 61, spec.id);
     assert.equal(spec.parts.length, parts, spec.id);
@@ -34,7 +34,7 @@ test('AC-A7 アバター本体本登録：男女仕様JSON・61骨・published=t
   assert.ok(male.objectCount + female.objectCount <= 400);
   assert.ok(male.triangleCount + female.triangleCount <= 500000);
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '9');
+  assert.equal(man.version, '10');
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
     assert.ok(m && m.published === true && m.approval.score === 3.5, sex);
@@ -44,9 +44,9 @@ test('AC-A7 アバター本体本登録：男女仕様JSON・61骨・published=t
   assert.ok(areas.areas.every((a) => a.published === false));
 });
 
-test('AC-A7 腱駆動解法：歌舞伎ポーズ44件適用・FK・補間・idle復帰', () => {
+test('AC-REG3 腱駆動解法：着物・舞台ポーズ55件適用・FK・補間・idle復帰', () => {
   const kabukiPoses = Object.entries(defs.poses).filter(([n]) => n.endsWith('_m') || n.endsWith('_f'));
-  assert.equal(kabukiPoses.length, 44);
+  assert.equal(kabukiPoses.length, 55); // 着物41件＋舞台14件
   for (const [name, pose] of kabukiPoses) {
     const spec = name.endsWith('_m') ? male : female;
     const { world, angles } = forwardKinematics(spec, pose);
@@ -55,7 +55,7 @@ test('AC-A7 腱駆動解法：歌舞伎ポーズ44件適用・FK・補間・idle
     const head = transformPoint(world, 'head', spec.bones.find((b) => b.name === 'head').joint);
     assert.ok(head.every(Number.isFinite), name);
   }
-  const mid = interpolatePose(defs.poses.idle_m, defs.poses.tea_mie_m, 0.5);
+  const mid = interpolatePose(defs.poses.idle_m, defs.poses.tea_whisk_m, 0.5); // 見得ポーズは廃止
   assert.equal(mid.skeletal.length, 16);
   const solved = solveJointAngles(defs.poses.idle_f);
   assert.equal(Object.keys(solved.angles).length, 61);

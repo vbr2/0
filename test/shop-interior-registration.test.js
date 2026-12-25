@@ -31,7 +31,7 @@ test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(def.approval.approver, 'Bacon');
   assert.equal(def.approval.score, 4.0);
   const manifest = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(manifest.version, '9'); // 2026-12-25 歌舞伎所作・アバター本体承認登録で8→9
+  assert.equal(manifest.version, '10'); // 2026-12-25 回り舞台反転講談・落語／着物所作承認登録で9→10
   const entry = manifest.models.find((m) => m.modelId === 'shop-interior');
   assert.equal(entry.triangles, 15692);
   assert.equal(entry.createdYear, 1900);

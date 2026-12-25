@@ -90,7 +90,7 @@
     </div>
     <div class="card">
       <h2>店舗（2階建て回遊・話題・楽器交換）</h2>
-      <div class="muted" id="shop-state">回遊中 / 舞台: 歌舞伎 / 楽器: 未所持 / 木材0</div>
+      <div class="muted" id="shop-state">回遊中 / 舞台: 講談 / 楽器: 未所持 / 木材0</div>
       <div class="row">
         <button class="secondary" data-topic="craft_wood">木工</button>
         <button class="secondary" data-topic="craft_sew">洋裁</button>
@@ -553,6 +553,7 @@
       chatHistory.textContent += `\n相手（${res.mode}）: ${res.reply}`;
       if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
       document.getElementById('chat-intent').textContent = res.intent || '-';
+      if (res.intent) app.avatarController?.triggerMotion(res.intent); // 分類→再生（未登録は再生しない）
       if (res.setupRequested) document.getElementById('chat-setup').open = true;
       chatHistory.scrollTop = chatHistory.scrollHeight;
       refreshChatUi();
@@ -652,8 +653,8 @@
     let currentAreaId = 'skate';
     let musicBallBuilt = 0;
     let stagePresetIndex = 0;
-    const stagePresetNames = ['歌舞伎', '講談と落語', 'クラシック', 'ジャズ', '沖縄', 'ロック'];
-    const stagePresetIds = ['kabuki', 'kodan_rakugo', 'classical', 'jazz', 'okinawa', 'rock'];
+    const stagePresetNames = ['講談', '落語', 'クラシック', 'ジャズ', '沖縄', 'ロック']; // 2026-12-25承認: kabuki廃止
+    const stagePresetIds = ['kodan', 'rakugo', 'classical', 'jazz', 'okinawa', 'rock'];
     function refreshAreaUi(msg) {
       const k = app.kaitakuArea.getState();
       document.getElementById('area-current').textContent = areaNames[currentAreaId];

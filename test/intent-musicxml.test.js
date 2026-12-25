@@ -68,7 +68,7 @@ test('AC-M5 未登録の意図IDは再生しない', () => {
 
 test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開維持', () => {
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.motions.length, 12); // 2026-12-25 茶道七則登録でスケート4件＋七則・wave 8件
+  assert.equal(man.motions.length, 14); // 2026-12-25 舞台講談・落語2件追加で計14件
   for (const m of man.motions.filter((x) => x.areaId === 'skate')) {
     assert.equal(m.published, true, m.intentId);
     assert.equal(defs.intents[m.intentId].published, true, m.intentId);
@@ -82,8 +82,8 @@ test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開�
 // 歌舞伎の所作 承認・本登録（2026-12-25 22:38 JST Bacon承認、評点3.5）で様式差し替え
 import { INTENTS, classifyIntentByRules } from '../src/net/intent-classifier.js';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-const SHICHI = { tea_serve: [2, 60, 60], charcoal_place: [2, 54, 60], season_comfort: [2, 84, 54], flower_arrange: [2, 60, 60], early_ready: [2, 66, 96], umbrella_ready: [2, 60, 66], guest_care: [2, 54, 54], wave: [1, 84, 84] }; // 歌舞伎所作版テンポ（見得の間）
-test('AC-KB5 歌舞伎所作本登録：楽譜16件・ポーズ44件・分類器不変・マニフェスト・全エリア未公開', () => {
+const SHICHI = { tea_serve: [2, 72, 66], charcoal_place: [2, 60, 66], season_comfort: [2, 96, 60], flower_arrange: [2, 72, 66], early_ready: [2, 72, 120], umbrella_ready: [2, 72, 72], guest_care: [2, 66, 60], wave: [1, 96, 96] }; // 着物の所作版テンポ（2026-12-25承認で歌舞伎版から差し替え）
+test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器不変・マニフェスト・全エリア未公開', () => {
   assert.deepEqual(INTENTS, ['tea_serve', 'charcoal_place', 'season_comfort', 'flower_arrange', 'early_ready', 'umbrella_ready', 'guest_care']);
   assert.equal(classifyIntentByRules('茶は服のよきように点てます。'), 'tea_serve');
   assert.equal(classifyIntentByRules('炭は湯の沸くようにいたします。'), 'charcoal_place');
@@ -106,15 +106,15 @@ test('AC-KB5 歌舞伎所作本登録：楽譜16件・ポーズ44件・分類器
     }
   }
   const shichiPoses = Object.entries(defs.poses).filter(([n]) => n.endsWith('_m') || n.endsWith('_f'));
-  assert.equal(shichiPoses.length, 44); // 歌舞伎所作版（見得ポーズ追加）
+  assert.equal(shichiPoses.length, 55); // 着物41件＋舞台14件（2026-12-25承認、歌舞伎44件を置換）
   for (const [name, p] of shichiPoses) {
     assert.equal(p.skeletal.length, 16, name); assert.equal(p.expressions.length, 12, name); assert.equal(p.eyeLook.length, 4, name);
     for (const v of [...p.skeletal, ...p.expressions, ...p.eyeLook]) assert.ok(v >= 0 && v <= 1, name);
   }
   for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(defs.intents[old], undefined, old);
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.version, '9'); // 歌舞伎所作・アバター本体登録で8→9
-  assert.equal(man.motions.length, 12); // スケート4件＋七則・wave 8件
+  assert.equal(man.version, '10'); // 回り舞台反転講談・落語／着物所作登録で9→10
+  assert.equal(man.motions.length, 14); // スケート4件＋七則・wave 8件＋舞台2件
   for (const id of Object.keys(SHICHI)) {
     const m = man.motions.find((x) => x.intentId === id);
     assert.ok(m && m.published === true && m.approval.score === 3.5, id);
@@ -122,7 +122,7 @@ test('AC-KB5 歌舞伎所作本登録：楽譜16件・ポーズ44件・分類器
   const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
   assert.ok(areas.areas.every((a) => a.published === false));
 });
-test('AC-KB5 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
+test('AC-REG1 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
   for (const [variant, suffix] of [['male', 'm'], ['female', 'f']]) {
     for (const id of Object.keys(SHICHI)) {
       const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);

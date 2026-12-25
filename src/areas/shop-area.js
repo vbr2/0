@@ -2,11 +2,13 @@ import { BaseArea } from './base-area.js';
 import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
+import { StagePerformance } from './stage-performance.js';
 
-// 回り舞台6舞台（店舗詳細第5章: kabuki/kodan_rakugo/classical/jazz/okinawa/rock、180度回転で切替）
+// 回り舞台6舞台（2026-12-25 Bacon承認・本登録: kabuki廃止、講談=男性1人・落語=女性1人、
+// もう一方は一階中部座敷待機、接続廊下を通らず回り舞台反転で出入り）
 export const STAGE_PRESETS = [
-  { id: 'kabuki', name: '歌舞伎', rotationY: 0 },
-  { id: 'kodan_rakugo', name: '講談と落語', rotationY: Math.PI },
+  { id: 'kodan', name: '講談', rotationY: 0, performer: 'male', solo: true, performerCount: 1, nonPerformerRole: 'waiting-in-zashiki', waitingArea: 'zashiki-1f', accessRoute: 'turntable-back-from-zashiki' },
+  { id: 'rakugo', name: '落語', rotationY: Math.PI, performer: 'female', solo: true, performerCount: 1, nonPerformerRole: 'waiting-in-zashiki', waitingArea: 'zashiki-1f', accessRoute: 'turntable-back-from-zashiki' },
   { id: 'classical', name: 'クラシック', rotationY: 0 },
   { id: 'jazz', name: 'ジャズ', rotationY: Math.PI },
   { id: 'okinawa', name: '沖縄', rotationY: 0 },
@@ -20,7 +22,8 @@ export class ShopArea extends BaseArea {
     this._floor = 1;
     this._walletKaitaku = null; // KaitakuArea 連携用
     this._instruments = {}; // 楽器は木材交換で入手するまで未所持
-    this._currentStagePresetId = 'kabuki';
+    this._currentStagePresetId = 'kodan';
+    this._stagePerformance = new StagePerformance();
 
     attachContracts(this, {
       stableId: 'shop.ShopArea',
@@ -36,6 +39,14 @@ export class ShopArea extends BaseArea {
           params: [{ name: 'presetId', type: 'string', required: true }],
           handler: ({ presetId }) => this.switchStagePreset(presetId),
         },
+        startStagePerformance: {
+          params: [{ name: 'presetId', type: 'string', required: true }],
+          handler: ({ presetId }) => this.startStagePerformance(presetId),
+        },
+        updateStagePerformance: {
+          params: [{ name: 'dt', type: 'number', required: true }],
+          handler: ({ dt }) => this.updateStagePerformance(dt),
+        },
         exchangeInstrument: {
           params: [{ name: 'instrumentId', type: 'string', required: true }],
           handler: ({ instrumentId }) => this.exchangeInstrument(instrumentId),
@@ -45,6 +56,7 @@ export class ShopArea extends BaseArea {
         areaId: this._areaId,
         floor: this._floor,
         currentStagePreset: this._currentStagePresetId,
+        stagePerformance: this._stagePerformance.getState(),
         instruments: { ...this._instruments },
       }),
       onDispose: () => super.dispose(),
@@ -94,6 +106,21 @@ export class ShopArea extends BaseArea {
     return { success: true, presetId, rotationY: preset.rotationY };
   }
 
+  // 講談（男性1人）／落語（女性1人）の舞台演目開始。担当外プリセットは開始しない
+  startStagePerformance(presetId) {
+    const res = this._stagePerformance.start(presetId);
+    if (res.success) {
+      this._currentStagePresetId = presetId;
+      const event = { type: 'shop.stage-performance-started', sourceId: 'shop.ShopArea', presetId, performer: res.performer };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+    }
+    return res;
+  }
+  updateStagePerformance(dt) {
+    return this._stagePerformance.update(dt);
+  }
+
   /**
    * 楽器交換
    * 要点指示書: 「楽器交換（木材10、店舗詳細第8章が定義元、チャット完結の形）」
@@ -139,7 +166,8 @@ export class ShopArea extends BaseArea {
     return {
       areaId: this._areaId,
       floor: this._floor,
-      stagePresetId: this._currentStagePresetId || 'kabuki',
+      stagePresetId: this._currentStagePresetId || 'kodan',
+      stagePerformance: this._stagePerformance.getState(),
       instrument: Boolean(this._instruments?.acoustic_guitar),
       instruments: { ...(this._instruments || {}) },
     };

@@ -12121,6 +12121,12 @@ export function buildShopInterior(THREE) {
     update(state, dt) {
       if (!state) return;
       presetIndex = state.stagePresetIndex || 0;
+      // 舞台講談・落語の反転接続（2026-12-25承認）: turntableAngleRad があれば優先
+      if (typeof state.turntableAngleRad === 'number') {
+        currentAngle = state.turntableAngleRad;
+        pivot.rotation.y = -currentAngle;
+        return;
+      }
       const targetAngle = presetIndex * (Math.PI / 3);
       currentAngle += (targetAngle - currentAngle) * Math.min(1, (dt || 0) * 5);
       pivot.rotation.y = -currentAngle; // 左右反転（平面図左=+X）に伴う回転方向
