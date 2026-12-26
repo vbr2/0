@@ -23,7 +23,7 @@ test('AC-REG1 登録定義：intent-pose-map v7・14意図・70ポーズ・歌�
     assert.ok(!/mie|roppo|suriashi|onnagata/i.test(name), `歌舞伎ポーズなし ${name}`);
   }
   assert.equal(JSON.stringify(defs.staging).includes('connection-corridor'), false);
-  assert.equal(man.version, '12'); // 2026-12-26 Realistic復帰登録で11→12
+  assert.equal(man.version, '13'); // 2026-12-26 膝スキニング重み是正登録で12→13
   assert.equal(man.motions.length, 21); // 全動作MusicXML対応で7件追加
   const areas = readJson('../src/config/area-registry.json');
   assert.ok(areas.areas.every((a) => a.published === false));
@@ -104,7 +104,7 @@ test('AC-REG2 局面遷移：座敷待機→裏へ移動→反転→演目→反
 test('AC-REG3 着物衣装・髪型・型紙登録', () => {
   for (const [sex, parts, tris] of [['male', 25, 34352], ['female', 27, 37700]]) { // 2026-12-26 標準ベース差し替え
     const spec = readJson(`../src/assets/models/avatar-body-${sex}.json`);
-    assert.equal(spec.published, true); assert.equal(spec.version, '4'); // 2026-12-26 Realistic復帰登録で3→4（衣装資産・objectCount・triangleCountは保持）
+    assert.equal(spec.published, true); assert.equal(spec.version, '5'); // 2026-12-26 膝スキニング重み是正登録で4→5（衣装資産・objectCount・triangleCountは保持）
     assert.equal(spec.objectCount, parts); assert.equal(spec.triangleCount, tris);
     assert.equal(spec.bones.length, 61);
     for (const part of spec.costume) {

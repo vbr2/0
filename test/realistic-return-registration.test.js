@@ -2,6 +2,7 @@
 // 2026-12-26 23:30 JST Bacon承認「人物モデルRealistic復帰試作はこの構成で承認します」（評点4.0）
 // 既知欠陥（合格扱いにしない・閾値不緩和）：
 //  女性座位の膝スキニング辺長比最大6.4044（基準3.0以下、3.0超え93件）、男性care_offer 3.0073
+//  → 2026-12-26 膝スキニング重み是正承認登録（version 5・評点4.5）で解消。残る既知欠陥は男性顎の微小辺（静止長0.13mm、該当分15件、最大11.3662）と腱解法速度（下記）
 //  腱解法速度（遷移約989ms、1フレーム分92.597ms、スキニングのみ4.490ms、実機未確認）
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,9 +17,9 @@ const defs = readJson('../src/assets/motions/intent-pose-map.json');
 
 test('AC-HR1 Realistic全身・衣装なし・全身単色（眼球も同色）・衣装資産保持', () => {
   for (const [spec, color, costumeCount] of [[male, '#87CEEB', 22], [female, '#F09199', 24]]) {
-    assert.equal(spec.version, '4', spec.id);
+    assert.equal(spec.version, '5', spec.id); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.approval.score, 4.0, spec.id);
+    assert.equal(spec.approval.score, 4.5, spec.id); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
     assert.match(spec.baseMesh, /_realistic$/, spec.id);
     assert.equal(spec.baseVertexCount, 10582, spec.id);
     assert.equal(spec.basePolygonCount, 10590, spec.id);
@@ -59,12 +60,12 @@ test('AC-HR2 腱駆動不変：61骨・腱92・全108行・ポーズ70件・楽�
   }
 });
 
-test('AC-HR4 マニフェストversion 12・モデルpublished=true・全エリア未公開', () => {
+test('AC-HR4 マニフェストversion 13・モデルpublished=true・全エリア未公開', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '12');
+  assert.equal(man.version, '13'); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
-    assert.ok(m && m.published === true && m.version === '4' && m.approval.score === 4.0, sex);
+    assert.ok(m && m.published === true && m.version === '5' && m.approval.score === 4.5, sex); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
     assert.equal(m.triangles, 23336, sex);
   }
   const areas = readJson('../src/config/area-registry.json');

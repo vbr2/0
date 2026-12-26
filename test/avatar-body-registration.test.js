@@ -17,8 +17,8 @@ const defs = readJson('../src/assets/motions/intent-pose-map.json');
 test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モーフ12・published=true・マニフェスト・全エリア未公開', () => {
   for (const [spec, objects, tris] of [[male, 25, 34352], [female, 27, 37700]]) {
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.version, '4', spec.id); // 2026-12-26 Realistic復帰承認登録で3→4
-    assert.equal(spec.approval.score, 4.0, spec.id); // Realistic復帰評点4.0
+    assert.equal(spec.version, '5', spec.id); // 2026-12-26 膝スキニング重み是正承認登録で4→5
+    assert.equal(spec.approval.score, 4.5, spec.id); // 膝スキニング重み是正評点4.5
     assert.equal(spec.bones.length, 61, spec.id);
     assert.equal(spec.tendons.length, 92, spec.id);
     assert.equal(spec.morphs.length, 12, spec.id);
@@ -39,10 +39,10 @@ test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モー�
   assert.ok(male.objectCount + female.objectCount <= 400);
   assert.ok(male.triangleCount + female.triangleCount <= 500000);
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '12'); // Realistic復帰登録で11→12
+  assert.equal(man.version, '13'); // 膝スキニング重み是正登録で12→13
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
-    assert.ok(m && m.published === true && m.approval.score === 4.0 && m.version === '4', sex);
+    assert.ok(m && m.published === true && m.approval.score === 4.5 && m.version === '5', sex); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
     assert.equal(m.definition, `src/assets/models/avatar-body-${sex}.json`);
   }
   const areas = readJson('../src/config/area-registry.json');

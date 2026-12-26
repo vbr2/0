@@ -1,5 +1,5 @@
 {
- "version": "12",
+ "version": "13",
  "models": [
   {
    "modelId": "skate-tree",
@@ -133,13 +133,13 @@
    "definition": "src/assets/models/avatar-body-male.json",
    "triangles": 23336,
    "createdYear": null,
-   "version": "4",
+   "version": "5",
    "published": true,
    "approval": {
     "date": "2026-12-26",
     "approver": "Bacon",
-    "score": 4.0,
-    "note": "人物モデルRealistic復帰試作はこの構成で承認"
+    "score": 4.5,
+    "note": "膝スキニング重み是正試作はこの構成で承認"
    }
   },
   {
@@ -150,13 +150,13 @@
    "definition": "src/assets/models/avatar-body-female.json",
    "triangles": 23336,
    "createdYear": null,
-   "version": "4",
+   "version": "5",
    "published": true,
    "approval": {
     "date": "2026-12-26",
     "approver": "Bacon",
-    "score": 4.0,
-    "note": "人物モデルRealistic復帰試作はこの構成で承認"
+    "score": 4.5,
+    "note": "膝スキニング重み是正試作はこの構成で承認"
    }
   },
   {
