@@ -8,7 +8,7 @@
       "multiplayer": false,
       "type": "engine",
       "version": "1",
-      "published": false
+      "published": true
     },
     {
       "id": "modeling",
@@ -18,7 +18,7 @@
       "multiplayer": false,
       "type": "engine",
       "version": "1",
-      "published": false
+      "published": true
     },
     {
       "id": "skate",
@@ -28,7 +28,7 @@
       "multiplayer": true,
       "type": "area",
       "version": "1",
-      "published": false
+      "published": true
     },
     {
       "id": "kaitaku",
@@ -38,7 +38,7 @@
       "multiplayer": true,
       "type": "area",
       "version": "1",
-      "published": false
+      "published": true
     },
     {
       "id": "shop",
@@ -48,7 +48,7 @@
       "multiplayer": true,
       "type": "area",
       "version": "1",
-      "published": false
+      "published": true
     },
     {
       "id": "timemachine",
@@ -58,7 +58,7 @@
       "multiplayer": false,
       "type": "service",
       "version": "1",
-      "published": false
+      "published": true
     }
   ]
 }

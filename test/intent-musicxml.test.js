@@ -65,11 +65,11 @@ test('AC-M5 未登録の意図IDは再生しない', () => {
   const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm);
   mp.loadMotionDefinitions(defs);
   assert.equal(mp.playTimeline('unknown', [], {}), false);
-  assert.equal(defs.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(defs.published, true); // 2026-12-25承認・本登録（エリア公開）
   const d = new MusicXmlDriver(); assert.equal(d.loadMusicXml('<score-partwise></score-partwise>'), 0);
 });
 
-test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開維持', () => {
+test('AC-M6 本登録：マニフェストmotions公開・全エリア公開', () => {
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
   assert.equal(man.motions.length, 21); // 2026-12-26 全動作MusicXML対応で7件追加し計21件
   for (const m of man.motions.filter((x) => x.areaId === 'skate')) {
@@ -78,7 +78,7 @@ test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開�
     assert.equal(defs.intents[m.intentId].score, m.score, m.intentId);
   }
   const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 // 茶道七則 承認・本登録（2026-12-25 22:07 JST Bacon承認、評点4.0）→
@@ -86,7 +86,7 @@ test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開�
 import { INTENTS, classifyIntentByRules } from '../src/net/intent-classifier.js';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
 const SHICHI = { tea_serve: [2, 72, 66], charcoal_place: [2, 60, 66], season_comfort: [2, 96, 60], flower_arrange: [2, 72, 66], early_ready: [2, 72, 120], umbrella_ready: [2, 72, 72], guest_care: [2, 66, 60], wave: [1, 96, 96] }; // 着物の所作版テンポ（2026-12-25承認で歌舞伎版から差し替え）
-test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器不変・マニフェスト・全エリア未公開', () => {
+test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器不変・マニフェスト・全エリア公開', () => {
   assert.deepEqual(INTENTS, ['tea_serve', 'charcoal_place', 'season_comfort', 'flower_arrange', 'early_ready', 'umbrella_ready', 'guest_care']);
   assert.equal(classifyIntentByRules('茶は服のよきように点てます。'), 'tea_serve');
   assert.equal(classifyIntentByRules('炭は湯の沸くようにいたします。'), 'charcoal_place');
@@ -125,7 +125,7 @@ test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器�
     assert.ok(m && m.published === true && m.approval.score === 3.5, id);
   }
   const areas = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 test('AC-REG1 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
   for (const [variant, suffix] of [['male', 'm'], ['female', 'f']]) {

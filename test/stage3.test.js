@@ -9,15 +9,15 @@ import { CirculationWalker, TOPIC_ANCHORS, ROUTE_POINTS } from '../src/areas/cir
 import { judgeAcousticZone } from '../src/audio/acoustic-zones.js';
 import { createApplication } from '../src/main.js';
 
-test('入口判定: 未公開は入場停止、開発者確認モードで入場、未公開を時代理由より優先', () => {
-  assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: false, year: 2026 }).allowed, false);
-  assert.match(judgeEntrance({ areaId: 'shop', published: false, devEntry: false, year: 1800 }).message, /まだ公開されていません/);
-  assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year: 2026 }).allowed, true);
-  const era = judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year: 1800 });
+test('入口判定: 公開で入場、未公開は入場停止、未公開を時代理由より優先（2026-12-27 全エリア公開）', () => {
+  assert.equal(judgeEntrance({ areaId: 'shop', published: false, year: 2026 }).allowed, false);
+  assert.match(judgeEntrance({ areaId: 'shop', published: false, year: 1800 }).message, /まだ公開されていません/);
+  assert.equal(judgeEntrance({ areaId: 'shop', published: true, year: 2026 }).allowed, true);
+  const era = judgeEntrance({ areaId: 'shop', published: true, year: 1800 });
   assert.equal(era.allowed, false);
   assert.match(era.message, /日本建築が無い/);
   // 橋／飛び石は全時代入場できる
-  assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: true, year: 1800 }).allowed, true);
+  assert.equal(judgeEntrance({ areaId: 'kaitaku', published: true, year: 1800 }).allowed, true);
   // 帰還は公開状態で止めない
   assert.equal(judgeReturn({ areaId: 'shop' }).allowed, true);
   assert.ok(ENTRANCES.shop.position && ENTRANCES.kaitaku.position);
@@ -128,7 +128,7 @@ test('音響ゾーン: 店舗7ゾーンは承認平面の領域判定・1階2階
   assert.equal(judgeAcousticZone({ areaId: 'kaitaku' }), 'kaitaku');
 });
 
-test('状態の保存・復元と49クラス登録・全エリア未公開の維持', async () => {
+test('状態の保存・復元と49クラス登録・全エリア公開', async () => {
   const k = new KaitakuArea();
   k.fellTree('t0', 'chainsaw'); k.millLog(); k.mowCell(0, 0);
   const saved = JSON.parse(JSON.stringify(k.getState()));
@@ -141,5 +141,5 @@ test('状態の保存・復元と49クラス登録・全エリア未公開の維
   assert.ok(app.kaitakuArea && app.shopArea && app.circulationWalker);
   const reg = JSON.parse(await (await import('node:fs/promises')).readFile(
     new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.ok(reg.areas.every((a) => a.published === false));
+  assert.ok(reg.areas.every((a) => a.published === true));
 });

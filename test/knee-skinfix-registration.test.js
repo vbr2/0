@@ -81,7 +81,7 @@ test('AC-KS3 skinBase64 top3整合・boneInfluenceVerts全骨>0', () => {
   }
 });
 
-test('AC-KS4 マニフェストversion 14・アバターversion 6・全エリア未公開・座位ポーズ適用（2026-12-27 顎是正登録で更新）', () => {
+test('AC-KS4 マニフェストversion 14・アバターversion 6・全エリア公開・座位ポーズ適用（2026-12-27 顎是正登録で更新）', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
   assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
   for (const sex of ['male', 'female']) {
@@ -91,7 +91,7 @@ test('AC-KS4 マニフェストversion 14・アバターversion 6・全エリア
     assert.equal(m.triangles, 23336, sex);
   }
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false), '全エリア未公開維持');
+  assert.ok(areas.areas.every((a) => a.published === true), '全エリア公開');
   const defs = readJson('../src/assets/motions/intent-pose-map.json');
   for (const [spec, seated] of [[male, 'idle_seated_m'], [female, 'idle_seated_f']]) {
     const group = buildAvatarBody(THREE, spec);

@@ -99,9 +99,9 @@ test('同梱ライブラリの版とSHA-256が実ファイルと一致する', (
   }
 });
 
-test('全エリア未公開のまま', () => {
+test('全エリア公開', () => {
   const reg = JSON.parse(readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.ok(reg.areas.every((a) => a.published === false));
+  assert.ok(reg.areas.every((a) => a.published === true));
 });
 
 test('空間音響は初期化だけでは開始しない（自動再生なし）', () => {

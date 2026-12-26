@@ -14,7 +14,7 @@ import * as THREE from '../src/vendor/three/three.module.min.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 
-test('道路承認登録: 定義JSON・manifest・承認情報・エリア未公開維持', () => {
+test('道路承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const road = readJson('../src/assets/models/skate-road.json');
   assert.deepEqual(road, SKATE_ROAD_SPEC);
   assert.equal(road.modelId, 'skate-road');
@@ -32,7 +32,7 @@ test('道路承認登録: 定義JSON・manifest・承認情報・エリア未公
   assert.equal(bridgeEntry.version, '3');
   assert.equal(bridgeEntry.triangles, 20064);
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('道路生成実測: 全区間歩道・三角形・構造ゲート・橋上歩道', () => {

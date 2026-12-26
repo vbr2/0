@@ -540,7 +540,7 @@ export function buildShopScenery(THREE) {
     // 900インスタンス・15,692三角形）へ差し替え済み。2階床は半透明表示、
     // 回り舞台は6舞台切替で回転する（shop-interior-model.js）。
     // 外観・屋根は登録済み日本建築モデル（shop-building、左右反転済み）が担う。
-    // エリアpublishedは未公開維持。
+    // エリアは2026-12-27に全エリア公開。
     const interior = buildShopInterior(THREE);
     const group = new THREE.Group();
     group.add(interior.group);

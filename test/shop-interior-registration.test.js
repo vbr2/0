@@ -17,7 +17,7 @@ import * as THREE from '../src/vendor/three/three.module.min.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 
-test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア未公開維持', () => {
+test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const def = readJson('../src/assets/models/shop-interior.json');
   assert.deepEqual(def, SHOP_INTERIOR_SPEC);
   assert.equal(def.modelId, 'shop-interior');
@@ -39,7 +39,7 @@ test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(entry.published, true);
   assert.equal(entry.approval.score, 4.0);
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false)); // 全エリア未公開維持
+  assert.ok(areas.areas.every((a) => a.published === true)); // 全エリア公開
 });
 
 test('店舗内部承認登録: 生成実測（30部品種・900インスタンス・15,692三角形・構造ゲート）', () => {

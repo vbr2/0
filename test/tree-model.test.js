@@ -46,7 +46,7 @@ test('構造ゲート通過と点灯係数', () => {
 import fs from 'node:fs';
 import { SKATE_TREE_SPEC, treeLightingCoefficient } from '../src/render/skate-tree-model.js';
 
-test('承認済みツリー登録: 定義JSON・manifest・配置・エリア未公開維持', () => {
+test('承認済みツリー登録: 定義JSON・manifest・配置・エリア公開', () => {
   const def = JSON.parse(fs.readFileSync(new URL('../src/assets/models/skate-tree.json', import.meta.url), 'utf8'));
   assert.deepEqual(def, SKATE_TREE_SPEC);
   assert.equal(def.modelId, 'skate-tree');
@@ -61,7 +61,7 @@ test('承認済みツリー登録: 定義JSON・manifest・配置・エリア未
   assert.equal(entry.version, '2');
   assert.equal(entry.published, true);
   const areas = JSON.parse(fs.readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
-  assert.ok(areas.areas.every((a) => a.published === false), 'エリアpublishedは変更しない');
+  assert.ok(areas.areas.every((a) => a.published === true), 'エリアpublishedは公開（2026-12-27）');
   const generated = generatePartList(def);
   assert.equal(generated.triangles, 24668);
   assert.equal(generated.parts.length, 5);

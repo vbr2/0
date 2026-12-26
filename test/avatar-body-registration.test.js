@@ -1,6 +1,6 @@
 // アバター本体（標準ベース男女・腱駆動）承認・本登録
 // 2026-12-26 09:29 JST Bacon承認「規約改訂に基づく腱駆動作り直しはこの構成で承認します」
-// （評点3.5）により本登録。エリア公開は別判断で全エリア未公開維持。
+// （評点3.5）により本登録。2026-12-27に全エリア公開。
 // 旧期待値（部品76/79・骨格16行・manifest v10）は本登録に合わせて更新。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ const male = readJson('../src/assets/models/avatar-body-male.json');
 const female = readJson('../src/assets/models/avatar-body-female.json');
 const defs = readJson('../src/assets/motions/intent-pose-map.json');
 
-test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モーフ12・published=true・マニフェスト・全エリア未公開', () => {
+test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モーフ12・published=true・マニフェスト・全エリア公開', () => {
   for (const [spec, objects, tris] of [[male, 25, 34352], [female, 27, 37700]]) {
     assert.equal(spec.published, true, spec.id);
     assert.equal(spec.version, '6', spec.id); // 2026-12-27 男性顎の微小辺重み是正承認登録で5→6
@@ -46,7 +46,7 @@ test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モー�
     assert.equal(m.definition, `src/assets/models/avatar-body-${sex}.json`);
   }
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('AC-REG4 腱長逆算解法：代表ポーズ適用・FK・補間', () => {

@@ -67,7 +67,7 @@ test('店舗内部: 音響ゾーン10件・中庭とベランダを判定、既�
   for (const id of ACOUSTIC_ZONE_IDS) assert.deepEqual(params.zones[id], ZONE_PARAMS[id]);
 });
 
-test('店舗内部: 回り舞台6舞台・楽器交換（木材10）・エリア未公開を維持', () => {
+test('店舗内部: 回り舞台6舞台・楽器交換（木材10）・エリア公開', () => {
   assert.equal(STAGE_PRESETS.length, 6);
   const shop = new ShopArea();
   for (const p of STAGE_PRESETS) assert.equal(shop.switchStagePreset(p.id).success, true);
@@ -80,7 +80,7 @@ test('店舗内部: 回り舞台6舞台・楽器交換（木材10）・エリア
   const registry = JSON.parse(fs.readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
   const areas = registry.areas || registry;
   for (const a of Object.values(areas)) {
-    if (a && typeof a === 'object' && 'published' in a) assert.equal(a.published, false);
+    if (a && typeof a === 'object' && 'published' in a) assert.equal(a.published, true); // 2026-12-27 全エリア公開
   }
 });
 
@@ -125,7 +125,7 @@ test('店舗内部: 2階左廊下と奥階段が接続し立体が図面と一�
   for (const p of spec.parts) for (const i of p.params.instances) {
     if (i.size) assert.ok(i.size.every((v) => v > 0), `${p.id} negative size`);
   }
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 左右が一致し座敷と廊下の仕切りに障子がある（AC-I09）', () => {
@@ -181,7 +181,7 @@ test('店舗内部: 庭面障子と2階前部/中部座敷仕切りが削除さ�
     [-1.575, 4.45, -2.9], [-0.45, 1.5, -17.7]]) {
     assert.ok(paperAt(x, y, z), `corridor shoji missing at ${x},${y},${z}`);
   }
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 平面図を正として立体図の左右が一致する（AC-I12）', () => {
@@ -198,7 +198,7 @@ test('店舗内部: 平面図を正として立体図の左右が一致する（
   assert.ok(parts['stairs-doma'].params.instances.every((i) => i.position[0] < 0));
   assert.equal(ROUTE_POINTS[5].x, 3.15); // 左廊下2階後端（平面図左）
   assert.equal(ROUTE_POINTS[1].x, -3.15); // 右廊下1階前端（平面図右）
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 黒い線が是正され2階境目の戸が削除されている（AC-I13）', () => {
@@ -224,7 +224,7 @@ test('店舗内部: 黒い線が是正され2階境目の戸が削除されて�
   assert.equal(parts['corridor-doors'], undefined);
   assert.ok(parts['side-walls'].params.instances.some((i) =>
     Math.abs(i.position[1] - 5.65) < 0.01 && Math.abs(i.position[2] + 5) < 0.01));
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 2階黒線の梁が畳面に出ず目地は削除されている（AC-I14・I15）', () => {
@@ -238,7 +238,7 @@ test('店舗内部: 2階黒線の梁が畳面に出ず目地は削除されて�
   assert.equal(parts['stage-platform'].params.instances.filter((i) => i.color === '#6b4423').length, 0);
   assert.equal(parts['interior-floors'].params.instances
     .filter((i) => i.color === '#8a7355' && Math.abs(i.position[1] - 0.36) < 0.01).length, 0);
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 目地と茶色扉が全て削除され障子は維持されている（AC-I15）', () => {
@@ -253,7 +253,7 @@ test('店舗内部: 目地と茶色扉が全て削除され障子は維持され
   assert.doesNotMatch(scenery, /0x8A7355/);
   assert.ok(parts['shoji-panels'].params.instances.length > 0);
   assert.ok(parts['shoji-frames'].params.instances.length > 100);
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 針のような黒い線（畳面より高い床梁）が残っていない（AC-I16）', () => {
@@ -275,7 +275,7 @@ test('店舗内部: 針のような黒い線（畳面より高い床梁）が残
   // 障子の敷居は第19章で削除（AC-I18）
   assert.equal(parts['side-walls'].params.instances.filter((i) =>
     Math.abs(i.position[0] - 2.625) < 0.01 && Math.abs(i.position[1] - 3.45) < 0.01).length, 0);
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 畳上に太い黒ラインが残っていない（AC-I17）', () => {
@@ -289,7 +289,7 @@ test('店舗内部: 畳上に太い黒ラインが残っていない（AC-I17）
   // 証跡レンダーの深度バッファ化は作業記録側で確認済み（第18章）
   const model = fs.readFileSync(new URL('../src/render/shop-interior-model.js', import.meta.url), 'utf8');
   assert.match(model, /ThreeAdapter/);
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });
 
 test('店舗内部: 右側障子下の茶色いブロック（敷居）が残っていない（AC-I18）', () => {
@@ -306,5 +306,5 @@ test('店舗内部: 右側障子下の茶色いブロック（敷居）が残っ
   }
   // 扉開口（Z=-13.2）は障子で塞がれていない
   assert.ok(!paper.some((i) => i.position[2] - i.size[2] / 2 < -13.2 && -13.2 < i.position[2] + i.size[2] / 2));
-  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
+  assert.equal(spec.published, true); // 2026-12-25承認・本登録（エリア公開）
 });

@@ -14,7 +14,7 @@ import * as THREE from '../src/vendor/three/three.module.min.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 
-test('スポーツカー承認登録: 定義JSON・manifest・承認情報・初期確定値・エリア未公開維持', () => {
+test('スポーツカー承認登録: 定義JSON・manifest・承認情報・初期確定値・エリア公開', () => {
   const car = readJson('../src/assets/models/sports-car.json');
   assert.deepEqual(car, SPORTS_CAR_SPEC);
   assert.equal(car.modelId, 'sports-car');
@@ -32,7 +32,7 @@ test('スポーツカー承認登録: 定義JSON・manifest・承認情報・初
   assert.equal(entry.createdYear, null);
   assert.equal(entry.published, true);
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('スポーツカー生成実測: 一体成形・80部品種・色・寸法・構造ゲート', () => {

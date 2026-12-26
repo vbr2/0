@@ -13,7 +13,7 @@ import { VehicleController } from './vehicle-controller.js';
 // 速度・西暦進行の数値はタイムマシン詳細設計書が定義元
 // （time-travel-rules.js）。同期対象は現在西暦のみで、車両位置・速度は
 // 同期対象外。時代変更はハブのスポーツカー速度でのみ行い、
-// LLMセットアップ完了で解錠される（開発者確認モードは確認用の解錠扱い）。
+// LLMセットアップ完了のみで解錠される（2026-12-27 全エリア公開）。
 export class TimeMachineService {
   constructor(eventBus = null, initialYear = PRESENT_YEAR) {
     this._eventBus = eventBus;
@@ -24,7 +24,6 @@ export class TimeMachineService {
     this._vehicle = new VehicleController();
     this._vehicle.setBridgeAvailable(this._currentYear >= 1999); // しまなみ連続橋の存在開始年
     this._llmReady = false;
-    this._devMode = false;
     this._targetYear = null;
     this._fadeRemainingSec = 0;
     this._lastMessage = '';
@@ -50,7 +49,6 @@ export class TimeMachineService {
         currentYear: this._currentYear,
         running: this._running,
         unlocked: this._llmReady,
-        devMode: this._devMode,
         targetYear: this._targetYear,
       }),
       onDispose: () => this._yearListeners.clear(),
@@ -69,16 +67,14 @@ export class TimeMachineService {
     return () => this._yearListeners.delete(listener);
   }
 
-  setUnlockState({ llmReady = false, devMode = false } = {}) {
+  setUnlockState({ llmReady = false } = {}) {
     this._llmReady = Boolean(llmReady);
-    this._devMode = Boolean(devMode);
     return this.getUnlockState();
   }
 
   getUnlockState(targetYear = null) {
     return judgeEraChange({
       llmReady: this._llmReady,
-      devMode: this._devMode,
       currentYear: this._currentYear,
       targetYear,
     });

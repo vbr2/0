@@ -15,7 +15,7 @@ import * as THREE from '../src/vendor/three/three.module.min.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 
-test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア未公開維持', () => {
+test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const bridge = readJson('../src/assets/models/kaitaku-shimanami-bridge.json');
   const strait = readJson('../src/assets/models/kaitaku-shimanami-strait.json');
   assert.deepEqual(bridge, SHIMANAMI_BRIDGE_SPEC);
@@ -41,7 +41,7 @@ test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(byId.get('kaitaku-shimanami-strait').triangles, 16044);
   assert.equal(byId.get('kaitaku-shimanami-strait').published, true);
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('しまなみ承認登録: 生成実測（部品・三角形・bbox・飛び石68個・構造ゲート）', () => {
@@ -74,10 +74,10 @@ test('しまなみ時代投影: 1999年以前は橋なし飛び石、1999年以�
     assert.equal(proj.kaitakuEntrance, 'bridge', String(year));
     assert.ok(proj.visibleIds.includes('shimanami-strait'), String(year));
   }
-  // 開拓入口は両時代とも入場可（開発者確認モード）、未公開優先は不変
+  // 開拓入口は公開状態で両時代とも入場可、未公開優先は不変
   for (const year of [1800, 1998, 1999, 2026]) {
-    assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: true, year }).allowed, true);
-    assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: false, year }).allowed, false);
+    assert.equal(judgeEntrance({ areaId: 'kaitaku', published: true, year }).allowed, true);
+    assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, year }).allowed, false);
   }
   assert.deepEqual(ENTRANCES.kaitaku.position, { x: 16, y: 0, z: 24 });
   const vis = new VisibilityEvaluator(null);

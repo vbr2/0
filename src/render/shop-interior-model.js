@@ -11,7 +11,7 @@
  * 表示方針（02外観設計書第1章）: 屋根は付けず、2階床は半透明として
  * 内部確認を優先する。回り舞台（stage-turntable＋stage-panel）は
  * 中心(3.30,-2.90)まわりに回転し6舞台切替に対応する。
- * モデルpublished=true、エリアpublishedは未公開維持。
+ * モデルpublished=true、エリアは2026-12-27に全エリア公開。
  */
 import { generatePartList } from '../modeling/core/PartListGenerator.js';
 import { ThreeAdapter } from '../modeling/core/ThreeAdapter.js';

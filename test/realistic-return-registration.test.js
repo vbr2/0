@@ -60,7 +60,7 @@ test('AC-HR2 腱駆動不変：61骨・腱92・全108行・ポーズ70件・楽�
   }
 });
 
-test('AC-HR4 マニフェストversion 14・モデルpublished=true・全エリア未公開', () => {
+test('AC-HR4 マニフェストversion 14・モデルpublished=true・全エリア公開', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
   assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新
   for (const sex of ['male', 'female']) {
@@ -69,5 +69,5 @@ test('AC-HR4 マニフェストversion 14・モデルpublished=true・全エリ�
     assert.equal(m.triangles, 23336, sex);
   }
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false), '全エリア未公開維持');
+  assert.ok(areas.areas.every((a) => a.published === true), '全エリア公開');
 });

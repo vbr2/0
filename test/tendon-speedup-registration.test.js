@@ -287,7 +287,7 @@ test('AC-TS6 他機能が現行モジュールに残っている（ランドマ�
   }
 });
 
-test('AC-TS6 モデル・ポーズ・楽譜・色は不変、版数は据え置き、全エリア未公開', () => {
+test('AC-TS6 モデル・ポーズ・楽譜・色は不変、版数は据え置き、全エリア公開', () => {
   for (const spec of [male, female]) {
     assert.equal(spec.version, '6', spec.id); // 解法置換のみのため版数は上げない
     assert.equal(spec.published, true, spec.id);
@@ -311,5 +311,5 @@ test('AC-TS6 モデル・ポーズ・楽譜・色は不変、版数は据え置�
     assert.ok(m && m.published === true && m.version === '6', sex);
   }
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false), '全エリア未公開維持');
+  assert.ok(areas.areas.every((a) => a.published === true), '全エリア公開');
 });

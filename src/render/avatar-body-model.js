@@ -6,7 +6,7 @@
  * Human Base Meshes Realistic全身無加工・衣装なし・全身単色（男性空色 #87CEEB／女性桃色 #F09199、眼球も同色）。
  * 腱目録92本＋表情モーフ12種＋眼球4行＋スキニング。テクスチャ/UV/模様なし。
  * 衣装資産（着物・帯・袴/お太鼓・髪）は仕様JSONに保持し、display仕様により表示しない。
- * モデルpublished=true、エリアpublishedは未公開維持。
+ * モデルpublished=true、エリアは2026-12-27に全エリア公開。
  */
 import { buildDofs, solvePose, poseRows } from '../avatar/tendon-avatar-solver.js';
 

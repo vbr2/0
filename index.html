@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ai-game スケートリンク（本体実装 第4段階）</title>
+  <title>ai-game スケートリンク（全エリア公開）</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 12px; background: #0b1220; color: #f1f5f9; }
@@ -40,13 +40,13 @@
 <body>
   <div id="era-fade"></div>
   <div class="header-bar">
-    <h1>ai-game スケートリンク（本体実装 第4段階）</h1>
+    <h1>ai-game スケートリンク（全エリア公開）</h1>
     <div class="year-pill">西暦: <span id="year-display">2026</span></div>
   </div>
 
   <div class="stage-container">
     <canvas id="stage"></canvas>
-    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東のしまなみ海道（1999年以前は飛び石と島を渡る徒歩）から開拓へ入場できます（全エリア未公開のため開発者確認モードで入場。切替OFFでは入場停止）。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠。開発者確認モードでは確認用に解錠扱い）。</div>
+    <div class="hint">ドラッグ回転 / ピンチ・ホイールズーム / WASD・矢印移動。ハブ北西の日本建築から店舗へ、東のしまなみ海道（1999年以前は飛び石と島を渡る徒歩）から開拓へ入場できます（全エリア公開中）。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠。現在への帰還は止めません）。</div>
   </div>
 
   <div class="control-row">
@@ -64,9 +64,7 @@
     <div class="card">
       <h2>エリア移動（スケートハブ ⇄ 店舗／開拓）</h2>
       <div class="muted">現在地: <span class="big-state" id="area-current">スケートハブ</span>
-        <span class="muted" id="area-published">全エリア未公開</span></div>
-      <label class="muted"><input type="checkbox" id="dev-entry" checked />
-        開発者確認モード（未公開エリアへ確認用に入場する。公開状態は変更しません）</label>
+        <span class="muted" id="area-published">全エリア公開中</span></div>
       <div class="row">
         <button id="btn-enter-shop">日本建築の入口から店舗へ</button>
         <button id="btn-enter-kaitaku">しまなみ海道から開拓へ</button>
@@ -676,16 +674,37 @@
       } catch (e) { /* 保存が無ければ初期状態 */ }
       refreshAreaUi();
     }
-    function enterArea(areaId) {
-      const devEntry = document.getElementById('dev-entry').checked;
+    // 公開状態の正本は area-registry.json（2026-12-27 全エリア公開）。
+    // fetch 失敗・不正応答時は現行 registry と一致する全件公開の
+    // フォールバックを使い、入場不能にしない。
+    const AREA_PUBLISHED_FALLBACK = { engine: true, modeling: true, skate: true, kaitaku: true, shop: true, timemachine: true };
+    const areaPublishedPromise = (async () => {
+      try {
+        const res = await fetch('./src/config/area-registry.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`area-registry fetch ${res.status}`);
+        const reg = await res.json();
+        const map = {};
+        for (const a of reg.areas || []) map[a.id] = a.published === true;
+        if (!Object.keys(map).length) throw new Error('area-registry empty');
+        const allPublished = (reg.areas || []).every((a) => a.published === true);
+        document.getElementById('area-published').textContent =
+          allPublished ? '全エリア公開中' : '一部エリア未公開';
+        return map;
+      } catch (e) {
+        console.warn('area-registry の取得に失敗したため全エリア公開のフォールバックで入場判定します', e);
+        return { ...AREA_PUBLISHED_FALLBACK };
+      }
+    })();
+    async function enterArea(areaId) {
+      const publishedMap = await areaPublishedPromise;
       const year = app.timeMachineService.getCurrentYear();
-      // 入口判定（未公開優先・時代理由の文言分け）。公開状態は area-registry の現行値（全て未公開）
-      const verdict = judgeEntrance({ areaId, published: false, devEntry, year });
+      // 入口判定（未公開優先・時代理由の文言分け）。公開状態は area-registry の値
+      const verdict = judgeEntrance({ areaId, published: publishedMap[areaId] === true, year });
       if (!verdict.allowed) { refreshAreaUi(verdict.message); return; }
       currentAreaId = areaId;
       app.gameEngine.switchArea(areaId);
       stage.setArea(areaId);
-      refreshAreaUi(`${areaNames[areaId]}へ入場しました（開発者確認モード・未公開）。帰還は公開状態で止めません。`);
+      refreshAreaUi(`${areaNames[areaId]}へ入場しました。ハブへの帰還は止めません。`);
       render();
     }
     document.getElementById('btn-enter-shop').onclick = () => enterArea('shop');
@@ -776,15 +795,12 @@
     let carSteer = 0;
     const encounteredIds = new Set();
     function refreshUnlock() {
-      const devMode = document.getElementById('dev-entry').checked;
       const llmReady = Boolean(app.llmChatService.getState().unlocked);
-      tm.setUnlockState({ llmReady, devMode });
+      tm.setUnlockState({ llmReady });
       const u = tm.getUnlockState();
       document.getElementById('tm-unlock').textContent = u.unlocked
         ? '解錠済み（LLMセットアップ完了）'
-        : (u.devUnlocked
-          ? '未解錠（LLMセットアップ未完了）。開発者確認モードのため確認用に解錠扱いです'
-          : '未解錠（LLMセットアップ完了で解錠。現在への帰還は止めません）');
+        : '未解錠（LLMセットアップ完了で解錠。現在への帰還は止めません）';
     }
     function refreshEncyclopedia() {
       const filter = {
@@ -879,7 +895,6 @@
       carThrottle = 0; carBrake = false;
     };
     document.getElementById('btn-enc-search').onclick = refreshEncyclopedia;
-    document.getElementById('dev-entry').addEventListener('change', refreshEra);
     document.getElementById('chronicle-list').textContent =
       '年表骨格: ' + DEFAULT_CHRONICLE.map((c) => `${formatYear(c.year)} ${c.label}`).join(' / ');
     tm.onYearChange(() => { refreshEra(); });

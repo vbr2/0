@@ -52,24 +52,22 @@ export function formatYear(year) {
 }
 
 // 解錠判定。[定義元: タイムマシン詳細設計書 / スケート詳細12.2節]
-// LLMセットアップ完了（llmReady）で解錠。開発者確認モード（devMode）は
-// 確認用に解錠扱いとし画面で明示する。現在（2026年）への帰還は
+// LLMセットアップ完了（llmReady）のみで解錠する（2026-12-27 全エリア公開で
+// 開発者確認モードの確認用解錠を廃止）。現在（2026年）への帰還は
 // 解錠状態によらず止めない。過去滞在中にLLMを失っても滞在は継続できる。
-export function judgeEraChange({ llmReady = false, devMode = false, currentYear = PRESENT_YEAR, targetYear = null } = {}) {
+export function judgeEraChange({ llmReady = false, currentYear = PRESENT_YEAR, targetYear = null } = {}) {
   const unlocked = Boolean(llmReady);
-  const devUnlocked = Boolean(devMode);
   const returningHome = targetYear != null
     && Math.trunc(clampYear(targetYear)) === PRESENT_YEAR
     && Math.trunc(clampYear(currentYear)) !== PRESENT_YEAR;
-  const allowed = unlocked || devUnlocked || returningHome;
+  const allowed = unlocked || returningHome;
   return {
     unlocked,
-    devUnlocked,
     returningHome,
     allowed,
     reason: allowed ? 'ok' : 'locked',
     message: allowed
-      ? (devUnlocked && !unlocked ? '開発者確認モードで解錠扱いです（未公開・確認用）。' : 'タイムマシンは解錠されています。')
+      ? 'タイムマシンは解錠されています。'
       : 'タイムマシンはLLMセットアップ完了で解錠されます。チャットからセットアップしてください（現在への帰還は止めません）。',
   };
 }

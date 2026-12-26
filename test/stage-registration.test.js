@@ -1,5 +1,5 @@
 // 回り舞台反転 講談・落語／着物の所作・衣装・髪型 承認・本登録
-// 2026-12-25 23:32 JST Bacon承認（評点3.5）。全エリア未公開維持。
+// 2026-12-25 23:32 JST Bacon承認（評点3.5）。全エリア公開。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ test('AC-REG1 登録定義：intent-pose-map v7・14意図・70ポーズ・歌�
   assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
   assert.equal(man.motions.length, 21); // 全動作MusicXML対応で7件追加
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('AC-REG2 プリセット6舞台・kabukiなし・担当と座敷待機属性', () => {

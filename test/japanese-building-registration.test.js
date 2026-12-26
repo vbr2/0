@@ -14,7 +14,7 @@ import * as THREE from '../src/vendor/three/three.module.min.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 
-test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア未公開維持', () => {
+test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const def = readJson('../src/assets/models/shop-building.json');
   assert.deepEqual(def, JAPANESE_BUILDING_SPEC);
   assert.equal(def.modelId, 'shop-building');
@@ -38,7 +38,7 @@ test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(entry.published, true);
   assert.equal(entry.approval.score, 4.0);
   const areas = readJson('../src/config/area-registry.json');
-  assert.ok(areas.areas.every((a) => a.published === false));
+  assert.ok(areas.areas.every((a) => a.published === true));
 });
 
 test('日本建築承認登録: 生成実測（部品・三角形・bbox・構造ゲート）', () => {
@@ -64,16 +64,16 @@ test('日本建築時代投影: 1900年以前は配置せず店舗入場停止�
   for (const year of [-3000, 1800, 1899]) {
     const proj = projectEra(year);
     assert.equal(proj.hasJapaneseBuilding, false, String(year));
-    const judge = judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year });
+    const judge = judgeEntrance({ areaId: 'shop', published: true, year });
     assert.equal(judge.allowed, false, String(year));
     assert.equal(judge.reason, 'era_mismatch', String(year));
   }
   for (const year of [1900, 2026]) {
     const proj = projectEra(year);
     assert.equal(proj.hasJapaneseBuilding, true, String(year));
-    assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year }).allowed, true);
+    assert.equal(judgeEntrance({ areaId: 'shop', published: true, year }).allowed, true);
     // 未公開優先は不変
-    assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: false, year }).reason, 'not_published');
+    assert.equal(judgeEntrance({ areaId: 'shop', published: false, year }).reason, 'not_published');
   }
   assert.deepEqual(ENTRANCES.shop.position, { x: -27, y: 0, z: -10 });
   assert.equal(ENTRANCES.shop.buildingFromYear, 1900);

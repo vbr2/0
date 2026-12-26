@@ -50,18 +50,18 @@ test('車両走行: 加速・減速・停止、道路両端の転回で向きが
   assert.ok(v.x <= 196);
 });
 
-test('解錠判定: LLM未完了は時代変更不可、開発者確認モードは解錠扱い、現在への帰還は止めない', () => {
-  assert.equal(judgeEraChange({ llmReady: false, devMode: false, currentYear: 2026, targetYear: 1800 }).allowed, false);
-  assert.equal(judgeEraChange({ llmReady: false, devMode: true, currentYear: 2026, targetYear: 1800 }).allowed, true);
-  assert.equal(judgeEraChange({ llmReady: true, devMode: false, currentYear: 2026, targetYear: 1800 }).allowed, true);
-  assert.equal(judgeEraChange({ llmReady: false, devMode: false, currentYear: 1800, targetYear: 2026 }).allowed, true);
+test('解錠判定: LLM未完了は時代変更不可、LLM完了のみ解錠、現在への帰還は止めない（2026-12-27 全エリア公開）', () => {
+  assert.equal(judgeEraChange({ llmReady: false, currentYear: 2026, targetYear: 1800 }).allowed, false);
+  assert.equal(judgeEraChange({ llmReady: false, currentYear: 2026, targetYear: 1800 }).allowed, false); // 確認用解錠なし
+  assert.equal(judgeEraChange({ llmReady: true, currentYear: 2026, targetYear: 1800 }).allowed, true);
+  assert.equal(judgeEraChange({ llmReady: false, currentYear: 1800, targetYear: 2026 }).allowed, true);
 });
 
 test('未解錠では走行しても西暦が進まず、解錠後は速度連動で進む', () => {
   const tm = new TimeMachineService(null, 2026);
   for (let i = 0; i < 50; i++) tm.updateLocalVehicle({ throttle: 1 }, 0.1);
   assert.equal(tm.getCurrentYear(), 2026);
-  tm.setUnlockState({ devMode: true });
+  tm.setUnlockState({ llmReady: true });
   for (let i = 0; i < 50; i++) tm.updateLocalVehicle({ throttle: 1 }, 0.1);
   assert.ok(tm.getCurrentYear() > 2026);
 });
@@ -83,7 +83,7 @@ test('目標年指定: 自動制御で到達し減速停止、0.6秒フェード
   }
   assert.equal(tm.getCurrentYear(), -500);
   // 未解錠でも現在への帰還は止めない
-  tm.setUnlockState({ llmReady: false, devMode: false });
+  tm.setUnlockState({ llmReady: false });
   assert.equal(tm.returnToPresent().ok, true);
   for (let i = 0; i < 5000 && tm.getVehicleState().targetYear != null; i++) {
     tm.updateLocalVehicle({}, 0.1);
@@ -95,8 +95,8 @@ test('時代投影: 作成前・消滅以降は配置せず、橋なし時代は
   const past = projectEra(1800);
   assert.equal(past.hasJapaneseBuilding, false);
   assert.equal(past.kaitakuEntrance, 'stepping-stones');
-  assert.equal(judgeEntrance({ areaId: 'shop', published: false, devEntry: true, year: 1800 }).allowed, false);
-  assert.equal(judgeEntrance({ areaId: 'kaitaku', published: false, devEntry: true, year: 1800 }).allowed, true);
+  assert.equal(judgeEntrance({ areaId: 'shop', published: true, year: 1800 }).allowed, false);
+  assert.equal(judgeEntrance({ areaId: 'kaitaku', published: true, year: 1800 }).allowed, true);
   const present = projectEra(2026);
   assert.equal(present.hasJapaneseBuilding, true);
   assert.equal(present.kaitakuEntrance, 'bridge');

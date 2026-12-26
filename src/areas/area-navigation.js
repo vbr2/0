@@ -23,11 +23,10 @@ export const ENTRANCES = {
  * @param {Object} param0
  * @param {string} param0.areaId - エリアID ('skate' | 'kaitaku' | 'shop')
  * @param {boolean} param0.published - エリアが公開状態かどうか
- * @param {boolean} param0.devEntry - 開発者入場経路がONかどうか
  * @param {number} param0.year - 現在の年（時代）
  * @returns {{ allowed: boolean, reason: string, message: string }}
  */
-export function judgeEntrance({ areaId, published = false, devEntry = false, year = 2026 } = {}) {
+export function judgeEntrance({ areaId, published = false, year = 2026 } = {}) {
   const entrance = ENTRANCES[areaId];
   if (!entrance) {
     return {
@@ -37,9 +36,9 @@ export function judgeEntrance({ areaId, published = false, devEntry = false, yea
     };
   }
 
-  // 1. 未公開状態の判定（開発者入場経路がOFFの場合に制限）
-  // 要点指示書: 「入口判定（未公開優先・時代理由の文言分け）と入場・帰還が動作する。切替OFF時は設計どおり入場停止（『このエリアはまだ公開されていません』）」
-  if (!published && !devEntry) {
+  // 1. 未公開状態の判定（2026-12-27 全エリア公開。開発者確認モードは廃止し、
+  // 公開状態そのもので判定する。未公開を時代理由より優先する）
+  if (!published) {
     return {
       allowed: false,
       reason: 'not_published',
