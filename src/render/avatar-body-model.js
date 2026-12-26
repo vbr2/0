@@ -38,6 +38,11 @@ function skinnedGeometry(THREE, vertices, triangles, skinIndex, skinWeight) {
 // 頂点はバインドポーズの身体座標（X=モデル左+、Y=上、Z=正面+）。
 // 骨行列は解法のFK変換 [R | joint - R・bind] をそのまま与えるため、
 // Skeletonは単位行列でバインドし、applyAvatarPoseでbone.matrixWorldへ直接設定する。
+// bindModeは必ず'detached'にする。既定の'attached'では描画時に
+// bindMatrixInverseがメッシュのワールド行列の逆行列へ更新され、親グループ
+// （アバター配置：楕円軌道・店舗回遊・開拓待機の位置/回転/尺度）の変換が
+// 相殺されて男女とも原点に重なって描かれる（2026-12-27判別測定で確定）。
+// 'detached'では単位行列bindが維持され、親変換がそのまま効く。
 export function buildAvatarBody(THREE, spec) {
   const group = new THREE.Group();
   group.name = spec.id;
@@ -54,6 +59,7 @@ export function buildAvatarBody(THREE, spec) {
     const mesh = new THREE.SkinnedMesh(geo, mat);
     mesh.name = name;
     mesh.frustumCulled = false;
+    mesh.bindMode = 'detached'; // 親変換の相殺防止（上記コメント参照）
     mesh.bind(skeleton, new THREE.Matrix4());
     group.add(mesh);
     meshes.push(mesh);
