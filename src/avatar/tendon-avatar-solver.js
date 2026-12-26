@@ -1,6 +1,13 @@
 // 規約準拠 腱駆動解法（本登録済み。2026-12-26 09:29 JST Bacon承認「規約改訂に基づく腱駆動作り直しはこの構成で承認します」評点3.5）
 // 入力は腱ごとの収縮量0〜1のみ。関節角度は腱の長さから逆算する（3Dモデリング設計規約11.7）。
 // 座標 X=モデル左+, Y=上, Z=正面+。回転 [pitch(X),yaw(Y),roll(Z)]、R=Ry*Rx*Rz。
+// 腱解法高速化 本登録（2026-12-27 Bacon指示「3Dモデリング規約をコマ送りに変更せずに
+// 腱解法高速化してください」、要件定義書第35章 AC-TS5〜TS6）: solveFromContraction は
+// 高速化モジュール tendon-solver-fast.js へ委譲する（同一の数学的定義、計算方法のみ置換）。
+// 他機能（ランドマーク変換・音階伸縮率・部位編集・腱較正・FK・poseRows・
+// interpolatePose・solvePose）と自由度定義 buildDofs は本モジュールに残す。
+// 規約の再生定義「フレーム間の補間は行列の値のまま行う」は維持する（コマ送り不採用）。
+import { solveFromContractionFast } from './tendon-solver-fast.js';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const clamp01=v=>clamp(Number.isFinite(v)?v:0,0,1);
 function matMul(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C;}
@@ -134,48 +141,15 @@ export function contractionFromLengths(spec,lengths){
   return spec.tendons.map((t,i)=>clamp01((t.naturalLength-lengths[i])/t.maxShortening));
 }
 // 収縮量 -> 関節角度: 目標腱長に対する Gauss-Newton（可動域クランプ＋連動射影＋前姿勢への正則化）
+// 高速化本登録（2026-12-27）により tendon-solver-fast.js へ委譲する。数学的定義
+// （非対称残差: 収縮目標より長い場合は1倍、短い場合は0.03倍、正則化lambda=0.1、
+// 最大14反復、直線探索、収束条件）は従来と同一で、索引事前計算・型付き配列・
+// 解析ヤコビアン・疎行列化・Cholesky分解により計算方法だけを置換した。
+// 公開API（引数・戻り値 q/residualRms/maxResidual）は従来どおり。
+// 前提: qInit は可動域内かつDIP連動射影済み（ゼロ姿勢または前回解。補間再生の使い方と同じ）。
 export function solveFromContraction(spec,dofs,t,qInit=null,opts={}){
-  const target=spec.tendons.map((td,i)=>td.naturalLength-clamp01(t[i]??td.bindContraction)*td.maxShortening);
-  const scale=spec.tendons.map(td=>td.maxShortening);
-  let q=qInit?[...qInit]:new Array(dofs.length).fill(0);
-  const qPrior=[...q];
-  const lambda=opts.lambda??0.1, iters=opts.iters??14;
-  // 非対称残差: 収縮目標より長い（引き伸ばされている）場合は強く、短い（弛んでいる）場合は弱く罰する。
-  // 拮抗筋が伸ばされてt=0に張り付いた腱が姿勢を引っ張らないため。
-  const residual=qq=>{ const L=tendonLengths(spec,dofs,qq); return L.map((v,i)=>{const d=(v-target[i])/scale[i]; return d>0?d:0.03*d;}); };
-  let r=residual(q);
-  for(let iter=0;iter<iters;iter++){
-    const m=r.length,n=q.length,eps=1e-4;
-    const J=[];
-    for(let j=0;j<n;j++){
-      const qq=[...q]; qq[j]=clamp(qq[j]+eps,dofs[j].lo,dofs[j].hi);
-      const d=qq[j]-q[j]; if(Math.abs(d)<1e-9){J.push(new Array(m).fill(0));continue;}
-      projectLinkage(dofs,qq);
-      const rj=residual(qq); J.push(rj.map((v,i)=>(v-r[i])/d));
-    }
-    // (J^T J + lambda I) dq = -(J^T r + lambda (q-qPrior))
-    const A=Array.from({length:n},()=>new Array(n).fill(0)), g=new Array(n).fill(0);
-    for(let a=0;a<n;a++){
-      for(let i=0;i<m;i++) g[a]+=J[a][i]*r[i];
-      g[a]+=lambda*(q[a]-qPrior[a]);
-      for(let b=a;b<n;b++){ let s=0; for(let i=0;i<m;i++) s+=J[a][i]*J[b][i]; A[a][b]=s; A[b][a]=s; }
-      A[a][a]+=lambda+1e-9;
-    }
-    const dq=solveLinear(A,g.map(v=>-v));
-    let step=1, improved=false;
-    const cost=(rr,qq)=>rr.reduce((s,v)=>s+v*v,0)+lambda*qq.reduce((s,v,i)=>s+(v-qPrior[i])**2,0);
-    for(let ls=0;ls<6;ls++){
-      const qn=q.map((v,i)=>clamp(v+step*dq[i],dofs[i].lo,dofs[i].hi));
-      projectLinkage(dofs,qn);
-      const rn=residual(qn);
-      if(cost(rn,qn)<cost(r,q)){ q=qn; r=rn; improved=true; break; }
-      step*=0.5;
-    }
-    if(!improved) break;
-    if(Math.sqrt(cost(r,q)/r.length)<0.01) break;
-  }
-  const rms=Math.sqrt(r.reduce((s,v)=>s+v*v,0)/r.length);
-  return {q,residualRms:rms,maxResidual:Math.max(...r.map(Math.abs))};
+  const solved=solveFromContractionFast(spec,dofs,t,qInit,opts);
+  return {q:solved.q,residualRms:solved.residualRms,maxResidual:solved.maxResidual};
 }
 function solveLinear(A,b){
   const n=b.length,M=A.map((row,i)=>[...row,b[i]]);
