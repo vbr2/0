@@ -17,17 +17,17 @@ const male = readJson('../src/assets/models/avatar-body-male.json');
 const female = readJson('../src/assets/models/avatar-body-female.json');
 const specs = [male, female];
 
-test('AC-KS1 version 5・評点4.5・published・承認記録・既知欠陥記録', () => {
+test('AC-KS1 version 6・評点4.5・published・承認記録・既知欠陥記録（2026-12-27 顎是正登録で更新）', () => {
   for (const spec of specs) {
-    assert.equal(spec.version, '5', spec.id);
+    assert.equal(spec.version, '6', spec.id); // 2026-12-27 男性顎の微小辺重み是正承認登録で5→6
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.approval.date, '2026-12-26', spec.id);
+    assert.equal(spec.approval.date, '2026-12-27', spec.id); // 顎是正承認日へ更新
     assert.equal(spec.approval.approver, 'Bacon', spec.id);
     assert.equal(spec.approval.score, 4.5, spec.id);
-    assert.equal(spec.approval.note, '膝スキニング重み是正試作はこの構成で承認', spec.id);
-    assert.ok(Array.isArray(spec.knownDefects) && spec.knownDefects.length === 2, spec.id);
-    assert.match(spec.knownDefects[0], /顎の微小辺.*0\.13mm.*11\.3662/, spec.id);
-    assert.match(spec.knownDefects[1], /腱解法速度.*989ms.*92\.597ms/, spec.id);
+    assert.equal(spec.approval.note, '男性顎の微小辺重み是正試作はこの構成で承認', spec.id); // 顎是正承認へ更新
+    // 2026-12-27 顎是正登録で男性顎の微小辺は解消し knownDefects から除去。残るのは腱解法速度のみ
+    assert.ok(Array.isArray(spec.knownDefects) && spec.knownDefects.length === 1, spec.id);
+    assert.match(spec.knownDefects[0], /腱解法速度.*989ms.*92\.597ms/, spec.id);
   }
 });
 
@@ -81,13 +81,13 @@ test('AC-KS3 skinBase64 top3整合・boneInfluenceVerts全骨>0', () => {
   }
 });
 
-test('AC-KS4 マニフェストversion 13・アバターversion 5・全エリア未公開・座位ポーズ適用', () => {
+test('AC-KS4 マニフェストversion 14・アバターversion 6・全エリア未公開・座位ポーズ適用（2026-12-27 顎是正登録で更新）', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '13');
+  assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
-    assert.ok(m && m.published === true && m.version === '5' && m.approval.score === 4.5, sex);
-    assert.equal(m.approval.note, '膝スキニング重み是正試作はこの構成で承認', sex);
+    assert.ok(m && m.published === true && m.version === '6' && m.approval.score === 4.5, sex); // 顎是正登録で更新
+    assert.equal(m.approval.note, '男性顎の微小辺重み是正試作はこの構成で承認', sex); // 顎是正承認へ更新
     assert.equal(m.triangles, 23336, sex);
   }
   const areas = readJson('../src/config/area-registry.json');

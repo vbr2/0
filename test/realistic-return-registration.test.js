@@ -17,9 +17,9 @@ const defs = readJson('../src/assets/motions/intent-pose-map.json');
 
 test('AC-HR1 Realistic全身・衣装なし・全身単色（眼球も同色）・衣装資産保持', () => {
   for (const [spec, color, costumeCount] of [[male, '#87CEEB', 22], [female, '#F09199', 24]]) {
-    assert.equal(spec.version, '5', spec.id); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
+    assert.equal(spec.version, '6', spec.id); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.approval.score, 4.5, spec.id); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
+    assert.equal(spec.approval.score, 4.5, spec.id); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新
     assert.match(spec.baseMesh, /_realistic$/, spec.id);
     assert.equal(spec.baseVertexCount, 10582, spec.id);
     assert.equal(spec.basePolygonCount, 10590, spec.id);
@@ -60,12 +60,12 @@ test('AC-HR2 腱駆動不変：61骨・腱92・全108行・ポーズ70件・楽�
   }
 });
 
-test('AC-HR4 マニフェストversion 13・モデルpublished=true・全エリア未公開', () => {
+test('AC-HR4 マニフェストversion 14・モデルpublished=true・全エリア未公開', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '13'); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
+  assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
-    assert.ok(m && m.published === true && m.version === '5' && m.approval.score === 4.5, sex); // 2026-12-26 膝スキニング重み是正承認登録（評点4.5）で更新
+    assert.ok(m && m.published === true && m.version === '6' && m.approval.score === 4.5, sex); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新
     assert.equal(m.triangles, 23336, sex);
   }
   const areas = readJson('../src/config/area-registry.json');

@@ -1,5 +1,5 @@
 {
- "version": "13",
+ "version": "14",
  "models": [
   {
    "modelId": "skate-tree",
@@ -37,7 +37,7 @@
    "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "この構成で承認（存在開始年1900年案含む）。2026-12-25 店舗内部に合わせ左右反転"
    }
   },
@@ -54,7 +54,7 @@
    "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
    }
   },
@@ -70,7 +70,7 @@
    "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
    }
   },
@@ -87,7 +87,7 @@
    "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
    }
   },
@@ -121,7 +121,7 @@
    "approval": {
     "date": "2026-12-25",
     "approver": "Bacon",
-    "score": 4.0,
+    "score": 4,
     "note": "この構成で承認"
    }
   },
@@ -133,13 +133,13 @@
    "definition": "src/assets/models/avatar-body-male.json",
    "triangles": 23336,
    "createdYear": null,
-   "version": "5",
+   "version": "6",
    "published": true,
    "approval": {
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "approver": "Bacon",
     "score": 4.5,
-    "note": "膝スキニング重み是正試作はこの構成で承認"
+    "note": "男性顎の微小辺重み是正試作はこの構成で承認"
    }
   },
   {
@@ -150,13 +150,13 @@
    "definition": "src/assets/models/avatar-body-female.json",
    "triangles": 23336,
    "createdYear": null,
-   "version": "5",
+   "version": "6",
    "published": true,
    "approval": {
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "approver": "Bacon",
     "score": 4.5,
-    "note": "膝スキニング重み是正試作はこの構成で承認"
+    "note": "男性顎の微小辺重み是正試作はこの構成で承認"
    }
   },
   {
