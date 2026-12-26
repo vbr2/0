@@ -1,0 +1,81 @@
+{
+ "version": "1",
+ "published": true,
+ "note": "2026-12-26 09:29 JST Bacon承認により本登録。MusicXML全キャラクター動作適応の対応表。全35楽譜。全動作はポーズ組み合わせ＋MusicXMLリズムで保存し、時刻で直接ポーズ切替を決めない。エリアpublishedは未公開維持。",
+ "categories": {
+  "intent_and_kimono_movement": {
+   "scores": [
+    "tea_serve_m",
+    "tea_serve_f",
+    "charcoal_place_m",
+    "charcoal_place_f",
+    "season_comfort_m",
+    "season_comfort_f",
+    "flower_arrange_m",
+    "flower_arrange_f",
+    "early_ready_m",
+    "early_ready_f",
+    "umbrella_ready_m",
+    "umbrella_ready_f",
+    "guest_care_m",
+    "guest_care_f",
+    "wave_m",
+    "wave_f"
+   ]
+  },
+  "skate_intent": {
+   "scores": [
+    "glide_deep",
+    "ice_dance_step",
+    "spin_high",
+    "jump_arc"
+   ]
+  },
+  "stage_performance": {
+   "scores": [
+    "stage_kodan_m",
+    "stage_rakugo_f"
+   ]
+  },
+  "walk": {
+   "scores": [
+    "walk_m",
+    "walk_f"
+   ]
+  },
+  "stage_enter_exit": {
+   "scores": [
+    "stage_enter_m",
+    "stage_enter_f",
+    "stage_exit_m",
+    "stage_exit_f"
+   ]
+  },
+  "turntable_flip_performer": {
+   "scores": [
+    "stage_flip_m",
+    "stage_flip_f"
+   ],
+   "sync": "回り舞台回転は拍に同期（4/4・tempo40＝1小節6.0秒）"
+  },
+  "idle_waiting": {
+   "scores": [
+    "idle_wait_m",
+    "idle_wait_f",
+    "idle_seated_wait_m",
+    "idle_seated_wait_f"
+   ]
+  },
+  "skate_circulation": {
+   "scores": [
+    "skate_circulation"
+   ]
+  }
+ },
+ "approval": {
+  "date": "2026-12-26",
+  "approver": "Bacon",
+  "score": 3.5,
+  "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+ }
+}

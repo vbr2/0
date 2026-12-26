@@ -1,513 +1,681 @@
 {
-  "version": "10",
-  "models": [
-    {
-      "modelId": "skate-tree",
-      "name": "巨大クリスマスツリー",
-      "type": "prop",
-      "areaId": "skate",
-      "definition": "src/assets/models/skate-tree.json",
-      "triangles": 24668,
-      "createdYear": 1980,
-      "version": "2",
-      "published": true
+ "version": "11",
+ "models": [
+  {
+   "modelId": "skate-tree",
+   "name": "巨大クリスマスツリー",
+   "type": "prop",
+   "areaId": "skate",
+   "definition": "src/assets/models/skate-tree.json",
+   "triangles": 24668,
+   "createdYear": 1980,
+   "version": "2",
+   "published": true
+  },
+  {
+   "modelId": "kaitaku-music-ball",
+   "name": "演奏ボール",
+   "type": "instrument",
+   "areaId": "kaitaku",
+   "definition": "src/assets/models/kaitaku-music-ball.json",
+   "score": "src/assets/scores/sample-demo.musicxml",
+   "triangles": 80,
+   "createdYear": 2020,
+   "version": "1",
+   "published": true
+  },
+  {
+   "modelId": "shop-building",
+   "name": "日本建築（うなぎの寝床型・店舗）",
+   "type": "building",
+   "areaId": "shop",
+   "definition": "src/assets/models/shop-building.json",
+   "triangles": 15524,
+   "createdYear": 1900,
+   "version": "10",
+   "published": true,
+   "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "この構成で承認（存在開始年1900年案含む）。2026-12-25 店舗内部に合わせ左右反転"
+   }
+  },
+  {
+   "modelId": "kaitaku-shimanami-bridge",
+   "name": "しまなみ海道モデル 連続橋（全区間歩道・橋上張り出し）",
+   "type": "structure",
+   "areaId": "skate",
+   "definition": "src/assets/models/kaitaku-shimanami-bridge.json",
+   "triangles": 20064,
+   "createdYear": 1999,
+   "version": "3",
+   "published": true,
+   "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
+   }
+  },
+  {
+   "modelId": "kaitaku-shimanami-strait",
+   "name": "しまなみ海道モデル 海峡・島・集落・飛び石",
+   "type": "terrain",
+   "areaId": "skate",
+   "definition": "src/assets/models/kaitaku-shimanami-strait.json",
+   "triangles": 16044,
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
+   }
+  },
+  {
+   "modelId": "skate-road",
+   "name": "道路（全区間歩道・南側直線・取付勾配・歩行接続）",
+   "type": "structure",
+   "areaId": "skate",
+   "definition": "src/assets/models/skate-road.json",
+   "triangles": 7392,
+   "createdYear": 1960,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
+   }
+  },
+  {
+   "modelId": "sports-car",
+   "name": "スポーツカー（一体成形・バタフライドア）",
+   "type": "vehicle",
+   "areaId": "skate",
+   "definition": "src/assets/models/sports-car.json",
+   "triangles": 116676,
+   "createdYear": null,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-24",
+    "approver": "Bacon",
+    "score": 4.5,
+    "note": "一体成形方式で承認"
+   }
+  },
+  {
+   "modelId": "shop-interior",
+   "name": "店舗内部（承認平面への差し替え）",
+   "type": "building",
+   "areaId": "shop",
+   "definition": "src/assets/models/shop-interior.json",
+   "triangles": 15692,
+   "createdYear": 1900,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-25",
+    "approver": "Bacon",
+    "score": 4.0,
+    "note": "この構成で承認"
+   }
+  },
+  {
+   "modelId": "avatar-body-male",
+   "name": "アバター本体 男性（標準ベース・61骨・腱駆動・着物）",
+   "type": "character",
+   "areaId": "shop",
+   "definition": "src/assets/models/avatar-body-male.json",
+   "triangles": 34352,
+   "createdYear": null,
+   "version": "3",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "modelId": "avatar-body-female",
+   "name": "アバター本体 女性（標準ベース・61骨・腱駆動・着物）",
+   "type": "character",
+   "areaId": "shop",
+   "definition": "src/assets/models/avatar-body-female.json",
+   "triangles": 37700,
+   "createdYear": null,
+   "version": "3",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "modelId": "pattern-kimono-male",
+   "name": "着物型紙 男性（5点）",
+   "type": "pattern",
+   "areaId": "shop",
+   "definition": "src/assets/models/pattern-kimono-male.json",
+   "triangles": 0,
+   "createdYear": null,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-25",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
+   }
+  },
+  {
+   "modelId": "pattern-kimono-female",
+   "name": "着物型紙 女性（5点）",
+   "type": "pattern",
+   "areaId": "shop",
+   "definition": "src/assets/models/pattern-kimono-female.json",
+   "triangles": 0,
+   "createdYear": null,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-25",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
+   }
+  }
+ ],
+ "motions": [
+  {
+   "intentId": "glide_deep",
+   "name": "低重心グライド",
+   "type": "motion",
+   "areaId": "skate",
+   "score": "src/assets/scores/glide_deep.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "ice_dance_step",
+   "name": "ワルツ型ステップ",
+   "type": "motion",
+   "areaId": "skate",
+   "score": "src/assets/scores/ice_dance_step.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "spin_high",
+   "name": "スピン加速・保持・減速",
+   "type": "motion",
+   "areaId": "skate",
+   "score": "src/assets/scores/spin_high.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "jump_arc",
+   "name": "助走→滞空→着氷",
+   "type": "motion",
+   "areaId": "skate",
+   "score": "src/assets/scores/jump_arc.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "tea_serve",
+   "name": "茶は服のよきように点て（点てる／飲む）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/tea_serve_m.musicxml"
     },
-    {
-      "modelId": "kaitaku-music-ball",
-      "name": "演奏ボール",
-      "type": "instrument",
-      "areaId": "kaitaku",
-      "definition": "src/assets/models/kaitaku-music-ball.json",
-      "score": "src/assets/scores/sample-demo.musicxml",
-      "triangles": 80,
-      "createdYear": 2020,
-      "version": "1",
-      "published": true
-    },
-    {
-      "modelId": "shop-building",
-      "name": "日本建築（うなぎの寝床型・店舗）",
-      "type": "building",
-      "areaId": "shop",
-      "definition": "src/assets/models/shop-building.json",
-      "triangles": 15524,
-      "createdYear": 1900,
-      "version": "10",
-      "published": true,
-      "approval": {
-        "date": "2026-12-24",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認（存在開始年1900年案含む）。2026-12-25 店舗内部に合わせ左右反転"
-      }
-    },
-    {
-      "modelId": "kaitaku-shimanami-bridge",
-      "name": "しまなみ海道モデル 連続橋（全区間歩道・橋上張り出し）",
-      "type": "structure",
-      "areaId": "skate",
-      "definition": "src/assets/models/kaitaku-shimanami-bridge.json",
-      "triangles": 20064,
-      "createdYear": 1999,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-24",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
-      }
-    },
-    {
-      "modelId": "kaitaku-shimanami-strait",
-      "name": "しまなみ海道モデル 海峡・島・集落・飛び石",
-      "type": "terrain",
-      "areaId": "skate",
-      "definition": "src/assets/models/kaitaku-shimanami-strait.json",
-      "triangles": 16044,
-      "version": "2",
-      "published": true,
-      "approval": {
-        "date": "2026-12-24",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "しまなみ海道モデルで承認（存在開始年1999年案含む）"
-      }
-    },
-    {
-      "modelId": "skate-road",
-      "name": "道路（全区間歩道・南側直線・取付勾配・歩行接続）",
-      "type": "structure",
-      "areaId": "skate",
-      "definition": "src/assets/models/skate-road.json",
-      "triangles": 7392,
-      "createdYear": 1960,
-      "version": "4",
-      "published": true,
-      "approval": {
-        "date": "2026-12-24",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "全区間歩道で承認（橋モデル差し替え・存在開始年1960年案含む）"
-      }
-    },
-    {
-      "modelId": "sports-car",
-      "name": "スポーツカー（一体成形・バタフライドア）",
-      "type": "vehicle",
-      "areaId": "skate",
-      "definition": "src/assets/models/sports-car.json",
-      "triangles": 116676,
-      "createdYear": null,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-24",
-        "approver": "Bacon",
-        "score": 4.5,
-        "note": "一体成形方式で承認"
-      }
-    },
-    {
-      "modelId": "shop-interior",
-      "name": "店舗内部（承認平面への差し替え）",
-      "type": "building",
-      "areaId": "shop",
-      "definition": "src/assets/models/shop-interior.json",
-      "triangles": 15692,
-      "createdYear": 1900,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認"
-      }
-    },
-    {
-      "modelId": "avatar-body-male",
-      "name": "アバター本体 男性（Human Base Meshes・着物・腱駆動）",
-      "type": "character",
-      "areaId": "shop",
-      "definition": "src/assets/models/avatar-body-male.json",
-      "triangles": 10228,
-      "createdYear": null,
-      "version": "2",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "modelId": "avatar-body-female",
-      "name": "アバター本体 女性（Human Base Meshes・着物・腱駆動）",
-      "type": "character",
-      "areaId": "shop",
-      "definition": "src/assets/models/avatar-body-female.json",
-      "triangles": 10800,
-      "createdYear": null,
-      "version": "2",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "modelId": "pattern-kimono-male",
-      "name": "着物型紙 男性（5点）",
-      "type": "pattern",
-      "areaId": "shop",
-      "definition": "src/assets/models/pattern-kimono-male.json",
-      "triangles": 0,
-      "createdYear": null,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "modelId": "pattern-kimono-female",
-      "name": "着物型紙 女性（5点）",
-      "type": "pattern",
-      "areaId": "shop",
-      "definition": "src/assets/models/pattern-kimono-female.json",
-      "triangles": 0,
-      "createdYear": null,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
+    "female": {
+     "score": "src/assets/scores/tea_serve_f.musicxml"
     }
-  ],
-  "motions": [
-    {
-      "intentId": "glide_deep",
-      "name": "低重心グライド",
-      "type": "motion",
-      "areaId": "skate",
-      "score": "src/assets/scores/glide_deep.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": true,
-      "playAudio": false,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認"
-      }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "charcoal_place",
+   "name": "炭は湯の沸くように（炭をくべる／お湯を注ぐ）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/charcoal_place_m.musicxml"
     },
-    {
-      "intentId": "ice_dance_step",
-      "name": "ワルツ型ステップ",
-      "type": "motion",
-      "areaId": "skate",
-      "score": "src/assets/scores/ice_dance_step.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": true,
-      "playAudio": false,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認"
-      }
-    },
-    {
-      "intentId": "spin_high",
-      "name": "スピン加速・保持・減速",
-      "type": "motion",
-      "areaId": "skate",
-      "score": "src/assets/scores/spin_high.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": true,
-      "playAudio": false,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認"
-      }
-    },
-    {
-      "intentId": "jump_arc",
-      "name": "助走→滞空→着氷",
-      "type": "motion",
-      "areaId": "skate",
-      "score": "src/assets/scores/jump_arc.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 4.0,
-        "note": "この構成で承認"
-      }
-    },
-    {
-      "intentId": "tea_serve",
-      "name": "茶は服のよきように点て（点てる／飲む）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/tea_serve_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/tea_serve_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "charcoal_place",
-      "name": "炭は湯の沸くように（炭をくべる／お湯を注ぐ）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/charcoal_place_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/charcoal_place_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "season_comfort",
-      "name": "夏は涼しく、冬は暖かに（うちわで仰ぐ／火に当たる）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/season_comfort_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/season_comfort_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "flower_arrange",
-      "name": "花は野にあるように（花を摘む／花を活ける）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/flower_arrange_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/flower_arrange_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "early_ready",
-      "name": "刻限は早めに（時計を見る／急ぐ）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/early_ready_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/early_ready_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "umbrella_ready",
-      "name": "降らずとも雨の用意（雨が止んだ／傘を指す）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/umbrella_ready_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/umbrella_ready_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "guest_care",
-      "name": "相客に心せよ（女性を気遣う／感謝する）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/guest_care_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/guest_care_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "wave",
-      "name": "手振り（維持）",
-      "type": "motion",
-      "areaId": "shop",
-      "variants": {
-        "male": {
-          "score": "src/assets/scores/wave_m.musicxml"
-        },
-        "female": {
-          "score": "src/assets/scores/wave_f.musicxml"
-        }
-      },
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "version": "3",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "stage_kodan",
-      "name": "舞台 講談（男性1人・回り舞台反転）",
-      "type": "motion",
-      "areaId": "shop",
-      "score": "src/assets/scores/stage_kodan_m.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "performer": "male",
-      "musicCue": "harisen-rhythm",
-      "acousticZone": "stage",
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
-    },
-    {
-      "intentId": "stage_rakugo",
-      "name": "舞台 落語（女性1人・回り舞台反転）",
-      "type": "motion",
-      "areaId": "shop",
-      "score": "src/assets/scores/stage_rakugo_f.musicxml",
-      "definition": "src/assets/motions/intent-pose-map.json",
-      "loop": false,
-      "playAudio": false,
-      "performer": "female",
-      "musicCue": "debayashi-shamisen",
-      "acousticZone": "stage",
-      "version": "1",
-      "published": true,
-      "approval": {
-        "date": "2026-12-25",
-        "approver": "Bacon",
-        "score": 3.5,
-        "note": "回り舞台の反転で出入りする講談・落語はこの構成で承認（着物の所作・衣装・髪型を含む）"
-      }
+    "female": {
+     "score": "src/assets/scores/charcoal_place_f.musicxml"
     }
-  ]
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "season_comfort",
+   "name": "夏は涼しく、冬は暖かに（うちわで仰ぐ／火に当たる）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/season_comfort_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/season_comfort_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "flower_arrange",
+   "name": "花は野にあるように（花を摘む／花を活ける）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/flower_arrange_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/flower_arrange_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "early_ready",
+   "name": "刻限は早めに（時計を見る／急ぐ）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/early_ready_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/early_ready_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "umbrella_ready",
+   "name": "降らずとも雨の用意（雨が止んだ／傘を指す）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/umbrella_ready_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/umbrella_ready_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "guest_care",
+   "name": "相客に心せよ（女性を気遣う／感謝する）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/guest_care_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/guest_care_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "wave",
+   "name": "手振り（維持）",
+   "type": "motion",
+   "areaId": "shop",
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/wave_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/wave_f.musicxml"
+    }
+   },
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "4",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "stage_kodan",
+   "name": "舞台 講談（男性1人・回り舞台反転）",
+   "type": "motion",
+   "areaId": "shop",
+   "score": "src/assets/scores/stage_kodan_m.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "performer": "male",
+   "musicCue": "harisen-rhythm",
+   "acousticZone": "stage",
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "stage_rakugo",
+   "name": "舞台 落語（女性1人・回り舞台反転）",
+   "type": "motion",
+   "areaId": "shop",
+   "score": "src/assets/scores/stage_rakugo_f.musicxml",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "performer": "female",
+   "musicCue": "debayashi-shamisen",
+   "acousticZone": "stage",
+   "version": "2",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   }
+  },
+  {
+   "intentId": "walk",
+   "name": "歩行",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/walk_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/walk_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "stage_enter",
+   "name": "舞台出入り 入場",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/stage_enter_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/stage_enter_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "stage_exit",
+   "name": "舞台出入り 退場",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/stage_exit_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/stage_exit_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "stage_flip",
+   "name": "回り舞台反転（演者）",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": false,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/stage_flip_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/stage_flip_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "idle_wait",
+   "name": "待機",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/idle_wait_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/idle_wait_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "idle_seated_wait",
+   "name": "座位待機",
+   "type": "motion",
+   "areaId": "shop",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "variants": {
+    "male": {
+     "score": "src/assets/scores/idle_seated_wait_m.musicxml"
+    },
+    "female": {
+     "score": "src/assets/scores/idle_seated_wait_f.musicxml"
+    }
+   }
+  },
+  {
+   "intentId": "skate_circulation",
+   "name": "スケート周回",
+   "type": "motion",
+   "areaId": "skate",
+   "definition": "src/assets/motions/intent-pose-map.json",
+   "loop": true,
+   "playAudio": false,
+   "version": "1",
+   "published": true,
+   "approval": {
+    "date": "2026-12-26",
+    "approver": "Bacon",
+    "score": 3.5,
+    "note": "規約改訂に基づく腱駆動作り直しはこの構成で承認"
+   },
+   "score": "src/assets/scores/skate_circulation.musicxml"
+  }
+ ]
 }

@@ -28,15 +28,18 @@ for (const [id, sp] of Object.entries(SPEC)) {
     }
   });
 }
-test('AC-M2 腱値0〜1・16行', () => {
+test('AC-M2 腱値0〜1・全108行', () => {
+  // 2026-12-26 規約改訂腱駆動作り直し: 骨格16行→腱92＋表情12＋眼球4＝全108行（男女別rows）
+  assert.equal(defs.rowCount, 108); assert.equal(defs.rowOrder.length, 108);
   for (const [name, p] of Object.entries(defs.poses)) {
-    // 茶道七則ポーズ41件も骨格16行（旧bow・idle 4行ポーズは2026-12-25七則登録で除去）
-    assert.equal(p.skeletal.length, 16, name);
-    for (const v of p.skeletal) assert.ok(v >= 0 && v <= 1, name);
+    for (const sex of ['male', 'female']) {
+      assert.equal(p.bySex[sex].rows.length, 108, name + sex);
+      for (const v of p.bySex[sex].rows) assert.ok(v >= 0 && v <= 1, name);
+    }
   }
 });
 test('AC-M3 ループとjump_arc 1回再生後復帰', () => {
-  const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);
+  const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm);
   mp.loadMotionDefinitions(defs);
   const xml = readFileSync(new URL('../src/assets/scores/glide_deep.musicxml', import.meta.url), 'utf8');
   assert.equal(mp.playTimeline('glide_deep', parseMusicXmlTimeline(xml), { loop: true }), true);
@@ -47,7 +50,7 @@ test('AC-M3 ループとjump_arc 1回再生後復帰', () => {
   mp.update(100); assert.equal(ended, true); assert.equal(mp._currentClip, 'idle_skate');
 });
 test('AC-M4 補間と休符待機', () => {
-  const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);
+  const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm);
   mp.loadMotionDefinitions(defs);
   const xml = readFileSync(new URL('../src/assets/scores/ice_dance_step.musicxml', import.meta.url), 'utf8');
   const evs = parseMusicXmlTimeline(xml);
@@ -59,7 +62,7 @@ test('AC-M4 補間と休符待機', () => {
   assert.notDeepEqual(after, before);
 });
 test('AC-M5 未登録の意図IDは再生しない', () => {
-  const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);
+  const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm);
   mp.loadMotionDefinitions(defs);
   assert.equal(mp.playTimeline('unknown', [], {}), false);
   assert.equal(defs.published, true); // 2026-12-25承認・本登録（エリア未公開は維持）
@@ -68,7 +71,7 @@ test('AC-M5 未登録の意図IDは再生しない', () => {
 
 test('AC-M6 本登録：マニフェストmotions公開・全エリア未公開維持', () => {
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.motions.length, 14); // 2026-12-25 舞台講談・落語2件追加で計14件
+  assert.equal(man.motions.length, 21); // 2026-12-26 全動作MusicXML対応で7件追加し計21件
   for (const m of man.motions.filter((x) => x.areaId === 'skate')) {
     assert.equal(m.published, true, m.intentId);
     assert.equal(defs.intents[m.intentId].published, true, m.intentId);
@@ -108,13 +111,15 @@ test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器�
   const shichiPoses = Object.entries(defs.poses).filter(([n]) => n.endsWith('_m') || n.endsWith('_f'));
   assert.equal(shichiPoses.length, 55); // 着物41件＋舞台14件（2026-12-25承認、歌舞伎44件を置換）
   for (const [name, p] of shichiPoses) {
-    assert.equal(p.skeletal.length, 16, name); assert.equal(p.expressions.length, 12, name); assert.equal(p.eyeLook.length, 4, name);
-    for (const v of [...p.skeletal, ...p.expressions, ...p.eyeLook]) assert.ok(v >= 0 && v <= 1, name);
+    for (const sex of ['male', 'female']) { // 2026-12-26 全108行化
+      assert.equal(p.bySex[sex].rows.length, 108, name + sex);
+      for (const v of p.bySex[sex].rows) assert.ok(v >= 0 && v <= 1, name);
+    }
   }
   for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(defs.intents[old], undefined, old);
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.version, '10'); // 回り舞台反転講談・落語／着物所作登録で9→10
-  assert.equal(man.motions.length, 14); // スケート4件＋七則・wave 8件＋舞台2件
+  assert.equal(man.version, '11'); // 2026-12-26 規約改訂腱駆動作り直し登録で10→11
+  assert.equal(man.motions.length, 21); // スケート4件＋七則・wave 8件＋舞台2件＋全動作7件
   for (const id of Object.keys(SHICHI)) {
     const m = man.motions.find((x) => x.intentId === id);
     assert.ok(m && m.published === true && m.approval.score === 3.5, id);
@@ -125,7 +130,7 @@ test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器�
 test('AC-REG1 分類→男女別再生→男女別idle復帰、旧意図IDは再生しない', () => {
   for (const [variant, suffix] of [['male', 'm'], ['female', 'f']]) {
     for (const id of Object.keys(SHICHI)) {
-      const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm);
+      const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm);
       const ac = new AvatarController(tm, mp, null, 'player', variant);
       mp.loadMotionDefinitions(defs);
       assert.equal(mp.playByIntent(id, 1.0, variant), false, '楽譜未読み込みは再生しない');
@@ -133,7 +138,7 @@ test('AC-REG1 分類→男女別再生→男女別idle復帰、旧意図IDは再
       assert.equal(ac.triggerMotion(id), true, `${variant} ${id}`);
       ac.update(100); assert.equal(mp._currentClip, `idle_${suffix}`, `${variant} ${id}`);
     }
-    const tm = new TendonMatrix(16); const mp = new MotionPlayer(tm); mp.loadMotionDefinitions(defs);
+    const tm = new TendonMatrix(92); const mp = new MotionPlayer(tm); mp.loadMotionDefinitions(defs);
     for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(mp.playByIntent(old, 1.0, variant), false, old);
   }
 });

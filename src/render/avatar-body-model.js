@@ -1,13 +1,13 @@
 /**
- * アバター本体（Human Base Meshes男女・61骨リグ・腱駆動）の描画。
+ * アバター本体（標準ベース男女・61骨・腱駆動）の描画。
  * 仕様は src/assets/models/avatar-body-male.json / avatar-body-female.json。
- * 承認記録: 2026-12-25 22:38 JST Bacon承認
- * 「歌舞伎の所作による男女別動作はこの構成で承認します」（評点3.5）に合わせて本登録。
- * テクスチャなし・色分けマネキン。小道具なし（動作のみで表現）。
- * 部品単位の剛体変換（スキニング・衣装型紙・髪・頭部モーフは残工程）。
+ * 承認記録: 2026-12-26 09:29 JST Bacon承認
+ * 「規約改訂に基づく腱駆動作り直しはこの構成で承認します」（評点3.5）により本登録。
+ * 標準モデル全身無加工＋腱目録92本＋表情モーフ12種＋眼球4行＋スキニング＋着物再フィット。
+ * テクスチャなし・色分け。小道具なし（動作のみで表現）。
  * モデルpublished=true、エリアpublishedは未公開維持。
  */
-import { forwardKinematics } from '../avatar/tendon-avatar-solver.js';
+import { buildDofs, solvePose, poseRows } from '../avatar/tendon-avatar-solver.js';
 
 export const AVATAR_BODY_SPEC_PATHS = {
   male: './src/assets/models/avatar-body-male.json',
@@ -15,51 +15,119 @@ export const AVATAR_BODY_SPEC_PATHS = {
 };
 export const AVATAR_POSE_MAP_PATH = './src/assets/motions/intent-pose-map.json';
 
-// 仕様JSONから部品メッシュ群（THREE.Group）を構築する。
+function skinnedGeometry(THREE, vertices, triangles, skinIndex, skinWeight) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices.flat()), 3));
+  const idx = new Uint16Array(vertices.length * 4);
+  const wgt = new Float32Array(vertices.length * 4);
+  for (let i = 0; i < vertices.length; i++) {
+    const si = skinIndex[i] || [0], sw = skinWeight[i] || [1];
+    for (let k = 0; k < 4; k++) { idx[i * 4 + k] = si[k] ?? si[0] ?? 0; wgt[i * 4 + k] = sw[k] ?? 0; }
+  }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(wgt, 4));
+  const index = [];
+  for (const tri of triangles) index.push(tri[0], tri[1], tri[2]);
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 仕様JSONからSkinnedMesh群（THREE.Group）を構築する。
 // 頂点はバインドポーズの身体座標（X=モデル左+、Y=上、Z=正面+）。
+// 骨行列は解法のFK変換 [R | joint - R・bind] をそのまま与えるため、
+// Skeletonは単位行列でバインドし、applyAvatarPoseでbone.matrixWorldへ直接設定する。
 export function buildAvatarBody(THREE, spec) {
   const group = new THREE.Group();
   group.name = spec.id;
+  const bones = spec.bones.map((b) => {
+    const bone = new THREE.Bone();
+    bone.name = b.name;
+    bone.matrixAutoUpdate = false;
+    return bone;
+  });
+  const skeleton = new THREE.Skeleton(bones);
   const meshes = [];
-  for (const part of spec.parts) {
-    const positions = new Float32Array(part.vertices.flat());
-    const index = [];
-    for (const tri of part.triangles) index.push(tri[0], tri[1], tri[2]);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setIndex(index);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(part.color), roughness: 0.55 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = part.id;
-    mesh.userData.bone = part.bone;
-    mesh.matrixAutoUpdate = false;
+  const addMesh = (geo, color, name) => {
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55 });
+    const mesh = new THREE.SkinnedMesh(geo, mat);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.bind(skeleton, new THREE.Matrix4());
     group.add(mesh);
     meshes.push(mesh);
+    return mesh;
+  };
+  // 本体（表情モーフ12種付き）
+  const bodyGeo = skinnedGeometry(THREE, spec.mesh.vertices, spec.mesh.triangles,
+    spec.mesh.skinIndex, spec.mesh.skinWeight);
+  if (Array.isArray(spec.morphs) && spec.morphs.length) {
+    bodyGeo.morphAttributes.position = spec.morphs.map((morph) => {
+      const arr = new Float32Array(spec.mesh.vertices.length * 3);
+      morph.indices.forEach((vi, k) => {
+        const d = morph.deltas[k] || [0, 0, 0];
+        arr[vi * 3] = d[0]; arr[vi * 3 + 1] = d[1]; arr[vi * 3 + 2] = d[2];
+      });
+      return new THREE.BufferAttribute(arr, 3);
+    });
+    bodyGeo.morphTargetsRelative = true;
+  }
+  const bodyMesh = addMesh(bodyGeo, spec.mesh.color, spec.id + '-body');
+  // 眼球（eyeL/eyeR骨へ剛体追従）
+  const boneIndex = Object.fromEntries(spec.bones.map((b, i) => [b.name, i]));
+  for (const eye of spec.eyes || []) {
+    const si = eye.vertices.map(() => [boneIndex[eye.bone] ?? 0]);
+    const sw = eye.vertices.map(() => [1]);
+    addMesh(skinnedGeometry(THREE, eye.vertices, eye.triangles, si, sw), eye.color, eye.id);
+  }
+  // 着物衣装・髪型（再フィット済みスキニング）
+  for (const part of spec.costume || []) {
+    addMesh(skinnedGeometry(THREE, part.vertices, part.triangles, part.skinIndex, part.skinWeight),
+      part.color, part.id);
   }
   group.userData.spec = spec;
   group.userData.meshes = meshes;
+  group.userData.bodyMesh = bodyMesh;
+  group.userData.bones = bones;
+  group.userData.skeleton = skeleton;
+  group.userData.dofs = buildDofs();
+  group.userData.q = null;
+  group.userData.poseCache = new Map();
   return group;
 }
 
-// 腱行列ポーズ（骨格16行＋表情12行＋眼球4行）を部品へ剛体変換で適用する。
-// 変換は transformPoint と同じく joint + R・(point - bind)。
+// 全108行ポーズ（腱92＋表情12＋眼球4）をSkinnedMeshへ適用する。
+// 関節角度は腱長逆算で解き、同一ポーズはキャッシュする（解法は1ポーズ数百ms級のため）。
 export function applyAvatarPose(group, pose) {
   const spec = group?.userData?.spec;
   if (!spec || !pose) return false;
-  const { world } = forwardKinematics(spec, pose);
-  for (const mesh of group.userData.meshes) {
-    const w = world[mesh.userData.bone];
-    if (!w) continue;
+  const sex = spec.sex || 'male';
+  const rows = poseRows(pose, sex);
+  const key = rows.map((v) => v.toFixed(3)).join(',') + '|' + (pose.rootOffsetY || 0) + '|' + (pose.rootYaw || 0);
+  let solved = group.userData.poseCache.get(key);
+  if (!solved) {
+    solved = solvePose(spec, pose, sex, group.userData.q, group.userData.dofs);
+    if (group.userData.poseCache.size > 256) group.userData.poseCache.clear();
+    group.userData.poseCache.set(key, solved);
+  }
+  group.userData.q = solved.q;
+  spec.bones.forEach((boneDef, i) => {
+    const w = solved.world[boneDef.name];
+    const bone = group.userData.bones[i];
+    if (!w || !bone) return;
     const R = w.R;
-    const t = [0, 1, 2].map((i) => w.joint[i] - (R[i][0] * w.bind[0] + R[i][1] * w.bind[1] + R[i][2] * w.bind[2]));
-    mesh.matrix.set(
+    const t = [0, 1, 2].map((r) => w.joint[r] - (R[r][0] * w.bind[0] + R[r][1] * w.bind[1] + R[r][2] * w.bind[2]));
+    bone.matrixWorld.set(
       R[0][0], R[0][1], R[0][2], t[0],
       R[1][0], R[1][1], R[1][2], t[1],
       R[2][0], R[2][1], R[2][2], t[2],
       0, 0, 0, 1,
     );
-    mesh.matrixWorldNeedsUpdate = true;
+  });
+  group.userData.skeleton.update();
+  const bodyMesh = group.userData.bodyMesh;
+  if (bodyMesh?.morphTargetInfluences) {
+    solved.expressions.forEach((v, i) => { bodyMesh.morphTargetInfluences[i] = v; });
   }
   return true;
 }

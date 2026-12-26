@@ -48,7 +48,7 @@ export class AvatarController {
   triggerMotion(intentOrPoseId) {
     const ok =
       this._motionPlayer.playByIntent(intentOrPoseId, 1.0, this._variant) ||
-      this._motionPlayer.playByPoseName(intentOrPoseId);
+      this._motionPlayer.playByPoseName(intentOrPoseId, 1.0, this._variant);
     if (ok) {
       this._lastMotion = intentOrPoseId;
       const event = {
