@@ -1,10 +1,10 @@
 {
-  "description": "スケートハブ・オープンワールド。本体実装第4段階＋承認モデル登録（ツリー・しまなみ・日本建築・道路・スポーツカー・店舗内部）＋意図ID MusicXML・茶道七則着物所作・舞台講談落語（回り舞台反転）・規約改訂腱駆動作り直し（標準ベース・全108行・MusicXML全35楽譜）登録。全エリア未公開。",
+  "description": "スケートハブ・オープンワールド。本体実装第4段階＋承認モデル登録（ツリー・しまなみ・日本建築・道路・スポーツカー・店舗内部）＋意図ID MusicXML・茶道七則着物所作・舞台講談落語（回り舞台反転）・規約改訂腱駆動作り直し（標準ベース・全108行・MusicXML全35楽譜）・人物モデルRealistic復帰（衣装なし・全身単色・腱駆動）登録。全エリア未公開。",
   "name": "0",
   "private": true,
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js test/sea-flicker-road-terminus.test.js test/japanese-building-model.test.js test/japanese-building-registration.test.js test/road-registration.test.js test/sports-car-registration.test.js test/shop-interior.test.js test/shop-interior-registration.test.js test/intent-musicxml.test.js test/avatar-body-registration.test.js test/stage-registration.test.js"
+    "test": "node --test test/skeleton.test.js test/stage1.test.js test/stage2.test.js test/stage3.test.js test/stage4.test.js test/tree-model.test.js test/bridge-ford-model.test.js test/suspension-bridge-model.test.js test/strait-bridge-model.test.js test/shimanami-model.test.js test/shimanami-registration.test.js test/road-connection.test.js test/sea-flicker-road-terminus.test.js test/japanese-building-model.test.js test/japanese-building-registration.test.js test/road-registration.test.js test/sports-car-registration.test.js test/shop-interior.test.js test/shop-interior-registration.test.js test/intent-musicxml.test.js test/avatar-body-registration.test.js test/stage-registration.test.js test/realistic-return-registration.test.js"
   },
   "type": "module"
 }

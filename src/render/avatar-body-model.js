@@ -1,10 +1,11 @@
 /**
  * アバター本体（標準ベース男女・61骨・腱駆動）の描画。
  * 仕様は src/assets/models/avatar-body-male.json / avatar-body-female.json。
- * 承認記録: 2026-12-26 09:29 JST Bacon承認
- * 「規約改訂に基づく腱駆動作り直しはこの構成で承認します」（評点3.5）により本登録。
- * 標準モデル全身無加工＋腱目録92本＋表情モーフ12種＋眼球4行＋スキニング＋着物再フィット。
- * テクスチャなし・色分け。小道具なし（動作のみで表現）。
+ * 承認記録: 2026-12-26 23:30 JST Bacon承認
+ * 「人物モデルRealistic復帰試作はこの構成で承認します」（評点4.0）により本登録。
+ * Human Base Meshes Realistic全身無加工・衣装なし・全身単色（男性空色 #87CEEB／女性桃色 #F09199、眼球も同色）。
+ * 腱目録92本＋表情モーフ12種＋眼球4行＋スキニング。テクスチャ/UV/模様なし。
+ * 衣装資産（着物・帯・袴/お太鼓・髪）は仕様JSONに保持し、display仕様により表示しない。
  * モデルpublished=true、エリアpublishedは未公開維持。
  */
 import { buildDofs, solvePose, poseRows } from '../avatar/tendon-avatar-solver.js';
@@ -80,8 +81,10 @@ export function buildAvatarBody(THREE, spec) {
     const sw = eye.vertices.map(() => [1]);
     addMesh(skinnedGeometry(THREE, eye.vertices, eye.triangles, si, sw), eye.color, eye.id);
   }
-  // 着物衣装・髪型（再フィット済みスキニング）
-  for (const part of spec.costume || []) {
+  // 衣装・髪型：display仕様で表示対象に含まれる場合のみ表示する
+  // （Realistic復帰登録では衣装なし。資産は削除せず保持する）
+  const showCostume = !spec.display || (spec.display.display || []).includes('costume');
+  for (const part of showCostume ? (spec.costume || []) : []) {
     addMesh(skinnedGeometry(THREE, part.vertices, part.triangles, part.skinIndex, part.skinWeight),
       part.color, part.id);
   }

@@ -118,7 +118,7 @@ test('AC-REG1 着物所作本登録：楽譜16件・ポーズ41件・分類器�
   }
   for (const old of ['bow', 'apologize', 'happy', 'think', 'work', 'cheer', 'bye']) assert.equal(defs.intents[old], undefined, old);
   const man = JSON.parse(readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.version, '11'); // 2026-12-26 規約改訂腱駆動作り直し登録で10→11
+  assert.equal(man.version, '12'); // 2026-12-26 Realistic復帰登録で11→12
   assert.equal(man.motions.length, 21); // スケート4件＋七則・wave 8件＋舞台2件＋全動作7件
   for (const id of Object.keys(SHICHI)) {
     const m = man.motions.find((x) => x.intentId === id);

@@ -17,8 +17,8 @@ const defs = readJson('../src/assets/motions/intent-pose-map.json');
 test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モーフ12・published=true・マニフェスト・全エリア未公開', () => {
   for (const [spec, objects, tris] of [[male, 25, 34352], [female, 27, 37700]]) {
     assert.equal(spec.published, true, spec.id);
-    assert.equal(spec.version, '3', spec.id);
-    assert.equal(spec.approval.score, 3.5, spec.id);
+    assert.equal(spec.version, '4', spec.id); // 2026-12-26 Realistic復帰承認登録で3→4
+    assert.equal(spec.approval.score, 4.0, spec.id); // Realistic復帰評点4.0
     assert.equal(spec.bones.length, 61, spec.id);
     assert.equal(spec.tendons.length, 92, spec.id);
     assert.equal(spec.morphs.length, 12, spec.id);
@@ -39,10 +39,10 @@ test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モー�
   assert.ok(male.objectCount + female.objectCount <= 400);
   assert.ok(male.triangleCount + female.triangleCount <= 500000);
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '11');
+  assert.equal(man.version, '12'); // Realistic復帰登録で11→12
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
-    assert.ok(m && m.published === true && m.approval.score === 3.5 && m.version === '3', sex);
+    assert.ok(m && m.published === true && m.approval.score === 4.0 && m.version === '4', sex);
     assert.equal(m.definition, `src/assets/models/avatar-body-${sex}.json`);
   }
   const areas = readJson('../src/config/area-registry.json');
@@ -75,7 +75,7 @@ test('AC-REG4 腱長逆算解法：代表ポーズ適用・FK・補間', () => {
 test('AC-REG4 描画接続：SkinnedMesh構築とポーズ適用（実THREE）', () => {
   for (const [spec, idle] of [[male, 'idle_m'], [female, 'idle_f']]) {
     const group = buildAvatarBody(THREE, spec);
-    assert.equal(group.userData.meshes.length, spec.objectCount, spec.id);
+    assert.equal(group.userData.meshes.length, 3, spec.id); // 衣装なし表示：全身＋眼球2件（衣装資産は保持）
     assert.ok(group.userData.meshes.every((m) => m.isSkinnedMesh), spec.id);
     assert.equal(group.userData.bones.length, 61, spec.id);
     assert.equal(group.userData.bodyMesh.morphTargetInfluences.length, 12, spec.id);
