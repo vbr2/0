@@ -111,6 +111,7 @@ export class ThreeAdapter {
     const meshes = [];
     const materials = [];
     const geometries = [];
+    this._materialCache = new Map();
 
     for (const part of modelDef.parts || []) {
       // 部品リスト生成器の出力（mesh / layers / instances / star / params付きcylinder）
@@ -150,7 +151,19 @@ export class ThreeAdapter {
   _partMaterial(part, colorOverride = null) {
     const T = this._THREE;
     const opacity = part.opacity ?? 1;
-    return new T.MeshStandardMaterial({
+    // 同一パラメータのマテリアルはモデル内で共有し、初回描画の
+    // プログラム／ユニフォーム初期化を減らす（見た目は同一、TI-E23-01）。
+    // emissiveIntensity を含む全パラメータがキーなので、点灯で個別に
+    // 変更される部品（ツリー等）が他部品へ波及することはない。
+    const cacheKey = [
+      colorOverride || part.color || '#888888', part.roughness ?? 0.75,
+      part.metalness ?? 0.05,
+      part.emissive === 'instance-color' ? (colorOverride || '#000000') : (part.emissive || '#000000'),
+      part.emissiveIntensity ?? 0, opacity, part.mesh ? 'double' : 'front',
+      part.mesh?.faceColors ? 'vcolor' : '',
+    ].join('|');
+    if (this._materialCache?.has(cacheKey)) return this._materialCache.get(cacheKey);
+    const material = new T.MeshStandardMaterial({
       color: colorOverride || part.color || '#888888',
       roughness: part.roughness ?? 0.75,
       metalness: part.metalness ?? 0.05,
@@ -162,6 +175,9 @@ export class ThreeAdapter {
       depthWrite: opacity >= 1,
       side: (part.mesh || opacity < 1) ? T.DoubleSide : T.FrontSide,
     });
+    if (part.mesh?.faceColors) { material.vertexColors = true; material.color = new T.Color('#ffffff'); }
+    this._materialCache?.set(cacheKey, material);
+    return material;
   }
 
   // 生成済みmesh（vertices/faces、任意でfaceColors）をBufferGeometryへ変換する。
@@ -169,14 +185,20 @@ export class ThreeAdapter {
   _meshGeometry(part) {
     const T = this._THREE;
     const { vertices, faces, faceColors } = part.mesh;
-    const positions = [];
-    const colors = faceColors ? [] : null;
+    // 事前確保した型付き配列へ直接書き込む（値は従来と同一、TTI対策）
+    const positions = new Float32Array(faces.length * 9);
+    const colors = faceColors ? new Float32Array(faces.length * 9) : null;
     const tmpColor = faceColors ? new T.Color() : null;
     faces.forEach((face, fi) => {
-      for (const vi of face) positions.push(...vertices[vi]);
+      let o = fi * 9;
+      for (const vi of face) {
+        const v = vertices[vi];
+        positions[o++] = v[0]; positions[o++] = v[1]; positions[o++] = v[2];
+      }
       if (colors) {
         tmpColor.set(faceColors[fi] || part.color || '#888888');
-        for (let k = 0; k < 3; k++) colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+        let co = fi * 9;
+        for (let k = 0; k < 3; k++) { colors[co++] = tmpColor.r; colors[co++] = tmpColor.g; colors[co++] = tmpColor.b; }
       }
     });
     const geo = new T.BufferGeometry();
@@ -216,7 +238,6 @@ export class ThreeAdapter {
     };
     if (part.mesh) {
       const mat = this._partMaterial(part);
-      if (part.mesh.faceColors) { mat.vertexColors = true; mat.color = new T.Color('#ffffff'); }
       const mesh = add(this._meshGeometry(part), mat);
       if ((part.opacity ?? 1) < 1) mesh.renderOrder = 10;
     } else if (part.layers) {

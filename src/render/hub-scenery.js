@@ -5,7 +5,7 @@ import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
 import { buildShimanami, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
-import { buildSportsCar, SPORTS_CAR } from './sports-car-model.js';
+import { buildSportsCar, generateSportsCar, SPORTS_CAR } from './sports-car-model.js';
 import { fadeColor, colorFadeForAge, crackLinePositions, lodLevelForDistance } from './era-rendering.js';
 
 
@@ -19,7 +19,7 @@ export const WEST_FLAT_ROAD = {
     footpathXMin: 16.5, footpathXMax: SHIMANAMI_SEA_RECT.xMin, footpathWidth: 2.0,
 };
 
-export function buildHubScenery(THREE) {
+export function buildHubScenery(THREE, options = {}) {
     const group = new THREE.Group();
     const geometries = [];
     const materials = [];
@@ -145,10 +145,34 @@ export function buildHubScenery(THREE) {
     // 存在開始年は時代投影対象外（createdYear=null）で全時代に配置し、
     // 橋・道路の有無は走行範囲側で制御する。2026-12-24承認（評点4.5）。
     // 旧簡易形状（赤い箱＋キャビン＋円柱車輪）は本物へ差し替え済み。
-    const sportsCar = buildSportsCar(THREE);
-    const carGroup = sportsCar.group;
+    // スポーツカーは一体成形生成が重いため、起動時は配置だけ確保し
+    // 本体構築を遅延できる（TI-E23-01。ensureCar で同一形状を構築する。
+    // 遅延中も車両位置・向きはラッパーへ反映し、ドア・車輪は構築時に適用）。
+    let sportsCar = null;
+    let pendingVehicle = null;
+    const carGroup = new THREE.Group();
+    carGroup.name = 'sports-car-placement';
     carGroup.position.set(...SPORTS_CAR.parking);
     group.add(carGroup);
+    // 生成（一体成形の境界分割）と描画構築を分け、遅延初期化の
+    // 合間に操作応答を挟めるようにする（生成結果はキャッシュされる）
+    function prepareCar() {
+        if (!sportsCar) generateSportsCar();
+    }
+    function ensureCar() {
+        if (sportsCar) return sportsCar;
+        sportsCar = buildSportsCar(THREE);
+        carGroup.add(sportsCar.group);
+        if (pendingVehicle) {
+            if (pendingVehicle.doorOpen) sportsCar.setDoorOpen(pendingVehicle.doorOpen);
+            sportsCar.setWheelState({
+                spinRad: pendingVehicle.wheelSpinRad || 0,
+                steerRad: pendingVehicle.steerRad || 0,
+            });
+        }
+        return sportsCar;
+    }
+    if (!options.deferCar) ensureCar();
 
     // --- 巨大クリスマスツリー（承認済みモデル定義 skate-tree） ---
     // 配置(22, 0.02, -22)。2026-12-24承認（評点3.5・設計寸法維持）。
@@ -243,6 +267,9 @@ export function buildHubScenery(THREE) {
 
     return {
         group,
+        ensureCar,
+        prepareCar,
+        isCarBuilt: () => Boolean(sportsCar),
         update(state, dt, elapsed) {
             // ツリー点灯: MIDI接続で点灯、呼吸（2.4秒・75〜100%）×CC11係数、切断で消灯
             skateTree.setLighting({
@@ -301,12 +328,15 @@ export function buildHubScenery(THREE) {
                 // 取付勾配では路面勾配に合わせてピッチする
                 const pitch = Math.atan(vehicle.roadSlope || 0);
                 carGroup.rotation.z = vehicle.direction < 0 ? -pitch : pitch;
-                // バタフライドア開閉・車輪回転・前輪操舵
-                if (vehicle.doorOpen) sportsCar.setDoorOpen(vehicle.doorOpen);
-                sportsCar.setWheelState({
-                    spinRad: vehicle.wheelSpinRad || 0,
-                    steerRad: vehicle.steerRad || 0,
-                });
+                // バタフライドア開閉・車輪回転・前輪操舵（遅延構築中は保持して構築時に適用）
+                pendingVehicle = vehicle;
+                if (sportsCar) {
+                    if (vehicle.doorOpen) sportsCar.setDoorOpen(vehicle.doorOpen);
+                    sportsCar.setWheelState({
+                        spinRad: vehicle.wheelSpinRad || 0,
+                        steerRad: vehicle.steerRad || 0,
+                    });
+                }
             }
         },
         // 検証用: しまなみモデルの時代状態・三角形数・飛び石数
@@ -333,7 +363,8 @@ export function buildHubScenery(THREE) {
         // 検証用: スポーツカーの配置・ドア・車輪・三角形数
         getSportsCarState() {
             return {
-                ...sportsCar.getState(),
+                ...(sportsCar ? sportsCar.getState() : { built: false }),
+                built: Boolean(sportsCar),
                 position: [carGroup.position.x, carGroup.position.y, carGroup.position.z],
                 rotationY: carGroup.rotation.y,
             };
@@ -360,7 +391,7 @@ export function buildHubScenery(THREE) {
             shimanami.dispose();
             skateRoad.dispose();
             skateTree.dispose();
-            sportsCar.dispose();
+            sportsCar?.dispose();
             geometries.forEach(g => g.dispose());
             materials.forEach(m => m.dispose());
             matCache.clear();

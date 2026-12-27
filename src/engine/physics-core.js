@@ -1,6 +1,7 @@
 import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
+import { enqueueDeferred } from './boot-schedule.js';
 
 export class PhysicsCore {
   constructor(eventBus = null, options = {}) {
@@ -64,10 +65,12 @@ export class PhysicsCore {
   }
 
   async _initializeNow(options = {}) {
-    // Rapier同梱モジュールは大きいため、ブラウザでは初期表示後の
-    // アイドル時に読み込む（TI-E23-01）。即時指定・非ブラウザでは即時。
-    if (!options.immediate && typeof requestIdleCallback === 'function') {
-      await new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }));
+    // Rapier同梱モジュールは大きいため、ブラウザではハブ操作可能後の
+    // 静穏窓を確保してから遅延初期化キューで読み込む（TI-E23-01）。
+    // 即時指定・非ブラウザでは即時。初期化完了まではフォールバック表示で
+    // 操作を維持し、完了後に既存ボディを物理ワールドへ反映する。
+    if (!options.immediate && typeof window !== 'undefined') {
+      return enqueueDeferred('physics-rapier', 30, () => this._initializeNow({ immediate: true }));
     }
     this._status = 'initializing';
 

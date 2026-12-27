@@ -79,6 +79,7 @@ import { createMediaPipeRuntime } from './net/mediapipe-runtime.js';
 import { RemotePipeline } from './net/remote-pipeline.js';
 import { EntryExitSequencer } from './areas/entry-exit.js';
 import { REMOTE_CODE_PUBLIC_KEYS } from './remote/public-keys.js';
+import { enqueueDeferred } from './engine/boot-schedule.js';
 
 export function createApplication(config = {}) {
   // 1. Cross-cutting bus & registry
@@ -404,10 +405,9 @@ if (typeof window !== 'undefined') {
   ]).catch(() => ({}));
   window.__AI_GAME__ = createApplication(config);
   // 定義・楽譜35件をMotionPlayer（男女）へ読み込む。完了前の意図は保留される。
-  const whenIdle = typeof requestIdleCallback === 'function'
-    ? new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }))
-    : Promise.resolve();
-  window.__AI_GAME__.motionAssetsReady = whenIdle.then(() => loadMotionAssets(
+  // モーション資産はハブ操作可能後の静穏窓を確保してから読み込む
+  // （TI-E23-01。完了前の意図は保留され、標準スケートは読込後に開始する）。
+  window.__AI_GAME__.motionAssetsReady = enqueueDeferred('motion-assets', 20, () => loadMotionAssets(
     [window.__AI_GAME__.motionPlayer, window.__AI_GAME__.motionPlayerFemale],
   )).then((result) => {
     window.__AI_GAME__.motionAssets = result;

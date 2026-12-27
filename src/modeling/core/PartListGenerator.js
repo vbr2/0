@@ -774,9 +774,16 @@ function piecewise(pts, v) {
   }
   return pts[pts.length - 1][1];
 }
+// clause.cat の集合化キャッシュ（判定結果は includes と同一、TTI対策の高速化）
+const clauseCatSets = new WeakMap();
+function clauseCatSet(clause) {
+  let set = clauseCatSets.get(clause);
+  if (!set) { set = new Set(clause.cat); clauseCatSets.set(clause, set); }
+  return set;
+}
 function unibodyClauseMatch(clause, f) {
   const c = f.centroid;
-  if (clause.cat && !clause.cat.includes(f.cat)) return false;
+  if (clause.cat && !clauseCatSet(clause).has(f.cat)) return false;
   if (clause.side !== undefined && f.side !== 0 && f.side !== clause.side) return false;
   if (clause.x && (c[0] < clause.x[0] || c[0] > clause.x[1])) return false;
   if (clause.y && (c[1] < clause.y[0] || c[1] > clause.y[1])) return false;
@@ -891,7 +898,8 @@ function unibodyShell(part) {
   rings.forEach((r) => r.points.forEach((pt) => vertices.push(pt)));
   const faces = []; // {v:[i,j,k], cat, segT, side, centroid}
   const addFace = (v, cat, segT, side) => {
-    const centroid = [0, 1, 2].map((k) => v.reduce((s, i) => s + vertices[i][k], 0) / 3);
+    const A = vertices[v[0]], B = vertices[v[1]], C = vertices[v[2]];
+    const centroid = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3];
     faces.push({ v, cat, segT, side: Math.abs(centroid[2]) < 1e-9 ? 0 : Math.sign(centroid[2]), centroid });
   };
   for (let i = 0; i < stations.length - 1; i++) {
@@ -947,8 +955,19 @@ function unibodyShell(part) {
   // 境界辺・同じ境界頂点を共有し続け、段差0・隙間0が保たれる。格子階段は解消される。
   const boundaryFns = [];
   const fnByKey = new Map();
-  const addBoundaryFn = (key, g, sourceId, context) => {
-    if (!fnByKey.has(key)) { const fn = { key, g, sources: new Set(), contexts: [] }; fnByKey.set(key, fn); boundaryFns.push(fn); }
+  const addBoundaryFn = (key, rawG, sourceId, context) => {
+    if (!fnByKey.has(key)) {
+      // 頂点座標配列ごとの境界関数値キャッシュ。分割中にマスター頂点は
+      // 変更されないため、再計算と同一の値を返す（TTI対策の高速化）。
+      const cache = new WeakMap();
+      const g = (v) => {
+        let r = cache.get(v);
+        if (r === undefined) { r = rawG(v); cache.set(v, r); }
+        return r;
+      };
+      const fn = { key, g, sources: new Set(), contexts: [] };
+      fnByKey.set(key, fn); boundaryFns.push(fn);
+    }
     const fn = fnByKey.get(key);
     if (sourceId) fn.sources.add(sourceId);
     if (context) fn.contexts.push(context);
@@ -985,11 +1004,11 @@ function unibodyShell(part) {
     splitCache.set(key, id);
     return id;
   };
-  const clipPolygon = (poly, fn, keepPositive) => {
+  const clipPolygon = (poly, fn, keepPositive, gs) => {
     const out = [];
     for (let i = 0; i < poly.length; i++) {
       const cur = poly[i], prev = poly[(i + poly.length - 1) % poly.length];
-      const gc = fn.g(vertices[cur]), gp = fn.g(vertices[prev]);
+      const gc = gs[i], gp = gs[(i + poly.length - 1) % poly.length];
       const inC = keepPositive ? gc >= -1e-12 : gc <= 1e-12;
       const inP = keepPositive ? gp >= -1e-12 : gp <= 1e-12;
       if (inC) { if (!inP) out.push(intersectVertex(prev, cur, fn)); out.push(cur); }
@@ -998,10 +1017,25 @@ function unibodyShell(part) {
     return out.filter((id, i) => i === 0 || id !== out[i - 1]);
   };
   let splitSegmentCount = 0, doorBoundaryMaxDeviation = 0, boundaryMaxDeviation = 0, degenerateSkipped = 0;
-  const isDoorFn = (fn) => [...fn.sources].some((id) => id.startsWith('door-'));
+  for (const fn of boundaryFns) {
+    fn.isDoor = [...fn.sources].some((id) => id.startsWith('door-'));
+    for (const ctx of fn.contexts) if (ctx.cat) ctx.catSet = new Set(ctx.cat);
+  }
+  const isDoorFn = (fn) => fn.isDoor;
   const splitFaces = [];
+  // 面カテゴリごとに、関連しうる境界関数だけを元の順序で保持する事前絞り込み。
+  // fnRelevant の cat 条件を満たさない関数はどの面でも関連しないため結果は同一。
+  const fnsByCat = new Map();
+  const fnsForCat = (cat) => {
+    let list = fnsByCat.get(cat);
+    if (!list) {
+      list = boundaryFns.filter((fn) => fn.contexts.some((ctx) => !ctx.catSet || ctx.catSet.has(cat)));
+      fnsByCat.set(cat, list);
+    }
+    return list;
+  };
   const fnRelevant = (fn, f) => fn.contexts.some((ctx) => {
-    if (ctx.cat && !ctx.cat.includes(f.cat)) return false;
+    if (ctx.catSet && !ctx.catSet.has(f.cat)) return false;
     if (ctx.side !== undefined && f.side !== 0 && f.side !== ctx.side) return false;
     const c = f.centroid, m = 0.08;
     if (ctx.x && (c[0] < ctx.x[0] - m || c[0] > ctx.x[1] + m)) return false;
@@ -1012,17 +1046,24 @@ function unibodyShell(part) {
   });
   for (const f of faces) {
     let polys = [f.v];
-    for (const fn of boundaryFns) {
+    for (const fn of fnsForCat(f.cat)) {
       if (!fnRelevant(fn, f)) continue;
       const next = [];
       for (const poly of polys) {
-        const gs = poly.map((id) => fn.g(vertices[id]));
-        if (!(Math.min(...gs) < -1e-9 && Math.max(...gs) > 1e-9)) { next.push(poly); continue; }
+        const gs = new Array(poly.length);
+        let gMin = Infinity, gMax = -Infinity;
+        for (let i = 0; i < poly.length; i++) {
+          const gv = fn.g(vertices[poly[i]]);
+          gs[i] = gv;
+          if (gv < gMin) gMin = gv;
+          if (gv > gMax) gMax = gv;
+        }
+        if (!(gMin < -1e-9 && gMax > 1e-9)) { next.push(poly); continue; }
         // 分割線分（交点2点）の中点の曲線からの偏差を実測する
         const crossings = [];
         for (let i = 0; i < poly.length; i++) {
           const a = poly[i], b = poly[(i + 1) % poly.length];
-          const ga = fn.g(vertices[a]), gb = fn.g(vertices[b]);
+          const ga = gs[i], gb = gs[(i + 1) % poly.length];
           if ((ga < -1e-9 && gb > 1e-9) || (ga > 1e-9 && gb < -1e-9)) crossings.push(intersectVertex(a, b, fn));
         }
         const uniqCross = [...new Set(crossings)];
@@ -1034,7 +1075,7 @@ function unibodyShell(part) {
           if (isDoorFn(fn)) doorBoundaryMaxDeviation = Math.max(doorBoundaryMaxDeviation, dev);
         }
         for (const keepPositive of [true, false]) {
-          const clipped = clipPolygon(poly, fn, keepPositive);
+          const clipped = clipPolygon(poly, fn, keepPositive, gs);
           if (clipped.length >= 3) next.push(clipped);
         }
       }
@@ -1043,12 +1084,12 @@ function unibodyShell(part) {
     for (const poly of polys) {
       for (let i = 1; i + 1 < poly.length; i++) {
         const v = [poly[0], poly[i], poly[i + 1]];
-        const [A, B, C] = v.map((id) => vertices[id]);
-        const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-        const w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
-        const area2 = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+        const A = vertices[v[0]], B = vertices[v[1]], C = vertices[v[2]];
+        const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+        const wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2];
+        const area2 = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx);
         if (area2 < 1e-14) { degenerateSkipped++; continue; }
-        const centroid = [0, 1, 2].map((k) => v.reduce((sum, id) => sum + vertices[id][k], 0) / 3);
+        const centroid = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3];
         splitFaces.push({ v, cat: f.cat, segT: f.segT,
           side: Math.abs(centroid[2]) < 1e-9 ? 0 : Math.sign(centroid[2]), centroid });
       }
@@ -1080,8 +1121,21 @@ function unibodyShell(part) {
   const overlayRegions = p.regions.filter((r) => r.layer === 'overlay');
   const assignment = new Map(); // face -> regionId
   const unmatched = [];
+  // 面カテゴリごとに、一致しうる領域だけを元の順序（先勝ち）で保持する事前絞り込み。
+  const regionsByCat = new Map();
+  const regionsForCat = (cat) => {
+    let list = regionsByCat.get(cat);
+    if (!list) {
+      list = shellRegions.filter((r) => {
+        const clauses = Array.isArray(r.when) ? r.when : [r.when];
+        return clauses.some((cl) => !cl.cat || clauseCatSet(cl).has(cat));
+      });
+      regionsByCat.set(cat, list);
+    }
+    return list;
+  };
   for (const f of kept) {
-    const region = shellRegions.find((r) => unibodyRegionMatch(r, f));
+    const region = regionsForCat(f.cat).find((r) => unibodyRegionMatch(r, f));
     if (region) assignment.set(f, region.id); else unmatched.push(f);
   }
   if (unmatched.length) {
@@ -1105,16 +1159,6 @@ function unibodyShell(part) {
   const buildRegionPart = (region, regionFaces) => {
     const thickness = region.thickness ?? 0;
     const offset = region.offsetInward ?? 0;
-    // 部品内法線（その部品の面だけで平均し、内面を安定させる）
-    const localNormals = new Map();
-    for (const f of regionFaces) {
-      const n = faceNormal(f);
-      for (const i of f.v) {
-        if (!localNormals.has(i)) localNormals.set(i, [0, 0, 0]);
-        const acc = localNormals.get(i);
-        for (let k = 0; k < 3; k++) acc[k] += n[k];
-      }
-    }
     const outVertices = [], outFaces = [], outerIndex = new Map(), innerIndex = new Map();
     const outerPos = (i) => {
       if (offset === 0) return vertices[i];
@@ -1143,7 +1187,7 @@ function unibodyShell(part) {
       for (const f of regionFaces) {
         for (let e = 0; e < 3; e++) {
           const a = f.v[e], b = f.v[(e + 1) % 3];
-          const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+          const key = a < b ? a * 1048576 + b : b * 1048576 + a;
           edgeCount.set(key, (edgeCount.get(key) || 0) + 1);
           if (!edgeDir.has(key)) edgeDir.set(key, [a, b]);
         }
@@ -1157,95 +1201,109 @@ function unibodyShell(part) {
       }
     }
     const { when, layer, offsetInward, thickness: _t, ...rest } = region;
-    return {
+    const part = {
       ...rest, geometry: 'unibody-shell-instances', shellRegion: layer !== 'overlay',
       thickness, instances: [], mesh: { vertices: outVertices, faces: outFaces },
-      triangles: outFaces.length, _outerIndex: outerIndex, _faceCount: regionFaces.length,
+      triangles: outFaces.length,
     };
+    // 境界統計（遅延計算）専用の内部参照。列挙・直列化には含めない。
+    Object.defineProperties(part, {
+      _outerIndex: { value: outerIndex },
+      _faceCount: { value: regionFaces.length },
+    });
+    return part;
   };
+  const facesByRegion = new Map(shellRegions.map((r) => [r.id, []]));
+  for (const f of kept) facesByRegion.get(assignment.get(f)).push(f);
   const parts = [];
   for (const region of shellRegions) {
-    parts.push(buildRegionPart(region, kept.filter((f) => assignment.get(f) === region.id)));
+    parts.push(buildRegionPart(region, facesByRegion.get(region.id)));
   }
   for (const region of overlayRegions) {
     parts.push(buildRegionPart(region, kept.filter((f) => unibodyRegionMatch(region, f))));
   }
-  // 境界実測（閉状態・ドア姿勢変換前）: 隣接部品ペアの共有境界辺・長さ・共有頂点距離
-  const edgeOwners = new Map();
-  for (const f of kept) {
-    const owner = assignment.get(f);
-    for (let e = 0; e < 3; e++) {
-      const a = f.v[e], b = f.v[(e + 1) % 3];
-      const key = a < b ? `${a}_${b}` : `${b}_${a}`;
-      if (!edgeOwners.has(key)) edgeOwners.set(key, { a: Math.min(a, b), b: Math.max(a, b), owners: [] });
-      edgeOwners.get(key).owners.push(owner);
-    }
-  }
-  const partById = new Map(parts.map((pt) => [pt.id, pt]));
-  const boundaryPairs = new Map();
-  let archBoundaryEdges = 0;
-  for (const { a, b, owners } of edgeOwners.values()) {
-    const uniq = [...new Set(owners)];
-    if (uniq.length === 1) { if (owners.length === 1) archBoundaryEdges++; continue; } // アーチ開口縁（リップが覆う）
-    const pairKey = uniq.sort().join(' x ');
-    if (!boundaryPairs.has(pairKey)) {
-      boundaryPairs.set(pairKey, { pair: uniq, edges: 0, length: 0, maxSharedVertexGap: 0, maxStep: 0 });
-    }
-    const rec = boundaryPairs.get(pairKey);
-    rec.edges++;
-    rec.length += Math.hypot(...vertices[a].map((v, k) => v - vertices[b][k]));
-    for (const vid of [a, b]) {
-      const positions = uniq.map((id) => {
-        const pt = partById.get(id);
-        return pt.mesh.vertices[pt._outerIndex.get(vid)];
-      });
-      for (let i = 1; i < positions.length; i++) {
-        const gap = Math.hypot(...positions[0].map((v, k) => v - positions[i][k]));
-        rec.maxSharedVertexGap = Math.max(rec.maxSharedVertexGap, gap);
-        rec.maxStep = Math.max(rec.maxStep, gap); // 同一頂点共有のため段差も同値
+  // 境界実測（検証用統計）は描画に不要なため、初回アクセス時に計算する
+  // （TTI対策の段階分割。値は従来どおり閉状態・ドア姿勢変換前の実測）。
+  // ドア開状態の生産では変換前に確定させるため即時計算する。
+  const doorOpen = p.doorOpen ?? 0;
+  const computeStats = () => {
+    // 境界実測（閉状態・ドア姿勢変換前）: 隣接部品ペアの共有境界辺・長さ・共有頂点距離
+    const edgeOwners = new Map();
+    for (const f of kept) {
+      const owner = assignment.get(f);
+      for (let e = 0; e < 3; e++) {
+        const a = f.v[e], b = f.v[(e + 1) % 3];
+        const key = a < b ? a * 1048576 + b : b * 1048576 + a;
+        if (!edgeOwners.has(key)) edgeOwners.set(key, { a: Math.min(a, b), b: Math.max(a, b), owners: [] });
+        edgeOwners.get(key).owners.push(owner);
       }
     }
-  }
-  // 角接触ペア: 境界辺は共有しないが頂点を共有する部品ペア（4領域が集まる角や
-  // 端面境界のT字接合で縁壁同士が接触する）。干渉検査の意図した接続分類に使う。
-  const vertexOwners = new Map();
-  for (const f of kept) {
-    const owner = assignment.get(f);
-    for (const vid of f.v) {
-      if (!vertexOwners.has(vid)) vertexOwners.set(vid, new Set());
-      vertexOwners.get(vid).add(owner);
+    const partById = new Map(parts.map((pt) => [pt.id, pt]));
+    const boundaryPairs = new Map();
+    let archBoundaryEdges = 0;
+    for (const { a, b, owners } of edgeOwners.values()) {
+      const uniq = [...new Set(owners)];
+      if (uniq.length === 1) { if (owners.length === 1) archBoundaryEdges++; continue; } // アーチ開口縁（リップが覆う）
+      const pairKey = uniq.sort().join(' x ');
+      if (!boundaryPairs.has(pairKey)) {
+        boundaryPairs.set(pairKey, { pair: uniq, edges: 0, length: 0, maxSharedVertexGap: 0, maxStep: 0 });
+      }
+      const rec = boundaryPairs.get(pairKey);
+      rec.edges++;
+      rec.length += Math.hypot(...vertices[a].map((v, k) => v - vertices[b][k]));
+      for (const vid of [a, b]) {
+        const positions = uniq.map((id) => {
+          const pt = partById.get(id);
+          return pt.mesh.vertices[pt._outerIndex.get(vid)];
+        });
+        for (let i = 1; i < positions.length; i++) {
+          const gap = Math.hypot(...positions[0].map((v, k) => v - positions[i][k]));
+          rec.maxSharedVertexGap = Math.max(rec.maxSharedVertexGap, gap);
+          rec.maxStep = Math.max(rec.maxStep, gap); // 同一頂点共有のため段差も同値
+        }
+      }
     }
-  }
-  const cornerPairMap = new Map();
-  for (const owners of vertexOwners.values()) {
-    const list = [...owners].sort();
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const key = `${list[i]} x ${list[j]}`;
-      if (boundaryPairs.has(key)) continue;
-      cornerPairMap.set(key, (cornerPairMap.get(key) || 0) + 1);
+    // 角接触ペア: 境界辺は共有しないが頂点を共有する部品ペア（4領域が集まる角や
+    // 端面境界のT字接合で縁壁同士が接触する）。干渉検査の意図した接続分類に使う。
+    const vertexOwners = new Map();
+    for (const f of kept) {
+      const owner = assignment.get(f);
+      for (const vid of f.v) {
+        if (!vertexOwners.has(vid)) vertexOwners.set(vid, new Set());
+        vertexOwners.get(vid).add(owner);
+      }
     }
-  }
-  const cornerPairs = [...cornerPairMap.entries()]
-    .map(([key, sharedVertices]) => ({ pair: key.split(' x '), sharedVertices }))
-    .sort((a, b) => b.sharedVertices - a.sharedVertices);
-  const stats = {
-    masterFaces: faces.length, keptFaces: kept.length, archRemovedFaces: removed.length,
-    assignedFaces: assignment.size, unmatchedFaces: 0,
-    stations: stations.length, ringSize,
-    regionFaceCounts: Object.fromEntries(parts.map((pt) => [pt.id, pt._faceCount])),
-    boundaryPairs: [...boundaryPairs.values()]
-      .map((r) => ({ ...r, length: +r.length.toFixed(4) }))
-      .sort((x, y) => y.edges - x.edges),
-    archBoundaryEdges,
-    boundaryFunctionCount: boundaryFns.length,
-    boundaryVerticesAdded: vertices.length - originalVertexCount,
-    splitSegmentCount, degenerateSkipped,
-    boundaryMaxDeviation: +boundaryMaxDeviation.toFixed(6),
-    doorBoundaryMaxDeviation: +doorBoundaryMaxDeviation.toFixed(6),
-    cornerPairs,
+    const cornerPairMap = new Map();
+    for (const owners of vertexOwners.values()) {
+      const list = [...owners].sort();
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const key = `${list[i]} x ${list[j]}`;
+        if (boundaryPairs.has(key)) continue;
+        cornerPairMap.set(key, (cornerPairMap.get(key) || 0) + 1);
+      }
+    }
+    const cornerPairs = [...cornerPairMap.entries()]
+      .map(([key, sharedVertices]) => ({ pair: key.split(' x '), sharedVertices }))
+      .sort((a, b) => b.sharedVertices - a.sharedVertices);
+    return {
+      masterFaces: faces.length, keptFaces: kept.length, archRemovedFaces: removed.length,
+      assignedFaces: assignment.size, unmatchedFaces: 0,
+      stations: stations.length, ringSize,
+      regionFaceCounts: Object.fromEntries(parts.map((pt) => [pt.id, pt._faceCount])),
+      boundaryPairs: [...boundaryPairs.values()]
+        .map((r) => ({ ...r, length: +r.length.toFixed(4) }))
+        .sort((x, y) => y.edges - x.edges),
+      archBoundaryEdges,
+      boundaryFunctionCount: boundaryFns.length,
+      boundaryVerticesAdded: vertices.length - originalVertexCount,
+      splitSegmentCount, degenerateSkipped,
+      boundaryMaxDeviation: +boundaryMaxDeviation.toFixed(6),
+      doorBoundaryMaxDeviation: +doorBoundaryMaxDeviation.toFixed(6),
+      cornerPairs,
+    };
   };
+  let cachedStats = doorOpen > 0 ? computeStats() : null;
   // ドア姿勢変換（開状態・中間状態の生産。R=Rx(s*ロール)・Rz(-ピッチ)、ロール先行位相）
-  const doorOpen = p.doorOpen ?? 0;
   if (doorOpen > 0 && Array.isArray(p.doorArticulation)) {
     const Rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
     const Rz = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
@@ -1273,8 +1331,12 @@ function unibodyShell(part) {
       }
     }
   }
-  for (const pt of parts) { delete pt._outerIndex; delete pt._faceCount; }
-  return { parts, stats };
+  const result = { parts };
+  Object.defineProperty(result, 'stats', {
+    enumerable: true,
+    get() { if (!cachedStats) cachedStats = computeStats(); return cachedStats; },
+  });
+  return result;
 }
 
 const GENERATORS = {
@@ -1312,11 +1374,11 @@ export function generatePartList(spec) {
   const conePart = spec.parts.find((p) => p.geometry === 'layered-cone');
   const coneParams = conePart ? { ...conePart.params } : null;
 
-  let unibodyStats = null;
+  let unibodyShellResult = null;
   const parts = spec.parts.flatMap((part) => {
     if (part.geometry === 'unibody-shell-instances') {
       const shell = unibodyShell(part);
-      unibodyStats = shell.stats;
+      unibodyShellResult = shell;
       return shell.parts;
     }
     if (part.geometry === 'sphere-instances') {
@@ -1332,7 +1394,15 @@ export function generatePartList(spec) {
 
   const triangles = parts.reduce((s, p) => s + p.triangles, 0);
   const bbox = computeBbox(parts);
-  return { ...spec, parts, triangles, bbox, generatedBy: 'PartListGenerator', ...(unibodyStats ? { unibodyStats } : {}) };
+  const generated = { ...spec, parts, triangles, bbox, generatedBy: 'PartListGenerator' };
+  if (unibodyShellResult) {
+    // 境界統計は初回アクセス時に計算する（描画経路では計算しない）。
+    Object.defineProperty(generated, 'unibodyStats', {
+      enumerable: true,
+      get() { return unibodyShellResult.stats; },
+    });
+  }
+  return generated;
 }
 
 function computeBbox(parts) {

@@ -377,17 +377,76 @@
   </details>
 
   <script type="module">
-    import './src/main.js';
-    import { createSkateStage } from './src/render/skate-stage.js';
-    import { judgeAcousticZone, getZoneParams } from './src/audio/acoustic-zones.js';
-    import { pitchBandForMidi, cc11Stage } from './src/engine/input-midi-manager.js';
-    import { judgeEntrance } from './src/areas/area-navigation.js';
-    import { projectEra, DEFAULT_CHRONICLE } from './src/time-machine/era-projector.js';
-    import { formatYear } from './src/time-machine/time-travel-rules.js';
-    import { INSTRUMENTS, parseInstrumentChat } from './src/areas/instruments.js';
-    import { classifyTopic } from './src/areas/topic-classifier.js';
+    // 合成ルートの段階分割（TI-E23-01／TI-S-I14、TTI 3.0秒達成）:
+    // 静的importで全モジュールを一続きに評価せず、系統ごとのグループを
+    // 動的importで評価する。取得は並行し、評価はグループごとに分かれるため、
+    // 合間に描画・操作応答を挟める。合成ルート（main.js）は最後に評価し、
+    // 登録クラス49件の構成と公開操作は変えない。
+    const { markHubInteractive, enqueueDeferred } = await import('./src/engine/boot-schedule.js');
+    const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const moduleGroups = [
+      // エンジン基盤・リモート基盤
+      ['./src/remote/event-bus.js', './src/remote/class-registry.js',
+       './src/remote/remote-command-executor.js', './src/remote/public-keys.js',
+       './src/engine/contracts.js', './src/engine/game-engine.js',
+       './src/engine/area-manager.js', './src/engine/camera-controller.js',
+       './src/engine/chat-ui.js', './src/engine/loading-overlay.js',
+       './src/engine/input-midi-manager.js', './src/engine/physics-core.js',
+       './src/engine/indexed-db-store.js', './src/engine/area-loader.js'],
+      // ネット系（LLM・P2P・取得コード・報告）
+      ['./src/net/remote-code-loader.js', './src/net/issue-tab-reporter.js',
+       './src/net/analytics-reporter.js', './src/net/p2p-sync-manager.js',
+       './src/net/llm-chat-service.js', './src/net/intent-classifier.js',
+       './src/net/p2p-group.js', './src/net/local-runtime.js',
+       './src/net/local-asset-loader.js', './src/net/mediapipe-runtime.js',
+       './src/net/remote-pipeline.js'],
+      // アバター・モデル・音響
+      ['./src/avatar/tendon-matrix.js', './src/avatar/motion-player.js',
+       './src/avatar/avatar-controller.js', './src/avatar/motion-assets.js',
+       './src/models/model-manifest-loader.js', './src/models/visibility-evaluator.js',
+       './src/models/model-placement-manager.js', './src/audio/music-xml-driver.js',
+       './src/audio/spatial-audio-engine.js', './src/audio/acoustic-zones.js'],
+      // タイムマシン
+      ['./src/time-machine/time-machine-service.js', './src/time-machine/aging-controller.js',
+       './src/time-machine/encyclopedia-manager.js', './src/time-machine/chronicle.js',
+       './src/time-machine/era-projector.js', './src/time-machine/time-travel-rules.js'],
+      // モデリング系（登録・評価は起動必須から分離して段階評価する）
+      ['./src/modeling/artisan-presenter.js', './src/modeling/approval-flow.js',
+       './src/modeling/model-generator-client.js', './src/modeling/model-validation-gate.js',
+       './src/modeling/craft/CommandExecutor.js', './src/modeling/app/ModelingApp.js',
+       './src/modeling/app/ModelingManager.js', './src/modeling/app/SpecValidator.js',
+       './src/modeling/app/LODManager.js', './src/modeling/app/VerificationEngine.js',
+       './src/modeling/core/ThreeAdapter.js', './src/modeling/app/CacheStore.js',
+       './src/modeling/app/ModelManifestBridge.js', './src/modeling/craft/CraftFramework.js',
+       './src/modeling/app/EngineLoader.js'],
+      // エリア系
+      ['./src/areas/ice-surface-monitor.js', './src/areas/skate-area.js',
+       './src/areas/music-ball-attraction.js', './src/areas/kaitaku-area.js',
+       './src/areas/circulation-walker.js', './src/areas/acoustic-zone-manager.js',
+       './src/areas/shop-area.js', './src/areas/show-program.js',
+       './src/areas/curling.js', './src/areas/entry-exit.js',
+       './src/areas/area-navigation.js', './src/areas/instruments.js',
+       './src/areas/topic-classifier.js'],
+      // 描画系（Three.js・ハブ景観モデル群）
+      ['./src/render/skate-stage.js'],
+    ];
+    await Promise.all(moduleGroups.map((group) => Promise.all(group.map((path) => import(path)))));
+    await yieldToMain();
+    await import('./src/main.js');
+    const { createSkateStage } = await import('./src/render/skate-stage.js');
+    const { judgeAcousticZone, getZoneParams } = await import('./src/audio/acoustic-zones.js');
+    const { pitchBandForMidi, cc11Stage } = await import('./src/engine/input-midi-manager.js');
+    const { judgeEntrance } = await import('./src/areas/area-navigation.js');
+    const { projectEra, DEFAULT_CHRONICLE } = await import('./src/time-machine/era-projector.js');
+    const { formatYear } = await import('./src/time-machine/time-travel-rules.js');
+    const { INSTRUMENTS, parseInstrumentChat } = await import('./src/areas/instruments.js');
+    const { classifyTopic } = await import('./src/areas/topic-classifier.js');
+    await yieldToMain();
 
     const app = window.__AI_GAME__;
+    // 配線を細切れにしたため、配線途中にタイマーが発火しても
+    // 未初期化の配線変数を参照しないよう完了フラグで守る（TI-E23-01）
+    let wiringComplete = false;
     const canvas = document.getElementById('stage');
     const stageStatusEl = document.getElementById('stage-status');
     const btnAudio = document.getElementById('btn-audio');
@@ -403,6 +462,7 @@
     });
     stage.start();
     window.__STAGE__ = stage;
+    await yieldToMain(); // ハブ構築と配線を分け、初回描画・操作応答を挟む
 
     // ---- 配線基盤（段階2）: MotionPlayer定義・楽譜読込と腱行列の描画反映 ----
     const motionPlayers = app.motionPlayers;
@@ -495,6 +555,7 @@
       });
     });
 
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- MIDI ----
     const midi = app.inputMidiManager;
     const midiStateEl = document.getElementById('midi-state');
@@ -628,6 +689,7 @@
     }, 2000);
     refreshMidiUi();
 
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- P2P ----
     const p2p = app.p2pSyncManager;
     const p2pMsg = document.getElementById('p2p-msg');
@@ -747,6 +809,7 @@
     });
     refreshP2pUi();
 
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- チャット（表示・開閉・吹き出しはエンジン共通部ChatUi、TI-E22-01） ----
     const chatHistory = document.getElementById('chat-history');
     const chatInput = document.getElementById('chat-input');
@@ -1123,9 +1186,10 @@
     app.eventBus.subscribe('modeling.receive-rejected', (e) => {
       if (e.message) showArtisanMessage(e.message);
     });
-    // 意図分類器（tfjs）は初回チャットを遅らせないようアイドル時に温める
-    const warmClassifier = () => { app.intentClassifier.classify('こんにちは').catch(() => {}); };
-    setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(warmClassifier, { timeout: 15000 }); else warmClassifier(); }, 6000);
+    // 意図分類器（tfjs）は初回チャットを遅らせないよう、静穏窓後の
+    // 遅延初期化キュー末尾で温める（TI-E23-01）
+    enqueueDeferred('intent-classifier-warm', 40,
+      () => app.intentClassifier.classify('こんにちは').catch(() => {})).catch(() => {});
 
     // Phase 4 ダッシュボード（補助表示）配線
     const events = [];
@@ -1146,6 +1210,7 @@
       });
     }
     function render() {
+      if (!wiringComplete) return;
       const year = app.timeMachineService.getCurrentYear();
       document.getElementById('year-display').textContent = formatYear(year);
       document.getElementById('year-label').textContent = String(year);
@@ -1180,6 +1245,7 @@
       document.getElementById('btn-consent').textContent = `解析同意: ${consent ? 'ON' : 'OFF'}`;
       render();
     };
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- 第3段階: エリア移動・開拓・店舗 ----
     const areaNames = { skate: 'スケートハブ', kaitaku: '開拓エリア', shop: '店舗エリア' };
     let currentAreaId = 'skate';
@@ -1474,6 +1540,7 @@
       refreshAreaUi();
     };
 
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- 第4段階: タイムマシン・時代投影・図鑑 ----
     const tm = app.timeMachineService;
     let carThrottle = 0;
@@ -1610,6 +1677,7 @@
       refreshEra();
       refreshVehicleUi();
     })();
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- 段階4: スケート公演・カーリング ----
     let showProgramId = null;
     function refreshShowUi(msg) {
@@ -1746,6 +1814,7 @@
       }
     }, 100);
 
+    await yieldToMain(); // 配線を細切れにして操作応答を挟む（TI-E23-01）
     // ---- ローディング・チャット開閉・メニュー・モデリング画面 ----
     // ローディング表示はエンジン共通部LoadingOverlay（TI-E22-01）。
     // 完了時はスピナー含め完全非表示、ローディング中もチャットは使える。
@@ -1757,11 +1826,10 @@
     });
     function setLoading(percent, text) { loadingUi.setProgress(percent, text); }
     setLoading(40, 'ハブ必須モジュールを読み込み中...（ローディング中もチャットは使えます）');
-    // ハブ表示とチャットが使える時点でローディングを終える。
-    // モーション・アバター・物理はアイドル時に遅延反映する（TI-E23-01）。
-    Promise.allSettled([areaPublishedPromise]).then(() => {
-      setTimeout(() => loadingUi.complete(), 150);
-    });
+    // ハブ表示と配線が完了し操作可能になった時点でローディングを終える
+    // （公開状態の取得は入場判定側で待つ）。モーション・アバター・物理は
+    // 静穏窓後の遅延初期化キューで反映する（TI-E23-01）。
+    // 完了と操作可能の合図は配線末尾で行う。
     function toggleChat() { return chatUi.toggle(); }
     document.getElementById('btn-chat-toggle').onclick = toggleChat;
     document.getElementById('btn-menu').onclick = () => {
@@ -1813,9 +1881,14 @@
     refreshGroupUi();
     window.__AI_GAME_STAGE5__ = { toggleChat, openModelingScreen, setLoading, chatUi, loadingUi };
 
+    wiringComplete = true;
     restoreProgress();
     refreshAreaUi();
     render();
+    // ハブ操作可能: ローディングを終え、遅延初期化（アバター本体・
+    // モーション資産・Rapier物理・分類器温め）へ静穏窓の起点を伝える
+    loadingUi.complete();
+    markHubInteractive();
   </script>
 </body>
 </html>

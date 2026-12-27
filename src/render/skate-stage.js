@@ -6,6 +6,7 @@ import { loadAvatarBodies, applyAvatarPose } from './avatar-body-model.js';
 import { standardSkatePositions, resolveSkatePriority, RINK_EDGE_WAIT } from '../areas/skate-formation.js';
 import { ShopCameraFollow, shopCameraFov } from '../areas/shop-camera.js';
 import { computeFovForAspect } from '../engine/camera-controller.js';
+import { enqueueDeferred } from '../engine/boot-schedule.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
 // では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
@@ -88,7 +89,10 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     let curlingStones = [];
     const shopCameraFollow = new ShopCameraFollow();
     let lastFormation = null;
-    const hubScenery = buildHubScenery(THREE);
+    // スポーツカー本体は静穏窓後の遅延初期化で構築する（TI-E23-01）
+    const hubScenery = buildHubScenery(THREE, { deferCar: true });
+    enqueueDeferred('hub-sports-car-generate', 15, () => hubScenery.prepareCar()).catch(() => {});
+    enqueueDeferred('hub-sports-car-build', 16, () => hubScenery.ensureCar()).catch(() => {});
     // 開拓・店舗景観は入場時に遅延読み込みする（起動時はハブのみ、TI-E23-01）。
     // 読み込み失敗（5秒タイムアウト・再試行1回）時は基本形状で動作を続ける。
     let kaitakuScenery = null;
@@ -412,9 +416,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     let avatarPoses = {};
     let avatarBodyLoaded = false;
     let avatarFallback = { male: null, female: null };
-    (typeof requestIdleCallback === 'function'
-        ? new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }))
-        : Promise.resolve()).then(() => loadAvatarBodies(THREE)).then((loaded) => {
+    // アバター本体はハブ操作可能後の静穏窓を確保してから取得する
+    // （TI-E23-01。取得までは全身単色の仮表示で操作を維持する）。
+    enqueueDeferred('avatar-bodies', 10, () => loadAvatarBodies(THREE)).then((loaded) => {
         if (!loaded) return;
         avatarPoses = loaded.poses || {};
         avatarFallback = loaded.fallback || avatarFallback;
@@ -747,7 +751,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         clock.start();
         lastStatusTime = clock.getElapsedTime();
         frameCount = 0;
-        animate();
+        // 初回描画（シェーダ初期化を含む）は構築タスクと分け、
+        // 合間に描画・操作応答を挟めるようにする（TI-E23-01）
+        animationFrameId = requestAnimationFrame(animate);
         return true;
     }
 
@@ -842,6 +848,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             cameraFov: camera.fov,
             shopCamera: shopCameraFollow.getState(),
             iceFacilities: hubScenery.getIceFacilitiesState ? hubScenery.getIceFacilitiesState() : null,
+            sportsCar: hubScenery.getSportsCarState ? hubScenery.getSportsCarState() : null,
             kaitakuEra: kaitakuScenery?.getEraState ? kaitakuScenery.getEraState() : null,
             sceneryLoad: { kaitaku: sceneryLoad.kaitaku.state, shop: sceneryLoad.shop.state },
         };
