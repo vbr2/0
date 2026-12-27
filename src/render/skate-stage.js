@@ -3,6 +3,8 @@ import { buildHubScenery, buildKaitakuScenery, buildShopScenery } from './area-s
 import { SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { TOPIC_ANCHORS } from '../areas/circulation-walker.js';
 import { loadAvatarBodies, applyAvatarPose } from './avatar-body-model.js';
+import { standardSkatePositions, resolveSkatePriority, RINK_EDGE_WAIT } from '../areas/skate-formation.js';
+import { ShopCameraFollow, shopCameraFov } from '../areas/shop-camera.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
 // では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
@@ -77,6 +79,10 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     let provisionalInfo = null;
     let shopMode = 'circulation'; // 'circulation'（回遊）| 'topic'（話題アンカー）
     let topicTarget = 'idle';
+    let showState = { active: false, mode: null, lighting: null }; // 公演（段階4）
+    let curlingStones = [];
+    const shopCameraFollow = new ShopCameraFollow();
+    let lastFormation = null;
     const hubScenery = buildHubScenery(THREE);
     const kaitakuScenery = buildKaitakuScenery(THREE);
     const shopScenery = buildShopScenery(THREE);
@@ -117,7 +123,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             setAvatarPose: () => false,
             setAvatarRows: () => false,
             setIceMonitorText: () => null,
-            setProvisionalModel: () => false
+            setProvisionalModel: () => false,
+            setShowState: () => ({}),
+            setCurlingState: () => ({})
         };
     }
 
@@ -174,7 +182,11 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     const rinkWidth = 34.0;
     const rinkDepth = 34.3;
     const rinkGeo = new THREE.BoxGeometry(rinkWidth, 0.1, rinkDepth);
-    const rinkMat = new THREE.MeshStandardMaterial({ color: 0xdff2fb, roughness: 0.08 });
+    // 氷面の反射と光沢（clearcoat。テクスチャ不使用）
+    const rinkMat = new THREE.MeshPhysicalMaterial({
+        color: 0xdff2fb, roughness: 0.08, metalness: 0.0,
+        clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.2,
+    });
     const rinkMesh = new THREE.Mesh(rinkGeo, rinkMat);
     // 北側ボードZ = -17.15 から奥行分配置
     const rinkCenterX = 0;
@@ -276,6 +288,35 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         return iceMonitorText;
     }
 
+    // 滑走跡: 細い線のジオメトリで残し、頂点色の減衰で少しずつ消す
+    const TRAIL_MAX = 240;
+    const trails = [0x38bdf8, 0xf472b6].map((color) => {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+        const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 });
+        const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
+        scene.add(line);
+        return { line, geo, points: [], baseColor: new THREE.Color(color) };
+    });
+    function pushTrail(trail, x, z) {
+        trail.points.push({ x, z, age: 0 });
+        if (trail.points.length > TRAIL_MAX) trail.points.shift();
+        const pos = trail.geo.attributes.position.array;
+        const col = trail.geo.attributes.color.array;
+        trail.points.forEach((pt, i) => {
+            pos[i * 3] = pt.x; pos[i * 3 + 1] = 0.045; pos[i * 3 + 2] = pt.z;
+            const fade = i / Math.max(1, trail.points.length - 1); // 古い跡ほど薄い
+            col[i * 3] = trail.baseColor.r * fade;
+            col[i * 3 + 1] = trail.baseColor.g * fade;
+            col[i * 3 + 2] = trail.baseColor.b * fade;
+        });
+        trail.geo.setDrawRange(0, trail.points.length);
+        trail.geo.attributes.position.needsUpdate = true;
+        trail.geo.attributes.color.needsUpdate = true;
+    }
+
     // 簡易アバター2体作成 (カプセル + 球の頭)
     function createAvatar(color) {
         const group = new THREE.Group();
@@ -368,6 +409,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
 
     initPhysicsBodies();
     const hubOnlyMeshes = [rinkMesh, northWall, southWall, westWall, eastWall, ellipseLine, monitorMesh, ...boardStripes,
+        ...trails.map((tr) => tr.line),
         ...physicsMeshes.map((m) => m.mesh)];
     groundMesh.visible = false;
     groundPieces.forEach((m) => { m.visible = true; });
@@ -499,22 +541,41 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         const baseTheta = skatePhase;
 
         if (currentAreaId === 'shop') {
-            // 店舗: 回遊経路（MusicXMLリズム骨格）または話題アンカーへ移動
+            // 店舗: 回遊経路（MusicXMLリズム骨格）または話題アンカーへ歩いて移動
             const poses = walker ? walker.getWalkerPoses(elapsedTime) : null;
-            const anchor = TOPIC_ANCHORS[topicTarget] || TOPIC_ANCHORS.idle;
-            const targets = shopMode === 'topic' || !poses
-                ? [anchor.male, anchor.female]
-                : [poses.male, poses.female];
+            let targets;
+            if (shopMode === 'topic' && walker?.updateTopicWalk) {
+                const walked = walker.updateTopicWalk(dt);
+                targets = [walked.male, walked.female];
+            } else {
+                const anchor = TOPIC_ANCHORS[topicTarget] || TOPIC_ANCHORS.idle;
+                targets = poses ? [poses.male, poses.female] : [anchor.male, anchor.female];
+            }
             avatars.forEach((avatar, i) => {
                 const tg = targets[i];
                 const pos = avatar.mesh.position;
-                const k = Math.min(1, dt * 2.2);
-                pos.x += (tg.x - pos.x) * k;
-                pos.z += (tg.z - pos.z) * k;
-                pos.y += ((tg.y || 0) - pos.y) * k;
+                if (shopMode === 'topic') {
+                    pos.set(tg.x, tg.y || 0, tg.z); // 歩行位置そのもの（補間しない）
+                } else {
+                    const k = Math.min(1, dt * 2.2);
+                    pos.x += (tg.x - pos.x) * k;
+                    pos.z += (tg.z - pos.z) * k;
+                    pos.y += ((tg.y || 0) - pos.y) * k;
+                }
                 avatar.mesh.scale.set(1, 1, 1);
                 avatar.mesh.rotation.set(0, tg.yaw ?? avatar.mesh.rotation.y, 0);
             });
+            // カメラ追随（階アンカー・時定数0.35秒・最大1.80m/s・FOV自動拡大）
+            const avatarY = Math.max(avatars[0].mesh.position.y, avatars[1].mesh.position.y);
+            const follow = shopCameraFollow.update(dt, avatarY);
+            camera.position.set(follow.position.x, follow.position.y, follow.position.z);
+            camera.lookAt(follow.lookAt.x, follow.lookAt.y, follow.lookAt.z);
+            const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+            const fov = shopCameraFov(aspect);
+            if (Math.abs(camera.fov - fov) > 0.01) {
+                camera.fov = fov;
+                camera.updateProjectionMatrix();
+            }
         } else if (currentAreaId === 'kaitaku') {
             // 開拓: 出現地点付近で作業待機（伐採等の対象は画面操作で進める）
             const spots = [{ x: -1.2, z: 20 }, { x: 1.2, z: 20 }];
@@ -528,24 +589,38 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
                 avatar.mesh.scale.set(1, 1, 1);
                 avatar.mesh.rotation.set(0, Math.PI, 0);
             });
-        } else avatars.forEach((avatar) => {
-            const theta = baseTheta + avatar.phaseOffset; // 位相差0.22rad（スケート詳細第11章）
-            const x = ellipseA * Math.cos(theta);
-            const z = -ellipseB * Math.sin(theta);
-            const dx = -ellipseA * Math.sin(theta);
-            const dz = -ellipseB * Math.cos(theta);
-            let y = 0;
-            let scaleY = 1;
-            let lean = 0;
-            if (performance.active && performance.band === 'low') {
-              scaleY = 0.72; lean = 0.35; // 低重心グライド相当
-            } else if (performance.active && performance.band === 'high') {
-              y = Math.abs(Math.sin(elapsedTime * 2.2)) * 0.85; // ジャンプ弧相当
-            }
-            avatar.mesh.position.set(x, y, z);
-            avatar.mesh.scale.set(1, scaleY, 1);
-            avatar.mesh.rotation.set(lean, Math.atan2(dx, dz) + (performance.active && performance.band === 'high' ? spinAngle : 0), 0);
-        });
+        } else {
+            // 優先順位: 公演 ＞ MIDI演奏連動 ＞ 氷面モニター待機 ＞ 標準スケート
+            const priority = resolveSkatePriority({
+                showActive: showState.active,
+                performanceActive: performance.active,
+                iceMonitorVisible: Boolean(iceMonitorText),
+            });
+            const formation = standardSkatePositions(baseTheta);
+            lastFormation = { ...formation, priority };
+            const formationPos = [formation.male, formation.female];
+            avatars.forEach((avatar, i) => {
+                let x, z, yaw;
+                if (priority === 'rink-edge-wait') {
+                    const wait = i === 0 ? RINK_EDGE_WAIT.male : RINK_EDGE_WAIT.female;
+                    x = wait.x; z = wait.z; yaw = wait.yaw;
+                } else {
+                    x = formationPos[i].x; z = formationPos[i].z; yaw = formationPos[i].yaw;
+                }
+                let y = 0;
+                let scaleY = 1;
+                let lean = 0;
+                if (performance.active && performance.band === 'low' && priority === 'midi-dance') {
+                  scaleY = 0.72; lean = 0.35; // 低重心グライド相当
+                } else if (performance.active && performance.band === 'high' && priority === 'midi-dance') {
+                  y = Math.abs(Math.sin(elapsedTime * 2.2)) * 0.85; // ジャンプ弧相当
+                }
+                avatar.mesh.position.set(x, y, z);
+                avatar.mesh.scale.set(1, scaleY, 1);
+                avatar.mesh.rotation.set(lean, yaw + (performance.active && performance.band === 'high' && priority === 'midi-dance' ? spinAngle : 0), 0);
+                if (priority !== 'rink-edge-wait') pushTrail(trails[i], x, z);
+            });
+        }
         // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー点灯と併用）。
         // 文字表示中は文字表示を優先する。
         if (!iceMonitorText) {
@@ -570,7 +645,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             }
         }
 
-        hubScenery.update({ treeLit: performance.connected, treeCcFactor: performance.active ? performance.lightFactor : 1, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging }, dt, elapsedTime);
+        hubScenery.update({ treeLit: performance.connected, treeCcFactor: performance.active ? performance.lightFactor : 1, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging, curlingStones, showLighting: showState.lighting }, dt, elapsedTime);
+        if (showState.lighting) showState = { ...showState, lighting: null };
         if (currentAreaId === 'kaitaku') kaitakuScenery.update(sceneryState, dt, elapsedTime);
         if (currentAreaId === 'shop') shopScenery.update(sceneryState, dt, elapsedTime);
         renderer.render(scene, camera);
@@ -680,13 +756,35 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
             tree: hubScenery.getTreeState(),
-            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText, provisional: provisionalInfo
+            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText, provisional: provisionalInfo,
+            formation: lastFormation ? {
+                lateralSeparationM: lastFormation.lateralSeparationM,
+                distanceM: lastFormation.distanceM,
+                priority: lastFormation.priority,
+                poseIntent: lastFormation.poseIntent,
+            } : null,
+            trailPoints: trails.map((tr) => tr.points.length),
+            iceReflection: { clearcoat: rinkMat.clearcoat, roughness: rinkMat.roughness },
+            show: { ...showState },
+            curlingStones: curlingStones.map((s) => ({ ...s })),
+            cameraFov: camera.fov,
+            shopCamera: shopCameraFollow.getState(),
+            iceFacilities: hubScenery.getIceFacilitiesState ? hubScenery.getIceFacilitiesState() : null,
+            kaitakuEra: kaitakuScenery.getEraState ? kaitakuScenery.getEraState() : null,
         };
     }
 
     function setPerformanceState(next = {}) {
         Object.assign(performance, next);
         return { ...performance };
+    }
+    function setShowState(next = {}) {
+        showState = { ...showState, ...next };
+        return { ...showState };
+    }
+    function setCurlingState(stones = []) {
+        curlingStones = Array.isArray(stones) ? stones : [];
+        return curlingStones;
     }
 
     function setArea(areaId) {
@@ -703,6 +801,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         if (areaId === 'kaitaku') { target.set(0, 0, 6); cameraDistance = 44; cameraAzimuth = 0; cameraElevation = 1.0; }
         else if (areaId === 'shop') { target.set(0, 1.2, -8.2); cameraDistance = 30; cameraAzimuth = 0; cameraElevation = 0.85; } // 承認平面（奥行21.00m）が収まる画角
         else { target.set(0, 0, 4); cameraDistance = (canvas.clientWidth / Math.max(canvas.clientHeight, 1)) < 1 ? 56 : 46; cameraAzimuth = 0; cameraElevation = 1.05; }
+        if (areaId === 'shop') shopCameraFollow.reset();
+        else if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
         updateCameraPosition();
         return currentAreaId;
     }
@@ -715,8 +815,17 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     function setEraState(state = {}) {
         sceneryState = { ...sceneryState, eraProjection: state.eraProjection, vehicle: state.vehicle, treeAging: state.treeAging };
         if (currentAreaId === 'skate' && state.eraProjection) {
-            if (state.eraProjection.sky) scene.background.set(state.eraProjection.sky);
-            if (state.eraProjection.ground) groundMat.color.set(state.eraProjection.ground);
+            const proj = state.eraProjection;
+            if (proj.sky) scene.background.set(proj.sky);
+            if (proj.ground) groundMat.color.set(proj.ground);
+            // 霧・太陽の時代パラメータ
+            if (proj.fog) scene.fog.color.set(proj.fog);
+            if (proj.fogDensity != null) scene.fog.density = proj.fogDensity;
+            if (proj.sunColor) dirLight.color.set(proj.sunColor);
+            if (proj.sunAngleDeg != null) {
+                const rad = proj.sunAngleDeg * Math.PI / 180;
+                dirLight.position.set(Math.cos(rad) * 40, Math.sin(rad) * 40, 20);
+            }
         }
         return sceneryState;
     }
@@ -803,6 +912,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         getListenerPosition,
         getAudioListenerPose,
         getState,
-        setPerformanceState
+        setPerformanceState,
+        setShowState,
+        setCurlingState
     };
 }

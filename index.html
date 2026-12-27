@@ -14,7 +14,7 @@
     #stage { width: 100%; height: 52vh; display: block; border-radius: 8px; touch-action: none; background: #050811; }
     .hint { font-size: 11px; color: #94a3b8; margin: 4px 0 8px; }
     .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 960px; margin: 0 auto 12px; }
-    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 6px 11px; font-weight: 600; cursor: pointer; font-size: 12px; }
+    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 6px; padding: 6px 11px; font-weight: 600; cursor: pointer; font-size: 12px; min-height: 44px; min-width: 44px; }
     button.secondary { background: #334155; color: #f1f5f9; }
     button:disabled { opacity: .4; cursor: default; filter: grayscale(.7); }
     .status-badge { font-size: 11px; color: #cbd5e1; background: #132038; border: 1px solid #26395c; padding: 5px 9px; border-radius: 6px; margin-left: auto; }
@@ -25,7 +25,7 @@
     .card { background: #132038; border: 1px solid #26395c; border-radius: 8px; padding: 12px; }
     h2 { font-size: 13px; margin: 0 0 8px; color: #7dd3fc; }
     input[type="text"], input[type="password"], input[type="range"], textarea { width: 100%; margin: 4px 0 8px; }
-    input[type="text"], input[type="password"], textarea { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+    input[type="text"], input[type="password"], textarea { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 16px; }
     textarea { min-height: 52px; resize: vertical; word-break: break-all; }
     pre { background: #060b14; border: 1px solid #1e293b; padding: 8px; border-radius: 6px; overflow: auto; font-size: 11px; margin: 0; max-height: 160px; white-space: pre-wrap; }
     .muted { font-size: 12px; color: #94a3b8; }
@@ -84,6 +84,38 @@
       <div class="muted" id="area-msg">入口に近づいて入る操作の代替として、ボタンで入口判定と入場を行います。</div>
     </div>
     <div class="card">
+      <h2>スケート公演・カーリング</h2>
+      <div class="muted" id="show-state">公演プログラム未作成（曲・振り付け・照明を組んで保存します）</div>
+      <div class="row">
+        <select id="show-score">
+          <option value="skate_circulation">曲: スケート周回</option>
+          <option value="glide_deep">曲: 低重心グライド</option>
+          <option value="ice_dance_step">曲: アイスダンス</option>
+          <option value="spin_high">曲: スピン</option>
+          <option value="jump_arc">曲: ジャンプ</option>
+        </select>
+        <select id="show-lighting">
+          <option value="warm">照明: ウォームゴールド</option>
+          <option value="ice">照明: アイスブルー</option>
+          <option value="rose">照明: ローズ</option>
+          <option value="emerald">照明: エメラルド</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="btn-show-build">プログラムを組む</button>
+        <button id="btn-show-rehearsal" class="secondary">リハーサル</button>
+        <button id="btn-show-perform">本番公演</button>
+        <button id="btn-show-stop" class="secondary">公演を止める</button>
+      </div>
+      <div class="muted" id="curling-state">カーリング: 未開始（ストーンを滑らせて円の中心を狙います）</div>
+      <div class="row">
+        <button id="btn-curling-start">カーリング開始</button>
+        <button id="btn-curling-throw" class="secondary">ストーンを投げる</button>
+        <button id="btn-curling-left" class="secondary">左へ</button>
+        <button id="btn-curling-right" class="secondary">右へ</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>開拓（伐採・草刈り・製材）</h2>
       <div class="muted" id="kaitaku-state">段階1 / 伐採0 / 草刈り0 / 製材総数0 / 丸太0 / 木材0</div>
       <div class="row">
@@ -94,6 +126,16 @@
       <div class="row">
         <button id="btn-farm" class="secondary">畑区画を作る（段階2）</button>
         <button id="btn-musicball" class="secondary">ミュージックボール筐体（段階3・木材20）</button>
+      </div>
+      <div class="row">
+        <button id="btn-musicball-approve" class="secondary">筐体を承認（木材20消費）</button>
+        <button id="btn-musicball-reject" class="secondary">筐体を差し戻す</button>
+        <button id="btn-musicball-score" class="secondary">筐体の曲を差し替える</button>
+      </div>
+      <div class="row">
+        <button id="btn-farm-plant" class="secondary">畑に作付け</button>
+        <button id="btn-farm-harvest" class="secondary">畑を収穫</button>
+        <button id="btn-plant-sapling" class="secondary">苗を植える（時代仕掛け）</button>
       </div>
       <div class="muted" id="kaitaku-msg">段階2: 伐採2・草刈り6・製材4 / 段階3: 伐採5・草刈り20・製材16（3条件AND）</div>
     </div>
@@ -114,6 +156,11 @@
         <button id="btn-stage-preset" class="secondary">回り舞台を切り替える</button>
         <button id="btn-exchange">楽器と交換（木材10）</button>
       </div>
+      <div class="row">
+        <select id="instrument-select" aria-label="楽器（全11種）"></select>
+        <button id="btn-instrument-play" class="secondary">現在地で演奏</button>
+      </div>
+      <div class="muted" id="instrument-msg">楽器は全11種。チャットでも「ギターと交換したい」「三線を演奏して」と完結できます。</div>
       <div class="muted" id="shop-msg">男女アバターは回遊経路P1〜P10（階段2つで2階へ）をリズムで歩きます。話題ボタンでアンカーへ移動します。</div>
     </div>
   </div>
@@ -155,6 +202,11 @@
         <select id="enc-kind"><option value="">別: すべて</option><option value="encountered">出会った</option><option value="created">作成した</option></select>
         <button id="btn-enc-search" class="secondary">検索</button>
       </div>
+      <div class="row">
+        <button id="btn-animal-observe" class="secondary">絶滅動物を観察</button>
+        <button id="btn-animal-feed" class="secondary">エサをあげる</button>
+      </div>
+      <div class="muted" id="animal-msg">絶滅動物はスケートと開拓のみ（店舗の過去には出ません）。承認待ち仮出現として描画します。</div>
       <pre id="enc-list">まだ登録がありません。時代を移動して絶滅動物などに出会うと登録されます。</pre>
       <div class="muted" id="chronicle-list"></div>
     </div>
@@ -271,6 +323,9 @@
     import { judgeEntrance } from './src/areas/area-navigation.js';
     import { projectEra, DEFAULT_CHRONICLE } from './src/time-machine/era-projector.js';
     import { formatYear } from './src/time-machine/time-travel-rules.js';
+    import { INSTRUMENTS, parseInstrumentChat } from './src/areas/instruments.js';
+    import { classifyTopic } from './src/areas/topic-classifier.js';
+    import { animalsAt } from './src/time-machine/animal-encounter.js';
 
     const app = window.__AI_GAME__;
     const canvas = document.getElementById('stage');
@@ -438,6 +493,21 @@
       }
     });
     midi.onMidiMessage((ev) => {
+      if (app.showProgramManager.getState().active) {
+        // 公演優先: ダンス切替・速度倍率更新を抑制し鏡像集合へ保持。
+        // ツリー点灯・発光係数0.7+0.6eはMIDI状態・CC11へ追随する。
+        const e = ev.type === 'cc' && ev.cc === 11 ? ev.value / 127 : midiE;
+        if (ev.type === 'cc' && ev.cc === 11) midiE = e;
+        const held = app.showProgramManager.handleMidiDuringShow(ev, e);
+        stage.setPerformanceState({ lightFactor: held.lightFactor });
+        if (ev.type === 'noteOn') {
+          app.spatialAudioEngine.noteOn(ev.ch, ev.midi, ev.velocity, 127);
+          midiNoteEl.textContent = `公演中（MIDI演奏は保持中・鏡像${held.mirrorNoteCount}音）/ 発光係数${held.lightFactor.toFixed(2)}`;
+        }
+        if (ev.type === 'noteOff') app.spatialAudioEngine.noteOff(ev.ch, ev.midi);
+        if (ev.type === 'cc' && ev.cc === 123) app.spatialAudioEngine.stopAllMidiNotes();
+        return;
+      }
       if (ev.type === 'noteOn') {
         const band = pitchBandForMidi(ev.midi);
         midiBand = band.band;
@@ -616,6 +686,12 @@
       if (!msg) return;
       chatInput.value = '';
       chatHistory.textContent += `\nあなた: ${msg}`;
+      if (await handleInstrumentChat(msg)) {
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+        refreshChatUi();
+        render();
+        return;
+      }
       if (await handleArtisanChat(msg)) {
         chatHistory.scrollTop = chatHistory.scrollHeight;
         refreshChatUi();
@@ -627,6 +703,15 @@
       if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
       document.getElementById('chat-intent').textContent = res.intent || '-';
       if (res.intent) playIntentBoth(res.intent); // 回答意図→男女の定型動作再生（未登録は再生しない）
+      // 話題分類器: 回答側テキストを7話題へ分類し話題アンカーへ歩く
+      const topic = classifyTopic(res.reply);
+      if (currentAreaId === 'shop' && topic.topic !== 'idle') {
+        app.circulationWalker.setTopicTarget(topic.topic);
+        stage.setShopMode('topic');
+        document.getElementById('shop-msg').textContent =
+          `話題「${topic.topic}」へ男女アバターが歩いて移動します（対象をライトアップ）。`;
+        refreshAreaUi();
+      }
       if (res.setupRequested) document.getElementById('chat-setup').open = true;
       chatHistory.scrollTop = chatHistory.scrollHeight;
       refreshChatUi();
@@ -730,6 +815,30 @@
     }
     document.getElementById('btn-provisional-approve').addEventListener('click', () => decideProvisional('approve', 'chat'));
     document.getElementById('btn-provisional-reject').addEventListener('click', () => decideProvisional('reject', 'chat'));
+    async function handleInstrumentChat(msg) {
+      const parsed = parseInstrumentChat(msg);
+      if (!parsed) return false;
+      const instrument = INSTRUMENTS.find((i) => i.id === parsed.instrumentId);
+      if (parsed.action === 'exchange') {
+        const res = app.shopArea.exchangeInstrument(parsed.instrumentId);
+        if (res.success) await app.possessions.setInstrument(parsed.instrumentId, true);
+        chatHistory.textContent += `\n相手: ${res.success
+          ? `木材10と引き換えに${instrument.name}を入手しました。エリアと時代をまたいで持ち運べます。`
+          : (res.message || '交換できません。')}`;
+        refreshAreaUi();
+        return true;
+      }
+      const pos = stage.getState().avatarPositions[0] || { x: 0, y: 0, z: 0 };
+      const res = app.shopArea.playInstrument(parsed.instrumentId,
+        { areaId: currentAreaId, position: pos, year: app.timeMachineService.getCurrentYear() });
+      chatHistory.textContent += `\n相手: ${res.success ? res.announcement : (res.message || '演奏できません。')}`;
+      if (res.success) {
+        document.getElementById('instrument-msg').textContent =
+          `${res.announcement} ポーズ「${res.pose}」・保持 右手${JSON.stringify(res.rightHand)} 左手${JSON.stringify(res.leftHand)}`;
+        playIntentBoth('guest_care');
+      }
+      return true;
+    }
     async function handleArtisanChat(msg) {
       if (/^(承認|承認する|承認します)$/.test(msg)) { await decideProvisional('approve', 'chat'); return true; }
       if (/^(差し戻し|差し戻す|差し戻します)$/.test(msg)) { await decideProvisional('reject', 'chat'); return true; }
@@ -849,7 +958,18 @@
       document.getElementById('shop-state').textContent =
         `${stage.getState().shopMode === 'topic' ? '話題アンカー: ' + app.circulationWalker.getState?.().topicTarget || '' : '回遊中'} / 舞台: ${stagePresetNames[stagePresetIndex]} / 楽器: ${owned.instrument ? '所持' : '未所持'} / 木材${k.wood}`;
       if (msg) document.getElementById('area-msg').textContent = msg;
-      stage.setSceneryState({ ...k, musicBallBuilt, stagePresetIndex, topicTarget: app.circulationWalker.getState?.().topicTarget });
+      const yearNow = app.timeMachineService.getCurrentYear();
+      const sapling = app.eraInterlock.listAt(yearNow)[0]?.state || null;
+      stage.setSceneryState({
+        ...k, musicBallBuilt, musicBallCreatedYear, stagePresetIndex,
+        topicTarget: app.circulationWalker.getState?.().topicTarget,
+        shopMode: stage.getState().shopMode,
+        year: yearNow,
+        sapling,
+        musicBallMotion: app.musicBallAttraction.motionAt(performance.now() / 1000),
+        highlight: app.musicBallAttraction.getPending() ? { x: 0, z: 6 } : null,
+        turntableAngleRad: app.shopArea.getTurntableState?.().angleRad,
+      });
       // 端末保存（kaitaku_state相当。演奏記録は保存しない）
       if (progressRestored) {
         app.indexedDbStore.set('kaitaku_state', 'progress', { ...k, musicBallBuilt })
@@ -971,18 +1091,70 @@
         ? '畑区画（2.0×3.0m）を作成しました。' : (res.message || '畑を作成できません。');
       refreshAreaUi();
     };
+    let musicBallCreatedYear = null;
     document.getElementById('btn-musicball').onclick = () => {
-      const res = app.musicBallAttraction.buildWithWood(app.kaitakuArea);
+      // からくり師との対話作成: 仮出現し、消費は承認確定時のみ
+      const res = app.musicBallAttraction.proposeBuild(app.kaitakuArea, { year: tm.getCurrentYear() });
+      document.getElementById('kaitaku-msg').textContent = res.message || '筐体を作成できません。';
+      if (!res.success) showArtisanMessage(res.message);
+      else showArtisanMessage(res.message);
+      refreshAreaUi();
+    };
+    document.getElementById('btn-musicball-approve').onclick = async () => {
+      const res = app.musicBallAttraction.approveBuild(app.kaitakuArea, { year: tm.getCurrentYear() });
       if (res.success) {
         musicBallBuilt += 1;
+        musicBallCreatedYear = res.createdYear;
         app.encyclopediaManager.registerEntry('music-ball-housing',
-          { recordKind: 'created', year: tm.getCurrentYear(), areaId: 'kaitaku', creator: 'プレイヤー' });
+          { recordKind: 'created', year: res.createdYear, areaId: 'kaitaku', creator: 'プレイヤー' });
+        await app.chronicleTimeline.recordEvent({
+          year: res.createdYear, label: 'ミュージックボール筐体を作成した', kind: 'created', areaId: 'kaitaku',
+        });
         refreshEncyclopedia();
       }
       document.getElementById('kaitaku-msg').textContent = res.success
-        ? `ミュージックボール筐体を作成しました（木材20消費、残り${res.remainingWood}）。`
-        : (res.message || '筐体を作成できません。');
+        ? `ミュージックボール筐体を承認しました（木材20消費、残り${res.remainingWood}、作成${formatYear(res.createdYear)}）。`
+        : (res.message || `承認できません（${res.reason}）。`);
       refreshAreaUi();
+    };
+    document.getElementById('btn-musicball-reject').onclick = () => {
+      const res = app.musicBallAttraction.rejectBuild();
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? res.message : `差し戻せません（${res.reason}）。`;
+      refreshAreaUi();
+    };
+    let musicBallScoreIndex = 0;
+    document.getElementById('btn-musicball-score').onclick = () => {
+      const scores = [
+        { id: 'skate_circulation', bpm: 120, beats: 16 },
+        { id: 'ice_dance_step', bpm: 96, beats: 16 },
+        { id: 'glide_deep', bpm: 72, beats: 16 },
+      ];
+      musicBallScoreIndex = (musicBallScoreIndex + 1) % scores.length;
+      const res = app.musicBallAttraction.replaceScore(scores[musicBallScoreIndex]);
+      document.getElementById('kaitaku-msg').textContent =
+        `筐体の曲を「${res.score.id}」へ差し替えました（木材消費なし・動きは曲連動）。`;
+      refreshAreaUi();
+    };
+    document.getElementById('btn-farm-plant').onclick = () => {
+      const res = app.kaitakuArea.plantCrop(tm.getCurrentYear());
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? `畑に作付けしました（${formatYear(res.plantedYear)}）。1年で収穫できます。`
+        : '畑がありません。先に畑区画を作ってください。';
+      refreshAreaUi();
+    };
+    document.getElementById('btn-farm-harvest').onclick = () => {
+      const res = app.kaitakuArea.harvestCrop(tm.getCurrentYear());
+      document.getElementById('kaitaku-msg').textContent = res.success
+        ? '畑を収穫しました。' : `まだ収穫できません（生育段階: ${res.stage || '-'}）。`;
+      refreshAreaUi();
+    };
+    document.getElementById('btn-plant-sapling').onclick = async () => {
+      const rec = await app.eraInterlock.plantSapling(
+        { year: tm.getCurrentYear(), areaId: 'kaitaku', position: { x: -6, z: -4 } });
+      document.getElementById('kaitaku-msg').textContent =
+        `苗を植えました（${formatYear(rec.createdYear)}）。未来の時代で大木になります。`;
+      refreshEra();
     };
     document.querySelectorAll('[data-topic]').forEach((btn) => {
       btn.onclick = () => {
@@ -1000,14 +1172,37 @@
     document.getElementById('btn-stage-preset').onclick = () => {
       stagePresetIndex = (stagePresetIndex + 1) % 6;
       app.shopArea.switchStagePreset(stagePresetIds[stagePresetIndex]);
-      document.getElementById('shop-msg').textContent = `回り舞台を「${stagePresetNames[stagePresetIndex]}」へ切り替え中です（180度回転）。`;
+      document.getElementById('shop-msg').textContent =
+        `回り舞台を「${stagePresetNames[stagePresetIndex]}」へ切り替え中です（180度・6.0秒回転）`
+        + (stagePresetIndex <= 1 ? '。演目を開始します（もう一方は一階中部座敷で待機）。' : '。');
       refreshAreaUi();
     };
-    document.getElementById('btn-exchange').onclick = () => {
-      const res = app.shopArea.exchangeInstrument('acoustic_guitar');
+    const instrumentSelect = document.getElementById('instrument-select');
+    for (const inst of INSTRUMENTS) {
+      const opt = document.createElement('option');
+      opt.value = inst.id;
+      opt.textContent = inst.name;
+      instrumentSelect.appendChild(opt);
+    }
+    document.getElementById('btn-exchange').onclick = async () => {
+      const instrumentId = instrumentSelect.value || 'acoustic_guitar';
+      const res = app.shopArea.exchangeInstrument(instrumentId);
+      const inst = INSTRUMENTS.find((i) => i.id === instrumentId);
+      if (res.success) await app.possessions.setInstrument(instrumentId, true);
       document.getElementById('shop-msg').textContent = res.success
-        ? '木材10と引き換えに楽器（アコースティックギター）を入手しました。エリアをまたいで持ち運べます。'
+        ? `木材10と引き換えに楽器（${inst.name}）を入手しました。エリアと時代をまたいで持ち運べます。`
         : (res.message || '交換できません。');
+      refreshAreaUi();
+    };
+    document.getElementById('btn-instrument-play').onclick = () => {
+      const instrumentId = instrumentSelect.value || 'acoustic_guitar';
+      const pos = stage.getState().avatarPositions[0] || { x: 0, y: 0, z: 0 };
+      const res = app.shopArea.playInstrument(instrumentId,
+        { areaId: currentAreaId, position: pos, year: tm.getCurrentYear() });
+      document.getElementById('instrument-msg').textContent = res.success
+        ? `${res.announcement} ポーズ「${res.pose}」・保持 右手${JSON.stringify(res.rightHand)} 左手${JSON.stringify(res.leftHand)}・支持 ${res.support}`
+        : (res.message || '演奏できません。');
+      if (res.success) playIntentBoth('guest_care');
       refreshAreaUi();
     };
 
@@ -1036,14 +1231,14 @@
         ? rows.map((e) => `${e.name}｜${e.recordKind === 'created' ? '作成した' : '出会った'}｜${e.areaId || '-'}｜作成・生息 ${formatYear(e.createdYear ?? 2026)}${e.disappearedYear ? '〜' + formatYear(e.disappearedYear) : ''}｜作成した人: ${e.creator}`).join('\n')
         : '該当する登録がありません。';
       if (encyclopediaRestored) {
-        app.indexedDbStore.set('timemachine_state', 'encyclopedia', app.encyclopediaManager.serialize())
+        app.indexedDbStore.set('animal_encyclopedia', 'entries', app.encyclopediaManager.serialize())
           .catch((e) => console.warn('図鑑登録の保存に失敗しました', e));
       }
     }
     function refreshEra() {
       refreshUnlock();
       const year = tm.getCurrentYear();
-      const proj = projectEra(year);
+      const proj = projectEra(year, app.eraData || {});
       const treeAging = app.agingController.evaluateVisualAging(
         { createdYear: 1980, kind: 'tree' }, year);
       stage.setEraState({ eraProjection: proj, vehicle: tm.getVehicleState(), treeAging });
@@ -1062,6 +1257,7 @@
         }
       }
       refreshEncyclopedia();
+      refreshChronicle();
     }
     function refreshVehicleUi() {
       const v = tm.getVehicleState();
@@ -1073,7 +1269,7 @@
       if (v.message) document.getElementById('tm-msg').textContent = v.message;
       const fade = document.getElementById('era-fade');
       fade.style.opacity = v.fadeRemainingSec > 0 ? String(Math.min(0.85, v.fadeRemainingSec / v.fadeSec)) : '0';
-      stage.setEraState({ eraProjection: projectEra(tm.getCurrentYear()), vehicle: v,
+      stage.setEraState({ eraProjection: projectEra(tm.getCurrentYear(), app.eraData || {}), vehicle: v,
         treeAging: app.agingController.evaluateVisualAging({ createdYear: 1980, kind: 'tree' }, tm.getCurrentYear()) });
     }
     setInterval(() => {
@@ -1121,18 +1317,181 @@
       carThrottle = 0; carBrake = false;
     };
     document.getElementById('btn-enc-search').onclick = refreshEncyclopedia;
-    document.getElementById('chronicle-list').textContent =
-      '年表骨格: ' + DEFAULT_CHRONICLE.map((c) => `${formatYear(c.year)} ${c.label}`).join(' / ');
+    function refreshChronicle() {
+      const rows = app.chronicleTimeline.list();
+      document.getElementById('chronicle-list').textContent =
+        '年表: ' + rows.map((c) => `${formatYear(c.year)} ${c.label}`).join(' / ')
+        + ` ／ ${app.sculptingStatus.label}: ${app.sculptingStatus.status}`;
+    }
+    refreshChronicle();
     tm.onYearChange(() => { refreshEra(); });
     (async () => {
       try {
-        const saved = await app.indexedDbStore.get('timemachine_state', 'encyclopedia');
+        const saved = await app.indexedDbStore.get('animal_encyclopedia', 'entries')
+          || await app.indexedDbStore.get('timemachine_state', 'encyclopedia');
         if (saved) { app.encyclopediaManager.restore(saved); saved.forEach((r) => encounteredIds.add(r.id)); }
       } catch (e) { console.warn('保存状態の復元に失敗しました（初期状態で継続）', e); }
       encyclopediaRestored = true;
       refreshEra();
       refreshVehicleUi();
     })();
+    // ---- 段階4: スケート公演・カーリング・絶滅動物 ----
+    let showProgramId = null;
+    function refreshShowUi(msg) {
+      const st = app.showProgramManager.getState();
+      document.getElementById('show-state').textContent = msg
+        || (st.active
+          ? `公演中（${st.mode === 'rehearsal' ? 'リハーサル' : '本番'}）: 曲のリズムと定型動作が同期しています`
+          : `公演プログラム${st.programCount}件保存済み（show_programs）`);
+    }
+    document.getElementById('btn-show-build').onclick = async () => {
+      const scoreId = document.getElementById('show-score').value;
+      const lighting = document.getElementById('show-lighting').value;
+      const res = await app.showProgramManager.addProgram({
+        title: 'スケート公演',
+        scoreId,
+        choreography: [
+          { intentId: 'glide_deep', beats: 8 },
+          { intentId: 'ice_dance_step', beats: 8 },
+          { intentId: 'spin_high', beats: 8 },
+          { intentId: 'jump_arc', beats: 8 },
+        ],
+        lighting,
+      });
+      if (res.ok) {
+        showProgramId = res.program.id;
+        refreshShowUi(`プログラムを組みました（曲 ${scoreId}・振り付け4区分・照明 ${lighting}・衣装なし）。show_programsへ保存済み。`);
+      } else {
+        refreshShowUi(`プログラムを組めませんでした（${res.errors.join(', ')}）。`);
+      }
+    };
+    async function startShow(mode) {
+      if (!showProgramId) await document.getElementById('btn-show-build').onclick();
+      const res = app.showProgramManager.startShow(showProgramId, mode);
+      if (res.ok) {
+        const program = app.showProgramManager.listPrograms().find((x) => x.id === showProgramId);
+        stage.setShowState({ active: true, mode, lighting: program?.lighting || null });
+        refreshShowUi();
+      } else {
+        refreshShowUi(`公演を開始できません（${res.reason}）。`);
+      }
+    }
+    document.getElementById('btn-show-rehearsal').onclick = () => startShow('rehearsal');
+    document.getElementById('btn-show-perform').onclick = () => startShow('performance');
+    document.getElementById('btn-show-stop').onclick = () => {
+      const res = app.showProgramManager.stopShow();
+      stage.setShowState({ active: false, mode: null });
+      refreshShowUi(res.ok
+        ? `公演を終了しました（次は${res.nextMode === 'midi-dance' ? '演奏連動' : '標準スケート'}）。`
+        : '公演は実行中ではありません。');
+      if (res.ok && res.nextMode === 'standard-skate') playIntentBoth('skate_circulation');
+    };
+    setInterval(() => {
+      const st = app.showProgramManager.getState();
+      if (!st.active) return;
+      const res = app.showProgramManager.update(0.1);
+      for (const ev of res.events || []) {
+        playIntentBoth(ev.intentId); // 拍に同期した定型動作（playAudio=false）
+      }
+      if (res.finished) {
+        stage.setShowState({ active: false, mode: null });
+        refreshShowUi(`公演が終了しました（次は${res.nextMode === 'midi-dance' ? '演奏連動' : '標準スケート'}）。`);
+        if (res.nextMode === 'standard-skate') playIntentBoth('skate_circulation');
+      }
+    }, 100);
+
+    let curlingAngle = 0;
+    function refreshCurlingUi(msg) {
+      const st = app.curlingGame.getState();
+      stage.setCurlingState(st.stones);
+      document.getElementById('curling-state').textContent = msg
+        || (st.finished
+          ? `カーリング終了: プレイヤー${st.score.player}点 / CPU${st.score.cpu}点（${st.score.winner === 'draw' ? '引き分け' : st.score.winner === 'player' ? '勝ち' : '負け'}）`
+          : `カーリング: ${st.turn === 'player' ? 'あなたの番' : 'CPUの番'}（投球 あなた${st.thrown.player}/4・CPU${st.thrown.cpu}/4）`);
+    }
+    document.getElementById('btn-curling-start').onclick = () => {
+      app.curlingGame.setYear(tm.getCurrentYear());
+      app.curlingGame.reset();
+      curlingAngle = 0;
+      refreshCurlingUi('カーリング開始。ストーンを滑らせて円の中心を狙ってください。');
+    };
+    document.getElementById('btn-curling-left').onclick = () => {
+      curlingAngle -= 0.01;
+      refreshCurlingUi(`狙いを左へ（偏角${curlingAngle.toFixed(3)}rad）。`);
+    };
+    document.getElementById('btn-curling-right').onclick = () => {
+      curlingAngle += 0.01;
+      refreshCurlingUi(`狙いを右へ（偏角${curlingAngle.toFixed(3)}rad）。`);
+    };
+    document.getElementById('btn-curling-throw').onclick = async () => {
+      const res = app.curlingGame.throwStone('player', { speed: 2.8, angleRad: curlingAngle });
+      if (!res.ok) { refreshCurlingUi(`投げられません（${res.reason}）。`); return; }
+      app.curlingGame.runUntilStop();
+      refreshCurlingUi();
+      const st = app.curlingGame.getState();
+      if (!st.finished && st.turn === 'cpu') {
+        app.curlingGame.cpuThrow();
+        app.curlingGame.runUntilStop();
+        refreshCurlingUi();
+      }
+      await app.curlingGame.saveState(); // minigame_statesへ記録
+      refreshCurlingUi();
+    };
+
+    async function animalAction(action) {
+      const year = tm.getCurrentYear();
+      const present = animalsAt(year, currentAreaId);
+      const msgEl = document.getElementById('animal-msg');
+      if (!present.length) {
+        msgEl.textContent = currentAreaId === 'shop'
+          ? '店舗の過去には絶滅動物は出現しません（スケートと開拓のみ）。'
+          : 'この時代・場所に絶滅動物はいません。時代を移動してみてください。';
+        return;
+      }
+      const animal = present[0];
+      const res = action === 'feed'
+        ? await app.animalEncounter.feed(animal.id, { year, areaId: currentAreaId })
+        : await app.animalEncounter.observe(animal.id, { year, areaId: currentAreaId });
+      msgEl.textContent = res.message || 'できませんでした。';
+      if (res.ok) playIntentBoth(res.intentId);
+      refreshEncyclopedia();
+      refreshChronicle();
+    }
+    document.getElementById('btn-animal-observe').onclick = () => animalAction('observe');
+    document.getElementById('btn-animal-feed').onclick = () => animalAction('feed');
+
+    // 段階4の保存状態を復元する（公演・年表・仕掛け・所持品）
+    (async () => {
+      await app.showProgramManager.load().catch(() => {});
+      const programs = app.showProgramManager.listPrograms();
+      if (programs.length) showProgramId = programs[programs.length - 1].id;
+      await app.chronicleTimeline.load().catch(() => {});
+      await app.eraInterlock.load().catch(() => {});
+      const owned = await app.possessions.load().catch(() => null);
+      if (owned?.instruments) {
+        for (const [id, has] of Object.entries(owned.instruments)) {
+          if (has) app.shopArea._instruments[id] = true;
+        }
+      }
+      refreshShowUi();
+      refreshChronicle();
+      refreshAreaUi();
+    })();
+
+    // 回り舞台の回転演出（180度・6.0秒）と講談・落語演目の進行
+    setInterval(() => {
+      const tt = app.shopArea.updateTurntable(0.1);
+      const perf = app.shopArea.updateStagePerformance(0.1);
+      if (tt.rotating || perf.active) {
+        stage.setSceneryState({
+          stagePresetIndex,
+          turntableAngleRad: perf.active ? perf.turntableAngleRad : tt.angleRad,
+          topicTarget: app.circulationWalker.getState?.().topicTarget,
+          shopMode: stage.getState().shopMode,
+        });
+      }
+    }, 100);
+
     restoreProgress();
     refreshAreaUi();
     render();

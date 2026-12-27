@@ -1,11 +1,12 @@
 import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
-import { eraForYear } from './era-projector.js';
+import { eraForYear, DEFAULT_ERAS } from './era-projector.js';
 
 // 図鑑の登録・検索。[定義元: タイムマシン データベース設計書]
 // 記録項目は5区分: 名称／生息年代または作成年月日（と消滅年月日）／
 // 作成した人／配置場所（エリアと座標）／出会った・作成したの別。
-// 保管は端末側とし、同期・ワールド送受信の対象外とする。
+// 保管は端末側（animal_encyclopedia）とし、同期・ワールド送受信の対象外とする。
+// 年表は chronicle_timeline（chronicle.js）が保持する。
 // 検索は時代（西暦・時代区分）と場所（エリア）で行う。
 // 定義の正本データは src/assets/time-machine/encyclopedia.json。
 // 本モジュールの既定値はその写しで、テストで一致を確認する。
@@ -13,6 +14,7 @@ export const DEFAULT_ENCYCLOPEDIA_ENTRIES = [
   { id: 'symbol-tree', name: 'シンボルツリー', label: 'シンボルツリー', areaId: 'skate', position: { x: 22, z: -22 }, createdYear: 1980, disappearedYear: null, creator: '公式（代替形状）', recordKind: 'encountered' },
   { id: 'mammoth', name: 'マンモス（絶滅動物・代替形状）', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', position: { x: -14, z: -2 }, createdYear: -3000, disappearedYear: -2000, creator: '公式（代替形状）', recordKind: 'encountered' },
   { id: 'dodo', name: 'ドードー（絶滅動物・代替形状）', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', position: { x: 18, z: -14 }, createdYear: 1500, disappearedYear: 1682, creator: '公式（代替形状）', recordKind: 'encountered' },
+  { id: 'tyrannosaurus', name: 'ティラノサウルス（絶滅動物・白亜紀）', label: 'ティラノサウルス（絶滅動物・白亜紀）', areaId: 'kaitaku', position: { x: 12, z: -6 }, createdYear: -68000000, disappearedYear: -66000000, creator: '公式（承認待ち仮出現）', recordKind: 'encountered' },
   { id: 'music-ball-housing', name: 'ミュージックボール筐体', label: 'ミュージックボール筐体', areaId: 'kaitaku', position: { x: 0, z: 6 }, createdYear: 2026, disappearedYear: null, creator: 'プレイヤー', recordKind: 'created' },
   { id: 'japanese-building', name: '日本建築（店舗入口）', label: '日本建築（店舗入口）', areaId: 'skate', position: { x: -27, z: -14 }, createdYear: 1900, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
   { id: 'shimanami-strait', name: 'しまなみ海道モデル 海峡・島', label: 'しまなみ海道モデル 海峡・島', areaId: 'skate', position: { x: 91, z: 24 }, createdYear: null, disappearedYear: null, creator: '公式（承認済みモデル）', recordKind: 'encountered' },
@@ -95,7 +97,14 @@ export class EncyclopediaManager {
   listEntries(filter = {}) {
     return Array.from(this._registered.values()).filter((e) => {
       if (filter.areaId && e.areaId !== filter.areaId) return false;
-      if (filter.eraId && e.eraId !== filter.eraId) return false;
+      if (filter.eraId) {
+        // 時代区分検索は登録年でなく生息年代／作成〜消滅と時代区分の重なりで判定する
+        const era = DEFAULT_ERAS.find((x) => x.id === filter.eraId);
+        if (!era) return false;
+        const from = e.createdYear ?? -Infinity;
+        const to = e.disappearedYear ?? Infinity;
+        if (!(from <= era.endYear && to > era.startYear)) return false;
+      }
       if (filter.recordKind && e.recordKind !== filter.recordKind) return false;
       if (filter.year != null) {
         const y = Number(filter.year);

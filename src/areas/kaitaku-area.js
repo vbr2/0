@@ -18,6 +18,8 @@ export class KaitakuArea extends BaseArea {
     this._mowedCells = new Set();  // 草刈り済み格子ID ("x,z"形式)
     this._milledTotal = 0; // 製材総数（段階判定は所持木材でなく累計。開拓詳細4.5節）
     this._hasFarm = false;         // 畑区画作成済みか (段階2解錠)
+    this._farm = null;             // {createdYear, plantedYear, growth} 作付け・生育・収穫
+    this._roadBuilt = false;       // 段階2解錠で道を敷設する
     
     // 道具所持状態（要点指示書: チェーンソーは伐採時間1/2初期所持、斧・鎌=true、モア=false）
     this._tools = {
@@ -145,6 +147,7 @@ export class KaitakuArea extends BaseArea {
     const evaluated = this.evaluateStage();
     if (evaluated > this._stage) {
       this._stage = evaluated;
+      if (this._stage >= 2) this._roadBuilt = true; // 段階2解錠で道を敷設
       const event = { type: 'kaitaku.stage-advanced', sourceId: 'kaitaku.KaitakuArea', stage: this._stage };
       this._emitDirectEvent(event);
       this._eventBus?.publish(event);
@@ -203,6 +206,7 @@ export class KaitakuArea extends BaseArea {
       return { success: false, reason: 'already_exists', message: 'すでに畑が作成されています。' };
     }
     this._hasFarm = true;
+    this._farm = { createdYear: 2026, plantedYear: null, growth: 0 };
     const event = {
       type: 'kaitaku.farm-created',
       sourceId: 'kaitaku.KaitakuArea',
@@ -211,6 +215,33 @@ export class KaitakuArea extends BaseArea {
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
     return { success: true, dimensions: { width: 2.0, depth: 3.0 } };
+  }
+
+  // 畑: 作付け→生育（経年）→収穫。作成年月日を持ち経年変化する。
+  plantCrop(year = 2026) {
+    if (!this._hasFarm) return { success: false, reason: 'no_farm' };
+    this._farm.plantedYear = year;
+    this._farm.growth = 0;
+    return { success: true, plantedYear: year };
+  }
+
+  farmGrowthAt(year = 2026) {
+    if (!this._farm) return { hasFarm: false, growth: 0, stage: 'none' };
+    if (this._farm.plantedYear == null) {
+      return { hasFarm: true, growth: 0, stage: 'fallow', createdYear: this._farm.createdYear };
+    }
+    const age = Math.max(0, year - this._farm.plantedYear);
+    const growth = Math.min(1, age / 1); // 1年で収穫可能（開発用暫定値）
+    const stage = growth >= 1 ? 'harvestable' : growth > 0.4 ? 'growing' : 'sprout';
+    return { hasFarm: true, growth, stage, createdYear: this._farm.createdYear, plantedYear: this._farm.plantedYear };
+  }
+
+  harvestCrop(year = 2026) {
+    const g = this.farmGrowthAt(year);
+    if (g.stage !== 'harvestable') return { success: false, reason: 'not_ready', stage: g.stage };
+    this._farm.plantedYear = null;
+    this._farm.growth = 0;
+    return { success: true, harvested: true };
   }
 
   // 状態永続化用 (Setは配列に変換)
@@ -224,6 +255,8 @@ export class KaitakuArea extends BaseArea {
       mowedCells: Array.from(this._mowedCells),
       milledTotal: this._milledTotal,
       hasFarm: this._hasFarm,
+      farm: this._farm ? { ...this._farm } : null,
+      roadBuilt: this._roadBuilt,
       tools: { ...this._tools },
     };
   }
@@ -237,6 +270,9 @@ export class KaitakuArea extends BaseArea {
     this._mowedCells = new Set(Array.isArray(state.mowedCells) ? state.mowedCells : []);
     this._milledTotal = Number(state.milledTotal ?? this._milledTotal);
     this._hasFarm = Boolean(state.hasFarm ?? this._hasFarm);
+    if (state.farm) this._farm = { ...state.farm };
+    else if (this._hasFarm && !this._farm) this._farm = { createdYear: 2026, plantedYear: null, growth: 0 };
+    this._roadBuilt = Boolean(state.roadBuilt ?? this._stage >= 2);
     if (state.tools) {
       this._tools = { ...this._tools, ...state.tools };
     }

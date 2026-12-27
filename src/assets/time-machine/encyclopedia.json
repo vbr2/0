@@ -1,5 +1,5 @@
 {
-  "version": "4",
+  "version": "5",
   "note": "図鑑の形式・索引の定義。記録そのものは端末側で保持しファイル正本へ書き戻さない。定義元はタイムマシン データベース設計書。",
   "entries": [
     {
@@ -42,6 +42,20 @@
       "createdYear": 1500,
       "disappearedYear": 1682,
       "creator": "公式（代替形状）",
+      "recordKind": "encountered"
+    },
+    {
+      "id": "tyrannosaurus",
+      "name": "ティラノサウルス（絶滅動物・白亜紀）",
+      "label": "ティラノサウルス（絶滅動物・白亜紀）",
+      "areaId": "kaitaku",
+      "position": {
+        "x": 12,
+        "z": -6
+      },
+      "createdYear": -68000000,
+      "disappearedYear": -66000000,
+      "creator": "公式（承認待ち仮出現）",
       "recordKind": "encountered"
     },
     {

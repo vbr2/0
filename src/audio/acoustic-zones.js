@@ -13,6 +13,14 @@ export const ACOUSTIC_ZONE_IDS = [
   'shop_past'
 ];
 
+
+// ゾーン表示名（店舗データベース設計書: 各ゾーンに label を保持する）
+export const ZONE_LABELS = {
+  nokisaki: '軒先', doma: '土間', stage: '舞台', zashiki: '座敷',
+  engawa_garden: '縁側・日本庭園', courtyard: '中庭', balcony: 'ベランダ',
+  kaitaku: '開拓', skate: 'スケートリンク', shop_past: '過去の店舗',
+};
+
 // エンジン詳細第10章手順1に基づく既定パラメータ
 export const DEFAULT_ZONE_PARAMS = {
   dry: 1.0,
@@ -159,5 +167,5 @@ export function judgeAcousticZone({ areaId, position = { x: 0, y: 0, z: 0 }, yea
 
 export function getZoneParams(zoneId) {
   const params = ZONE_PARAMS[zoneId] || DEFAULT_ZONE_PARAMS;
-  return { ...params };
+  return { label: ZONE_LABELS[zoneId] || zoneId, ...params };
 }

@@ -11,10 +11,10 @@
 import { clampYear } from './time-travel-rules.js';
 
 export const DEFAULT_ERAS = [
-  { id: 'ancient', label: '古代', startYear: -3000, endYear: 1602, sky: '#87b5c9', ground: '#5d7350' },
-  { id: 'edo', label: '江戸', startYear: 1603, endYear: 1867, sky: '#a8c8dd', ground: '#66795a' },
-  { id: 'modern', label: '現代', startYear: 1868, endYear: 2050, sky: '#16324f', ground: '#2c4a63' },
-  { id: 'future', label: '未来', startYear: 2051, endYear: 3000, sky: '#2b2350', ground: '#3d4a6b' },
+  { id: 'ancient', label: '古代', startYear: -3000, endYear: 1602, sky: '#87b5c9', ground: '#5d7350', fog: '#9db8a6', fogDensity: 0.010, sunColor: '#ffe8c0', sunAngleDeg: 35, vegetation: 'dense' },
+  { id: 'edo', label: '江戸', startYear: 1603, endYear: 1867, sky: '#a8c8dd', ground: '#66795a', fog: '#b6c9bd', fogDensity: 0.008, sunColor: '#fff0d0', sunAngleDeg: 45, vegetation: 'managed' },
+  { id: 'modern', label: '現代', startYear: 1868, endYear: 2050, sky: '#16324f', ground: '#2c4a63', fog: '#16324f', fogDensity: 0.006, sunColor: '#ffffff', sunAngleDeg: 55, vegetation: 'urban' },
+  { id: 'future', label: '未来', startYear: 2051, endYear: 3000, sky: '#2b2350', ground: '#3d4a6b', fog: '#3a3266', fogDensity: 0.005, sunColor: '#d8ccff', sunAngleDeg: 60, vegetation: 'restored' },
 ];
 
 // 投影オブジェクト。しまなみ海道モデルは2026-12-24承認済み（存在開始年1999年）。
@@ -29,6 +29,7 @@ export const DEFAULT_ERA_OBJECTS = [
   { id: 'symbol-tree', label: 'シンボルツリー', areaId: 'skate', kind: 'tree', createdYear: 1980, disappearedYear: null },
   { id: 'mammoth', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', kind: 'animal', createdYear: -3000, disappearedYear: -2000 },
   { id: 'dodo', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', kind: 'animal', createdYear: 1500, disappearedYear: 1682 },
+  { id: 'tyrannosaurus', label: 'ティラノサウルス（絶滅動物・白亜紀）', areaId: 'kaitaku', kind: 'animal', createdYear: -68000000, disappearedYear: -66000000 },
   { id: 'future-tower', label: '未来の塔（代替形状）', areaId: 'skate', kind: 'building', createdYear: 2100, disappearedYear: null },
 ];
 
@@ -73,6 +74,9 @@ export function projectEra(year, data = {}) {
     eraLabel: era.label,
     sky: era.sky,
     ground: era.ground,
+    fog: era.fog, fogDensity: era.fogDensity,
+    sunColor: era.sunColor, sunAngleDeg: era.sunAngleDeg,
+    vegetation: era.vegetation,
     visibleIds,
     visibleObjects: visible,
     hasJapaneseBuilding: visibleIds.includes('japanese-building'),

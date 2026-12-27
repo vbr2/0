@@ -31,8 +31,11 @@ export class VisibilityEvaluator {
   isPublishable(modelMeta, context = this._context) {
     if (!modelMeta || !modelMeta.published) return false;
     const year = Number(context.currentYear ?? 2026);
-    if (modelMeta.createdYear !== undefined && year < Number(modelMeta.createdYear)) return false;
-    if (modelMeta.removedYear !== undefined && year >= Number(modelMeta.removedYear)) return false;
+    // createdYear=null は常時存在（海峡・島等）。作成前は配置しない。
+    if (modelMeta.createdYear != null && year < Number(modelMeta.createdYear)) return false;
+    // 消滅年月日以降は配置しない（disappearedYear / removedYear 両対応）。
+    const gone = modelMeta.disappearedYear ?? modelMeta.removedYear;
+    if (gone != null && year >= Number(gone)) return false;
     return true;
   }
 }

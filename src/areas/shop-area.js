@@ -3,6 +3,7 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { START_STOP_CONTRACT } from '../remote/start-stop-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 import { StagePerformance } from './stage-performance.js';
+import { INSTRUMENTS, instrumentById, planInstrumentPerformance } from './instruments.js';
 
 // 回り舞台6舞台（2026-12-25 Bacon承認・本登録: kabuki廃止、講談=男性1人・落語=女性1人、
 // もう一方は一階中部座敷待機、接続廊下を通らず回り舞台反転で出入り）
@@ -24,6 +25,8 @@ export class ShopArea extends BaseArea {
     this._instruments = {}; // 楽器は木材交換で入手するまで未所持
     this._currentStagePresetId = 'kodan';
     this._stagePerformance = new StagePerformance();
+    this._turntable = { angleRad: 0, targetRad: 0, rotating: false }; // 回転演出（180度・6.0秒）
+    this._performance = null; // 現在地演奏中
 
     attachContracts(this, {
       stableId: 'shop.ShopArea',
@@ -88,13 +91,26 @@ export class ShopArea extends BaseArea {
     this._eventBus?.publish(event);
   }
 
-  // 回り舞台6舞台切替
+  // 回り舞台6舞台切替: 待機面準備→180度回転（6.0秒）の過程を経る。
+  // 講談・落語は演目（StagePerformance）も開始する。
   switchStagePreset(presetId) {
     const preset = STAGE_PRESETS.find(p => p.id === presetId);
     if (!preset) {
       return { success: false, reason: 'invalid_preset' };
     }
     this._currentStagePresetId = presetId;
+    this._turntable = {
+      angleRad: this._turntable.angleRad,
+      fromRad: this._turntable.angleRad,
+      targetRad: preset.rotationY,
+      elapsedSec: 0,
+      durationSec: 6.0,
+      rotating: this._turntable.angleRad !== preset.rotationY,
+    };
+    let performance = null;
+    if (presetId === 'kodan' || presetId === 'rakugo') {
+      performance = this.startStagePerformance(presetId);
+    }
     const event = {
       type: 'shop.stage-preset-switched',
       sourceId: 'shop.ShopArea',
@@ -103,8 +119,22 @@ export class ShopArea extends BaseArea {
     };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
-    return { success: true, presetId, rotationY: preset.rotationY };
+    return { success: true, presetId, rotationY: preset.rotationY, performance };
   }
+
+  // 回転演出の進行（easeInOutで180度・6.0秒）
+  updateTurntable(dtSec) {
+    const tt = this._turntable;
+    if (!tt.rotating) return { ...tt };
+    tt.elapsedSec += Math.max(0, Number(dtSec) || 0);
+    const t = Math.min(1, tt.elapsedSec / tt.durationSec);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    tt.angleRad = tt.fromRad + (tt.targetRad - tt.fromRad) * e;
+    if (t >= 1) tt.rotating = false;
+    return { ...tt };
+  }
+
+  getTurntableState() { return { ...this._turntable }; }
 
   // 講談（男性1人）／落語（女性1人）の舞台演目開始。担当外プリセットは開始しない
   startStagePerformance(presetId) {
@@ -128,7 +158,11 @@ export class ShopArea extends BaseArea {
    */
   exchangeInstrument(instrumentId) {
     const REQUIRED_WOOD = 10; // 店舗詳細第8章定義
-    
+    if (!instrumentById(instrumentId)) {
+      return { success: false, reason: 'unknown_instrument',
+        message: `その楽器はありません（全${INSTRUMENTS.length}種から選んでください）。` };
+    }
+
     if (!this._walletKaitaku) {
       return { success: false, reason: 'no_wallet', message: '木材の所持状態が未接続のため交換できません。' };
     }
@@ -169,6 +203,24 @@ export class ShopArea extends BaseArea {
     return { success: true, instrumentId };
   }
 
+  // 現在地演奏: 所持楽器を現在エリア・位置のゾーン音響で演奏する。
+  playInstrument(instrumentId, { areaId = 'shop', position = { x: 0, y: 0, z: 0 }, year = 2026 } = {}) {
+    if (!this._instruments[instrumentId]) {
+      return { success: false, reason: 'not_owned',
+        message: 'その楽器は所持していません。木材10と交換してください。' };
+    }
+    const plan = planInstrumentPerformance({ instrumentId, areaId, position, year });
+    if (!plan.ok) return { success: false, reason: plan.reason };
+    this._performance = plan;
+    const event = {
+      type: 'shop.instrument-played', sourceId: 'shop.ShopArea',
+      instrumentId, zoneId: plan.zoneId,
+    };
+    this._emitDirectEvent(event);
+    this._eventBus?.publish(event);
+    return { success: true, ...plan };
+  }
+
   getState() {
     return {
       areaId: this._areaId,
@@ -177,6 +229,8 @@ export class ShopArea extends BaseArea {
       stagePerformance: this._stagePerformance.getState(),
       instrument: Boolean(this._instruments?.acoustic_guitar),
       instruments: { ...(this._instruments || {}) },
+      turntable: { ...this._turntable },
+      performance: this._performance,
     };
   }
 

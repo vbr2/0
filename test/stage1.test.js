@@ -47,7 +47,10 @@ test('ゾーンパラメータは10件×7値、skateはニュートラル既定'
     assert.deepEqual(Object.keys(ZONE_PARAMS[id]).sort(),
       ['delayFb', 'delayMs', 'dry', 'hpHz', 'lpHz', 'rt60', 'wet']);
   }
-  assert.deepEqual(getZoneParams('skate'), DEFAULT_ZONE_PARAMS);
+  // 段階4でゾーン名案内（label）を追加したため、音響7値はDEFAULTと一致しlabelが付く
+  const { label, ...params } = getZoneParams('skate');
+  assert.deepEqual(params, DEFAULT_ZONE_PARAMS);
+  assert.equal(label, 'スケートリンク');
 });
 
 test('AcousticZoneManagerのprevZone退避と復元', () => {

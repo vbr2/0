@@ -63,6 +63,10 @@ import { KaitakuArea } from './areas/kaitaku-area.js';
 import { CirculationWalker } from './areas/circulation-walker.js';
 import { AcousticZoneManager } from './areas/acoustic-zone-manager.js';
 import { ShopArea } from './areas/shop-area.js';
+import { ShowProgramManager } from './areas/show-program.js';
+import { CurlingGame } from './areas/curling.js';
+import { ChronicleTimeline, EraInterlock, Possessions, SCULPTING_STATUS } from './time-machine/chronicle.js';
+import { AnimalEncounter } from './time-machine/animal-encounter.js';
 
 export function createApplication(config = {}) {
   // 1. Cross-cutting bus & registry
@@ -161,6 +165,16 @@ export function createApplication(config = {}) {
   const acousticZoneManager = new AcousticZoneManager(eventBus);
   const shopArea = new ShopArea(eventBus);
   shopArea.setWallet(kaitakuArea); // 木材所持は開拓側が所有し、店舗の楽器交換が参照する
+
+  // 段階4「エリアごとの遊び」: 登録クラス49件の構成は変えず、エリア内モジュールとして合成する
+  const showProgramManager = new ShowProgramManager(indexedDbStore);
+  const curlingGame = new CurlingGame(indexedDbStore, { year: timeMachineService.getCurrentYear() });
+  const chronicleTimeline = new ChronicleTimeline(indexedDbStore);
+  const eraInterlock = new EraInterlock(indexedDbStore);
+  const possessions = new Possessions(indexedDbStore);
+  const animalEncounter = new AnimalEncounter({
+    encyclopedia: encyclopediaManager, chronicle: chronicleTimeline,
+  });
 
   const areaFactory = new AreaFactory();
   areaFactory.registerArea('skate', () => skateArea);
@@ -300,6 +314,13 @@ export function createApplication(config = {}) {
     specValidator,
     verificationEngine,
     lodManager,
+    showProgramManager,
+    curlingGame,
+    chronicleTimeline,
+    eraInterlock,
+    possessions,
+    animalEncounter,
+    sculptingStatus: SCULPTING_STATUS,
   };
 }
 
@@ -333,6 +354,11 @@ if (typeof window !== 'undefined') {
     console.warn('モーション定義・楽譜の読み込みに失敗しました', e);
     return { ok: false, failed: [String(e?.message || e)] };
   });
+  // eras.jsonを正本として読み込む（失敗時はモジュール既定値の写しで継続）
+  window.__AI_GAME__.eraDataReady = fetch('./src/assets/time-machine/eras.json', { cache: 'no-cache' })
+    .then((res) => { if (!res.ok) throw new Error(`eras.json ${res.status}`); return res.json(); })
+    .then((data) => { window.__AI_GAME__.eraData = data; return data; })
+    .catch((e) => { console.warn('eras.jsonの読み込みに失敗しました（既定値で継続）', e); return null; });
   window.__AI_GAME__.gameEngine.initialize();
   window.__AI_GAME__.gameEngine.start();
   window.__AI_GAME__.gameEngine.switchArea('skate');

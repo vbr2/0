@@ -12,10 +12,13 @@
  * 合わせて DB_VERSION を上げて既存DBでも onupgradeneeded で作成する。
  */
 export const DB_NAME = 'ai-game-db';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 export const ENGINE_STORES = [
   'player_state', 'area_cache', 'system_auth', 'startup_meta',
   'kaitaku_state', 'timemachine_state',
+  // 段階4: 設計書の規定名ストア（公演・ミニゲーム・図鑑・年表・仕掛け・彫刻）
+  'show_programs', 'minigame_states', 'animal_encyclopedia',
+  'chronicle_timeline', 'era_interlock_records', 'sculpting_status',
 ];
 
 export class IndexedDbStore {

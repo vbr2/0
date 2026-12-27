@@ -68,11 +68,19 @@ export const RHYTHM_PATTERN = [
   true, false, true, true, true, false, true, false
 ];
 
+// 回遊速度の初期確定値（店舗詳細設計書第4章）: 四分音符0.60mの音価比例、
+// 歩行速度0.40〜1.20m/sクランプ、男女離隔0.72m以上を各フレーム保つ。
+export const WALK_SPEED = Object.freeze({ min: 0.40, max: 1.20, quarterNoteM: 0.60, bpm: 120 });
+export const MIN_SEPARATION_M = 0.72;
+// フレーズ（リズムパターン4周期）ごとに進行方向を反転する
+export const PHRASE_CYCLES = 4;
+
 export class CirculationWalker {
   constructor(eventBus = null) {
     this._eventBus = eventBus;
     this._topicTarget = 'idle';
     this._totalRouteLength = this._calcTotalRouteLength();
+    this._topicPositions = null; // 話題アンカー歩行の現在位置（瞬間移動しない）
 
     attachContracts(this, {
       stableId: 'shop.CirculationWalker',
@@ -126,7 +134,8 @@ export class CirculationWalker {
    * @param {number} speed - 移動速度 (m/s)
    */
   rhythmDistanceAt(seconds, phaseOffset = 0, speed = 1.2) {
-    const beatDuration = 0.5; // 1拍の秒数 (例: 120BPM = 0.5s/beat)
+    speed = Math.max(WALK_SPEED.min, Math.min(WALK_SPEED.max, speed)); // 速度クランプ
+    const beatDuration = 60 / WALK_SPEED.bpm; // 120BPMで1拍0.5秒、四分音符0.60m（速度1.20m/s時）
     const totalBeats = RHYTHM_PATTERN.length;
     const patternCycleTime = totalBeats * beatDuration;
     
@@ -169,20 +178,100 @@ export class CirculationWalker {
    * 男女アバターの位置と向き（姿勢）を取得する
    * @param {number} seconds
    */
+  // フレーズ切れ目で方向転換する実効距離（経路上で往復する）
+  _phraseDistance(rawDistance, seconds, phaseOffset) {
+    const cycleTime = RHYTHM_PATTERN.length * (60 / WALK_SPEED.bpm);
+    const phraseIndex = Math.floor(Math.max(0, seconds + phaseOffset) / (cycleTime * PHRASE_CYCLES));
+    const phraseLength = this.rhythmDistanceAt(cycleTime * PHRASE_CYCLES, 0);
+    const within = rawDistance - phraseIndex * phraseLength;
+    const base = phraseIndex * phraseLength;
+    // 偶数フレーズは前進、奇数フレーズは反転して戻る
+    return phraseIndex % 2 === 0 ? base + within : base + (phraseLength - within);
+  }
+
+  _yawAt(distance) {
+    const a = this.positionAt(distance);
+    const b = this.positionAt(distance + 0.1);
+    return Math.atan2(b.x - a.x, b.z - a.z);
+  }
+
+  /**
+   * 男女アバターの位置と向き（姿勢）を取得する。
+   * 各フレームで互いに0.72m以上の離隔を保つ（不足時は女性側の経路位置をずらす）。
+   */
   getWalkerPoses(seconds) {
-    const maleDist = this.rhythmDistanceAt(seconds, 0);
-    const femaleDist = this.rhythmDistanceAt(seconds, 2.0); // 女性の位相差+2.0秒（初期確定値、2026-12-25承認）
-
+    const maleDist = this._phraseDistance(this.rhythmDistanceAt(seconds, 0), seconds, 0);
+    let femaleDist = this._phraseDistance(this.rhythmDistanceAt(seconds, 2.0), seconds, 2.0);
     const malePos = this.positionAt(maleDist);
-    const femalePos = this.positionAt(femaleDist);
-
-    // 話題アンカーが指定されている場合は、アンカー位置を優先・適用することも可能
-    const anchor = TOPIC_ANCHORS[this._topicTarget] || TOPIC_ANCHORS.idle;
-
+    let femalePos = this.positionAt(femaleDist);
+    const horiz = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    if (horiz(malePos, femalePos) < MIN_SEPARATION_M) {
+      // 女性の経路位置を前後へずらして離隔0.72m以上を確保する
+      let found = false;
+      for (let shift = 0.05; shift <= 4 && !found; shift += 0.05) {
+        for (const cand of [femaleDist - shift, femaleDist + shift]) {
+          const pos = this.positionAt(cand);
+          if (horiz(malePos, pos) >= MIN_SEPARATION_M) {
+            femaleDist = cand; femalePos = pos; found = true; break;
+          }
+        }
+      }
+    }
     return {
       topicTarget: this._topicTarget,
-      male: { ...malePos, yaw: anchor.male.yaw },
-      female: { ...femalePos, yaw: anchor.female.yaw },
+      male: { ...malePos, yaw: this._yawAt(maleDist) },
+      female: { ...femalePos, yaw: this._yawAt(femaleDist) },
+      separationM: horiz(malePos, femalePos),
+    };
+  }
+
+  // 話題アンカーへ歩いて移動する（並走レーンX=±0.40mを経由し交差を避ける）。
+  // dt秒進めた男女位置を返す。到達後はアンカーの向きへ向き直る。
+  updateTopicWalk(dtSec) {
+    const anchor = TOPIC_ANCHORS[this._topicTarget] || TOPIC_ANCHORS.idle;
+    if (!this._topicPositions) {
+      const idle = TOPIC_ANCHORS.idle;
+      this._topicPositions = {
+        male: { ...idle.male }, female: { ...idle.female },
+      };
+    }
+    const dt = Math.max(0, Number(dtSec) || 0);
+    const speed = 0.8; // 歩行速度（0.40〜1.20m/sの範囲内）
+    for (const variant of ['male', 'female']) {
+      const cur = this._topicPositions[variant];
+      const goal = anchor[variant];
+      // 経由ウェイポイント: 現在Xの符号側の並走レーン（X=±0.40m）
+      const laneX = (cur.x >= 0 ? 1 : -1) * 0.40;
+      const waypoint = Math.abs(cur.z - goal.z) > 0.5 && Math.abs(cur.x) > 0.6
+        ? { x: laneX, z: cur.z, y: cur.y } : goal;
+      const dx = waypoint.x - cur.x, dz = waypoint.z - cur.z;
+      const dist = Math.hypot(dx, dz);
+      const step = Math.min(dist, speed * dt);
+      if (dist > 1e-6) {
+        cur.x += dx / dist * step;
+        cur.z += dz / dist * step;
+        cur.yaw = Math.atan2(dx, dz);
+      } else {
+        cur.yaw = goal.yaw;
+      }
+      cur.y += ((goal.y || 0) - cur.y) * Math.min(1, dt * 2);
+    }
+    // 離隔0.72m保証（互いに押し離す）
+    const m = this._topicPositions.male, f = this._topicPositions.female;
+    const dx = f.x - m.x, dz = f.z - m.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < MIN_SEPARATION_M) {
+      const push = (MIN_SEPARATION_M - dist) / 2;
+      const nx = dist > 1e-6 ? dx / dist : 1, nz = dist > 1e-6 ? dz / dist : 0;
+      m.x -= nx * push; m.z -= nz * push;
+      f.x += nx * push; f.z += nz * push;
+    }
+    return {
+      topicTarget: this._topicTarget,
+      male: { ...m }, female: { ...f },
+      separationM: Math.hypot(f.x - m.x, f.z - m.z),
+      arrived: Math.hypot(anchor.male.x - m.x, anchor.male.z - m.z) < 0.05
+        && Math.hypot(anchor.female.x - f.x, anchor.female.z - f.z) < 0.05,
     };
   }
 

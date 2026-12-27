@@ -695,6 +695,157 @@
    "exports": [
     "VehicleEngine"
    ]
+  },
+  {
+   "moduleId": "area-skate-formation",
+   "name": "skate-formation",
+   "path": "src/areas/skate-formation.js",
+   "areaId": "skate",
+   "type": "area",
+   "loadOrder": 102,
+   "dependsOn": [],
+   "exports": [
+    "standardSkatePositions",
+    "resolveSkatePriority"
+   ]
+  },
+  {
+   "moduleId": "area-show-program",
+   "name": "ShowProgramManager",
+   "path": "src/areas/show-program.js",
+   "areaId": "skate",
+   "type": "area",
+   "loadOrder": 103,
+   "dependsOn": [],
+   "exports": [
+    "ShowProgramManager",
+    "buildShowProgram"
+   ]
+  },
+  {
+   "moduleId": "area-curling",
+   "name": "CurlingGame",
+   "path": "src/areas/curling.js",
+   "areaId": "skate",
+   "type": "area",
+   "loadOrder": 104,
+   "dependsOn": [],
+   "exports": [
+    "CurlingGame",
+    "CURLING"
+   ]
+  },
+  {
+   "moduleId": "area-instruments",
+   "name": "instruments",
+   "path": "src/areas/instruments.js",
+   "areaId": "shop",
+   "type": "area",
+   "loadOrder": 122,
+   "dependsOn": [],
+   "exports": [
+    "INSTRUMENTS",
+    "parseInstrumentChat",
+    "planInstrumentPerformance"
+   ]
+  },
+  {
+   "moduleId": "area-topic-classifier",
+   "name": "topic-classifier",
+   "path": "src/areas/topic-classifier.js",
+   "areaId": "shop",
+   "type": "area",
+   "loadOrder": 123,
+   "dependsOn": [],
+   "exports": [
+    "classifyTopic",
+    "TOPICS"
+   ]
+  },
+  {
+   "moduleId": "area-shop-camera",
+   "name": "ShopCameraFollow",
+   "path": "src/areas/shop-camera.js",
+   "areaId": "shop",
+   "type": "area",
+   "loadOrder": 124,
+   "dependsOn": [],
+   "exports": [
+    "ShopCameraFollow",
+    "shopCameraTarget",
+    "shopCameraFov"
+   ]
+  },
+  {
+   "moduleId": "timemachine-chronicle",
+   "name": "ChronicleTimeline",
+   "path": "src/time-machine/chronicle.js",
+   "areaId": "timemachine",
+   "type": "service",
+   "loadOrder": 53,
+   "dependsOn": [],
+   "exports": [
+    "ChronicleTimeline",
+    "EraInterlock",
+    "Possessions",
+    "SCULPTING_STATUS"
+   ]
+  },
+  {
+   "moduleId": "timemachine-animal-encounter",
+   "name": "AnimalEncounter",
+   "path": "src/time-machine/animal-encounter.js",
+   "areaId": "timemachine",
+   "type": "service",
+   "loadOrder": 54,
+   "dependsOn": [],
+   "exports": [
+    "AnimalEncounter",
+    "EXTINCT_ANIMALS",
+    "animalsAt"
+   ]
+  },
+  {
+   "moduleId": "render-era-rendering",
+   "name": "era-rendering",
+   "path": "src/render/era-rendering.js",
+   "areaId": "timemachine",
+   "type": "service",
+   "loadOrder": 55,
+   "dependsOn": [],
+   "exports": [
+    "facilityVisibleAt",
+    "fadeColor",
+    "crackLinePositions",
+    "lodLevelForDistance"
+   ]
+  },
+  {
+   "moduleId": "render-animal-model",
+   "name": "animal-model",
+   "path": "src/render/animal-model.js",
+   "areaId": "timemachine",
+   "type": "service",
+   "loadOrder": 56,
+   "dependsOn": [],
+   "exports": [
+    "generateAnimalMesh",
+    "buildAnimalGroup"
+   ]
+  },
+  {
+   "moduleId": "render-area-scenery",
+   "name": "area-scenery",
+   "path": "src/render/area-scenery.js",
+   "areaId": "skate",
+   "type": "area",
+   "loadOrder": 105,
+   "dependsOn": [],
+   "exports": [
+    "createHubScenery",
+    "createKaitakuScenery",
+    "createShopScenery"
+   ]
   }
  ]
 }

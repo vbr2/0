@@ -4,6 +4,9 @@ import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
 import { buildShopInterior } from './shop-interior-model.js';
 import { buildSportsCar, SPORTS_CAR } from './sports-car-model.js';
+import { buildAnimalGroup } from './animal-model.js';
+import { fadeColor, colorFadeForAge, crackLinePositions, facilityVisibleAt, KAITAKU_FACILITIES, lodLevelForDistance } from './era-rendering.js';
+import { animalsAt } from '../time-machine/animal-encounter.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
 // 車道は西岸の転回部（中心X=12・半径4.5m）で止まり、海面西端X=26へは
@@ -155,16 +158,88 @@ export function buildHubScenery(THREE) {
     const skateTree = buildSkateTree(THREE);
     treeGroup.add(skateTree.group);
 
-    // --- 絶滅動物代替（生産・サンプル承認は別工程。簡易形状） ---
-    // ドードー代替 (18, -14): 丸い体＋頭＋くちばし
-    const dodoGroup = new THREE.Group();
-    dodoGroup.position.set(18, 0, -14);
-    group.add(dodoGroup);
-    addCyl(0.55, 0.7, 0.9, 0, 0.55, 0, 0x9CA3AF, undefined, dodoGroup);
-    addCyl(0.28, 0.32, 0.5, 0.35, 1.2, 0, 0xD1D5DB, undefined, dodoGroup);
-    addCone(0.16, 0.55, 0.75, 1.15, 0, 0xF59E0B, undefined, dodoGroup).rotation.z = -Math.PI / 2;
-    dodoGroup.visible = false;
-    // マンモス代替は開拓側の出現のためハブには置かない（図鑑・投影判定のみ）
+    // --- 氷の橋・観客席・氷のホール（段階4配置。形状は簡易・サンプル承認待ち） ---
+    // [定義元: フィギュアスケートエリア詳細設計書] 配置のみでモデル再生産は行わない。
+    // 氷の橋 (0,0.02,-20.85) rotationY=π/2: リンク北ボード(Z=-17.15)と観客席前面の間。
+    const ICE_FACILITIES = {
+        iceBridge: { position: [0, 0.02, -20.85], rotationY: Math.PI / 2 },
+        audience: { position: [0, 0.02, -26.975], rotationY: 0 },
+        iceHall: { position: [-24, 0, -24.9], rotationY: 0 },
+    };
+    const iceBridgeGroup = new THREE.Group();
+    iceBridgeGroup.position.set(...ICE_FACILITIES.iceBridge.position);
+    iceBridgeGroup.rotation.y = ICE_FACILITIES.iceBridge.rotationY;
+    group.add(iceBridgeGroup);
+    // 橋床（長さ7.35m: ボード北面-17.35から観客席前面-24.7まで、間隔0.025m）
+    addBox(7.35, 0.18, 3.0, 0, 0.09, 0, 0xBAE6FD, { roughness: 0.15 }, iceBridgeGroup);
+    addBox(7.35, 0.5, 0.15, 0, 0.45, -1.45, 0xE0F2FE, { roughness: 0.2 }, iceBridgeGroup);
+    addBox(7.35, 0.5, 0.15, 0, 0.45, 1.45, 0xE0F2FE, { roughness: 0.2 }, iceBridgeGroup);
+    for (const px of [-3, -1, 1, 3]) {
+        addCyl(0.12, 0.12, 0.9, px, 0.45, -1.45, 0x7DD3FC, undefined, iceBridgeGroup);
+        addCyl(0.12, 0.12, 0.9, px, 0.45, 1.45, 0x7DD3FC, undefined, iceBridgeGroup);
+    }
+    // 観客席 (0,0.02,-26.975): 段状ベンチ4段（前面Z=-24.7、橋端との間隔0.025m）
+    const audienceGroup = new THREE.Group();
+    audienceGroup.position.set(...ICE_FACILITIES.audience.position);
+    group.add(audienceGroup);
+    for (let row = 0; row < 4; row++) {
+        addBox(16, 0.45, 1.1, 0, 0.25 + row * 0.55, 1.7 + row * 1.15, row % 2 ? 0x334155 : 0x475569, undefined, audienceGroup);
+        addBox(16, 0.5, 0.12, 0, 0.65 + row * 0.55, 2.2 + row * 1.15, 0x64748B, undefined, audienceGroup);
+    }
+    // 氷のホール (-24,0,-24.9): 氷の柱と屋根（北東柱との間隔0.25mを配置で確保）
+    const iceHallGroup = new THREE.Group();
+    iceHallGroup.position.set(...ICE_FACILITIES.iceHall.position);
+    group.add(iceHallGroup);
+    for (const [px, pz] of [[-4, -3], [4, -3], [-4, 3], [4, 3], [0, -3], [0, 3]]) {
+        addCyl(0.35, 0.45, 5.5, px, 2.75, pz, 0xBAE6FD, { roughness: 0.12 }, iceHallGroup);
+    }
+    addBox(9.6, 0.35, 7.6, 0, 5.7, 0, 0xE0F2FE, { roughness: 0.15 }, iceHallGroup);
+    addCone(3.2, 2.2, 0, 7.0, 0, 0x7DD3FC, { roughness: 0.15 }, iceHallGroup);
+    addBox(8, 0.15, 6, 0, 0.08, 0, 0xF0F9FF, { roughness: 0.1 }, iceHallGroup);
+    // ひびの線ジオメトリ（経年で濃くなる。テクスチャ不使用）
+    const crackGeo = new THREE.BufferGeometry();
+    crackGeo.setAttribute('position',
+        new THREE.Float32BufferAttribute(crackLinePositions({ width: 6, height: 4, seed: 7 }), 3));
+    const crackMat = new THREE.LineBasicMaterial({ color: 0x0369A1, transparent: true, opacity: 0.25 });
+    const crackLines = new THREE.LineSegments(crackGeo, crackMat);
+    crackLines.rotation.x = -Math.PI / 2;
+    crackLines.position.set(0, 0.17, 0);
+    iceHallGroup.add(crackLines);
+
+    // --- カーリング: ハウス同心円とストーン（段階4） ---
+    const curlingGroup = new THREE.Group();
+    group.add(curlingGroup);
+    const houseColors = [0x2563EB, 0xF8FAFC, 0xDC2626, 0xF8FAFC];
+    [1.83, 1.22, 0.61, 0.15].forEach((r, i) => {
+        const ring = new THREE.Mesh(new THREE.CircleGeometry(r, 40),
+            getMat(houseColors[i], { roughness: 0.4 }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, 0.04 + i * 0.004, -12);
+        curlingGroup.add(ring);
+    });
+    const curlingStones = [];
+    for (let i = 0; i < 8; i++) {
+        const stoneGroup = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.11, 20),
+            getMat(0x9CA3AF, { roughness: 0.35 }));
+        body.position.y = 0.06;
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 8, 16),
+            getMat(i % 2 ? 0xFACC15 : 0xDC2626, { roughness: 0.4 }));
+        handle.position.y = 0.16;
+        stoneGroup.add(body, handle);
+        stoneGroup.visible = false;
+        curlingGroup.add(stoneGroup);
+        curlingStones.push(stoneGroup);
+    }
+
+    // --- 絶滅動物の承認待ち仮出現（段階3 AnimalEngine生成、本登録しない） ---
+    const hubAnimals = {};
+    for (const id of ['mammoth', 'dodo', 'tyrannosaurus']) {
+        const built = buildAnimalGroup(THREE, id);
+        group.add(built.group);
+        hubAnimals[id] = built;
+    }
+    const dodoGroup = hubAnimals.dodo.group;
 
     // --- 未来の塔代替 (-34, +10) ---
     const towerGroup = new THREE.Group();
@@ -197,13 +272,40 @@ export function buildHubScenery(THREE) {
                 westFlatGroup.visible = vis.has('skate-road') && !vis.has('bridge');
                 footpathGroup.visible = !vis.has('bridge');
                 treeGroup.visible = vis.has('symbol-tree');
-                dodoGroup.visible = vis.has('dodo');
                 towerGroup.visible = vis.has('future-tower');
+                // 絶滅動物は生息年代別・非同時表示（スケート/開拓のみ、店舗には出さない）
+                const presentAnimals = new Set(animalsAt(proj.year, 'skate').map((a) => a.id));
+                for (const [id, built] of Object.entries(hubAnimals)) {
+                    built.group.visible = presentAnimals.has(id);
+                }
+                // 経年の色補間と線ジオメトリの濃さ（ツリー経年を代表値に使う）
+                const fade = state.treeAging?.colorFade ?? 0;
+                crackMat.opacity = 0.15 + fade * 0.7;
                 const aging = state.treeAging;
                 if (aging && treeGroup.visible) {
                     const sc = aging.scaleFactor || 1;
                     treeGroup.scale.set(sc, sc, sc);
                 }
+            }
+            // カーリングのストーン位置（段階4）
+            if (state && Array.isArray(state.curlingStones)) {
+                curlingStones.forEach((sg, i) => {
+                    const s = state.curlingStones[i];
+                    sg.visible = Boolean(s);
+                    if (s) sg.position.set(s.x, 0.02, s.z);
+                });
+            }
+            // 公演照明（色・明るさ）: 氷施設の発光へ反映
+            if (state && state.showLighting) {
+                const c = new THREE.Color(state.showLighting.color);
+                iceBridgeGroup.traverse((o) => {
+                    if (o.material?.emissive) {
+                        o.material = o.material.clone();
+                        o.material.emissive = c;
+                        o.material.emissiveIntensity = 0.25 * (state.showLighting.brightness ?? 1);
+                    }
+                });
+                state.showLighting = null; // 一度だけ適用
             }
             const vehicle = state && state.vehicle;
             if (vehicle && vehicle.position) {
@@ -247,6 +349,16 @@ export function buildHubScenery(THREE) {
                 ...sportsCar.getState(),
                 position: [carGroup.position.x, carGroup.position.y, carGroup.position.z],
                 rotationY: carGroup.rotation.y,
+            };
+        },
+        // 検証用: 氷施設の配置と動物仮出現
+        getIceFacilitiesState() {
+            return {
+                iceBridge: { position: [...ICE_FACILITIES.iceBridge.position], rotationY: ICE_FACILITIES.iceBridge.rotationY },
+                audience: { position: [...ICE_FACILITIES.audience.position] },
+                iceHall: { position: [...ICE_FACILITIES.iceHall.position] },
+                animals: Object.fromEntries(Object.entries(hubAnimals).map(([id, b]) =>
+                    [id, { visible: b.group.visible, triangles: b.triangles }])),
             };
         },
         // 検証用: ツリーの点灯係数と配置
@@ -352,12 +464,14 @@ export function buildKaitakuScenery(THREE) {
 
     // --- 川と橋: 南側 Z:+26〜+30 の東西帯の川、X=0に木の橋 ---
     addPlane(80, 4, 0, 0.045, 28, 0x3B82F6);
-    // 木の橋 (帰還出口 X=0, Z=28)
-    addBox(3, 0.3, 4.5, 0, 0.2, 28, 0x8B5A2B);
-    addCyl(0.08, 0.08, 1.0, -1.4, 0.7, 26, 0x5C4033);
-    addCyl(0.08, 0.08, 1.0, 1.4, 0.7, 26, 0x5C4033);
-    addCyl(0.08, 0.08, 1.0, -1.4, 0.7, 30, 0x5C4033);
-    addCyl(0.08, 0.08, 1.0, 1.4, 0.7, 30, 0x5C4033);
+    // 木の橋 (帰還出口 X=0, Z=28)。時代差分で作成前は配置しない
+    const woodenBridgeGroup = new THREE.Group();
+    group.add(woodenBridgeGroup);
+    addBox(3, 0.3, 4.5, 0, 0.2, 28, 0x8B5A2B, undefined, woodenBridgeGroup);
+    addCyl(0.08, 0.08, 1.0, -1.4, 0.7, 26, 0x5C4033, undefined, woodenBridgeGroup);
+    addCyl(0.08, 0.08, 1.0, 1.4, 0.7, 26, 0x5C4033, undefined, woodenBridgeGroup);
+    addCyl(0.08, 0.08, 1.0, -1.4, 0.7, 30, 0x5C4033, undefined, woodenBridgeGroup);
+    addCyl(0.08, 0.08, 1.0, 1.4, 0.7, 30, 0x5C4033, undefined, woodenBridgeGroup);
 
     // --- 密林: 北側 Z<-8 に木を格子状に約40本 ---
     const treeIds = [];
@@ -405,8 +519,11 @@ export function buildKaitakuScenery(THREE) {
     }
 
     // --- 製材所(+8, +14): 小屋＋丸太の円柱を積んだ山 ---
-    addBox(4, 3, 4, 8, 1.5, 14, 0x8B5A2B);
-    addBox(4.6, 0.3, 4.6, 8, 3.15, 14, 0x333333);
+    const sawmillGroup = new THREE.Group();
+    group.add(sawmillGroup);
+    const sawmillWall = addBox(4, 3, 4, 8, 1.5, 14, 0x8B5A2B, undefined, sawmillGroup);
+    sawmillWall.material = sawmillWall.material.clone(); // 色補間用に分離
+    addBox(4.6, 0.3, 4.6, 8, 3.15, 14, 0x333333, undefined, sawmillGroup);
     const logGroup = new THREE.Group();
     logGroup.position.set(12, 0, 14);
     group.add(logGroup);
@@ -496,12 +613,56 @@ export function buildKaitakuScenery(THREE) {
     }
     group.add(musicGroup);
 
+    // --- 道（段階2解錠で敷設） ---
+    const roadGroup = new THREE.Group();
+    group.add(roadGroup);
+    addPlane(3, 34, 0, 0.03, 8, 0xD9C9A3, undefined, roadGroup);
+    addPlane(20, 3, 0, 0.031, 6, 0xD9C9A3, undefined, roadGroup);
+    roadGroup.visible = false;
+
+    // --- 絶滅動物の承認待ち仮出現（開拓側） ---
+    const kaitakuAnimals = {};
+    for (const id of ['mammoth', 'dodo', 'tyrannosaurus']) {
+        const built = buildAnimalGroup(THREE, id);
+        if (id === 'mammoth') built.group.position.set(-14, 0, -2);
+        if (id === 'dodo') built.group.position.set(14, 0, -6);
+        group.add(built.group);
+        kaitakuAnimals[id] = built;
+    }
+
+    // --- 時代仕掛けの苗（植えた年から経年で大木へ） ---
+    const saplingGroup = new THREE.Group();
+    saplingGroup.position.set(-6, 0, -4);
+    group.add(saplingGroup);
+    addCyl(0.12, 0.18, 1.2, 0, 0.6, 0, 0x5C4033, undefined, saplingGroup);
+    addCone(0.8, 1.6, 0, 1.8, 0, 0x22C55E, undefined, saplingGroup);
+    saplingGroup.visible = false;
+
+    // --- 対象オブジェクトのライトアップ（職人対話・話題連動） ---
+    const highlightRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.35, 32),
+        new THREE.MeshBasicMaterial({ color: 0xFDE68A, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    );
+    highlightRing.rotation.x = -Math.PI / 2;
+    highlightRing.position.set(0, 0.06, 6);
+    highlightRing.visible = false;
+    group.add(highlightRing);
+
     return {
         treeIds,
         group,
         grassMap,
         workCabinGroup,
         campGroup,
+        getEraState() {
+            return {
+                sawmillVisible: sawmillGroup.visible,
+                woodenBridgeVisible: woodenBridgeGroup.visible,
+                roadVisible: roadGroup.visible,
+                animals: Object.fromEntries(Object.entries(kaitakuAnimals).map(([id, b]) =>
+                    [id, { visible: b.group.visible, triangles: b.triangles }])),
+            };
+        },
         update(state, dt, elapsed) {
             if (!state) return;
 
@@ -542,19 +703,59 @@ export function buildKaitakuScenery(THREE) {
 
             // stage >= 3 の表示切り替え
             const showStage3 = (state.stage || 0) >= 3;
-            workCabinGroup.visible = showStage3;
-            campGroup.visible = showStage3;
+            const eraYear = state.year ?? state.eraProjection?.year ?? 2026;
+            const fac = (id) => KAITAKU_FACILITIES.find((f) => f.id === id);
+            workCabinGroup.visible = showStage3 && facilityVisibleAt(fac('work-cabin'), eraYear);
+            campGroup.visible = showStage3 && facilityVisibleAt(fac('camp'), eraYear);
 
-            // hasFarm の表示切り替え
-            farmGroup.visible = !!state.hasFarm;
+            // hasFarm の表示切り替え（作成年月日前は配置しない）
+            farmGroup.visible = !!state.hasFarm && facilityVisibleAt(fac('farm'), eraYear);
 
-            // musicBallBuilt > 0 の表示切り替え
-            const mbBuilt = (state.musicBallBuilt || 0) > 0;
+            // 時代差分描画適用（段階4）: 施設の作成/消滅年月日で配置を切り替える。
+            // 紀元前では製材所・小屋・畑・筐体・木の橋を表示しない。
+            const year = state.year ?? state.eraProjection?.year ?? 2026;
+            const facility = (id) => KAITAKU_FACILITIES.find((f) => f.id === id);
+            sawmillGroup.visible = facilityVisibleAt(facility('sawmill'), year);
+            logGroup.visible = sawmillGroup.visible;
+            woodenBridgeGroup.visible = facilityVisibleAt(facility('wooden-bridge'), year);
+            // 経年の色補間（製材所の壁色を色あせさせる）
+            const sawmillAge = Math.max(0, year - (facility('sawmill').createdYear ?? year));
+            sawmillWall.material.color.setHex(fadeColor(0x8B5A2B, colorFadeForAge(sawmillAge)));
+            // 絶滅動物（生息年代別・非同時表示）
+            const presentAnimals = new Set(animalsAt(year, 'kaitaku').map((a) => a.id));
+            for (const [id, built] of Object.entries(kaitakuAnimals)) {
+                built.group.visible = presentAnimals.has(id);
+            }
+            // 道は段階2解錠後
+            roadGroup.visible = Boolean(state.roadBuilt) || (state.stage || 0) >= 2;
+            // 時代仕掛けの苗（状態は呼び出し側が state.sapling で渡す）
+            if (state.sapling) {
+                saplingGroup.visible = Boolean(state.sapling.visible);
+                const sc = state.sapling.scaleFactor || 1;
+                saplingGroup.scale.set(sc * 3, sc * 3, sc * 3);
+            }
+            // 対象ライトアップ
+            if (state.highlight) {
+                highlightRing.visible = true;
+                highlightRing.position.set(state.highlight.x ?? 0, 0.06, state.highlight.z ?? 6);
+                highlightRing.material.opacity = 0.65 + Math.sin(elapsed * 4) * 0.3;
+            } else {
+                highlightRing.visible = false;
+            }
+
+            // musicBallBuilt > 0 の表示切り替え（作成年月日前は配置しない）
+            const mbBuilt = (state.musicBallBuilt || 0) > 0
+                && facilityVisibleAt(facility('music-ball'), year, state.musicBallCreatedYear ?? null);
             musicGroup.visible = mbBuilt;
             if (mbBuilt && musicBall) {
-                musicBall.rotation.y = elapsed * 0.5;
-                const intVal = 0.5 + Math.sin(elapsed * 4) * 0.3;
-                musicBall.material.emissiveIntensity = intVal;
+                // 動きは曲連動（state.musicBallMotion があれば拍基準、無ければ従来）
+                if (state.musicBallMotion) {
+                    musicBall.rotation.y = state.musicBallMotion.rotationY;
+                    musicBall.material.emissiveIntensity = state.musicBallMotion.emissiveIntensity;
+                } else {
+                    musicBall.rotation.y = elapsed * 0.5;
+                    musicBall.material.emissiveIntensity = 0.5 + Math.sin(elapsed * 4) * 0.3;
+                }
             }
         },
         dispose() {
@@ -602,12 +803,29 @@ export function buildShopScenery(THREE) {
         group.add(aMesh);
         return { mesh: aMesh, id: anchorOrder[idx] };
     });
+    // 対象オブジェクトのライトアップ（話題連動。店員は置かず対象を示す）
+    const shopHighlight = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.75, 32),
+        new THREE.MeshBasicMaterial({ color: 0xFDE68A, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    );
+    shopHighlight.rotation.x = -Math.PI / 2;
+    shopHighlight.visible = false;
+    group.add(shopHighlight);
     return {
         group,
         interior,
         update(state, dt, elapsed) {
             if (!state) return;
             interior.update(state, dt);
+            const anchorIdx = anchorOrder.indexOf(state.topicTarget);
+            if (anchorIdx >= 0 && state.shopMode === 'topic') {
+                const [ax, ay, az] = anchorCoords[anchorIdx];
+                shopHighlight.visible = true;
+                shopHighlight.position.set(ax, ay + 0.04, az);
+                shopHighlight.material.opacity = 0.65 + Math.sin((elapsed || 0) * 4) * 0.3;
+            } else {
+                shopHighlight.visible = false;
+            }
             const target = state.topicTarget;
             anchorMeshes.forEach((item, idx) => {
                 const isTarget = (item.id === target) || (idx === target);
