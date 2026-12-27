@@ -305,7 +305,7 @@ test('AC-TS6 モデル・ポーズ・楽譜・色は不変、版数は据え置�
   const mm = readJson('../src/assets/motions/motion-musicxml-manifest.json');
   assert.equal(Object.values(mm.categories).flatMap((c) => c.scores).length, 35);
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '14'); // 解法置換のみのため版数は上げない
+  assert.equal(man.version, '15'); // 解法置換のみのため版数は上げない
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
     assert.ok(m && m.published === true && m.version === '6', sex);

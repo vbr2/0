@@ -30,17 +30,11 @@ export const SHIMANAMI_BRIDGE_SPEC = {
   "modelId": "kaitaku-shimanami-bridge",
   "name": "しまなみ海道モデル 連続橋（全区間歩道・橋上張り出し）",
   "type": "structure",
-  "areaId": "skate",
   "width": 150,
   "height": 10,
   "depth": 14,
-  "position": [
-    91,
-    0,
-    24
-  ],
   "published": true,
-  "version": "3",
+  "version": "4",
   "reference": {
     "main": "A 来島海峡型（連続橋・塔比率）",
     "sub": "B 多々羅型斜張橋／C 大三島型アーチ橋／D 島景観"
@@ -6098,17 +6092,11 @@ export const SHIMANAMI_STRAIT_SPEC = {
   "modelId": "kaitaku-shimanami-strait",
   "name": "しまなみ海道モデル 海峡・島・集落・飛び石",
   "type": "terrain",
-  "areaId": "skate",
   "width": 130,
   "height": 5,
   "depth": 140,
-  "position": [
-    91,
-    0,
-    24
-  ],
   "published": true,
-  "version": "2",
+  "version": "3",
   "reference": {
     "main": "D 島の緑・集落・海岸",
     "sub": "A 来島海峡型"

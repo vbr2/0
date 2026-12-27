@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { generatePartList, lightingCoefficient } from '../src/modeling/core/PartListGenerator.js';
 import { getQualityPreset } from '../src/modeling/app/Presets.js';
@@ -51,14 +52,14 @@ test('承認済みツリー登録: 定義JSON・manifest・配置・エリア公
   assert.deepEqual(def, SKATE_TREE_SPEC);
   assert.equal(def.modelId, 'skate-tree');
   assert.equal(def.published, true);
-  assert.deepEqual(def.position, [22, 0.02, -22]);
+  assert.equal(def.position, undefined); assert.deepEqual(placementFor('skate-tree').position, [22, 0.02, -22]);
   assert.equal(def.height, 12.0);
   assert.equal(def.width, 4.8);
   assert.equal(def.approval.score, 3.5);
   const man = JSON.parse(fs.readFileSync(new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
   const entry = man.models.find((m) => m.modelId === 'skate-tree');
   assert.equal(entry.triangles, 24668);
-  assert.equal(entry.version, '2');
+  assert.equal(entry.version, '3');
   assert.equal(entry.published, true);
   const areas = JSON.parse(fs.readFileSync(new URL('../src/config/area-registry.json', import.meta.url), 'utf8'));
   assert.ok(areas.areas.every((a) => a.published === true), 'エリアpublishedは公開（2026-12-27）');

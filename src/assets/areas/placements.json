@@ -1,0 +1,70 @@
+{
+  "version": "1",
+  "layer": "area",
+  "placements": [
+    {
+      "modelId": "skate-tree",
+      "areaId": "skate",
+      "position": [
+        22,
+        0.02,
+        -22
+      ]
+    },
+    {
+      "modelId": "kaitaku-music-ball",
+      "areaId": "kaitaku",
+      "position": null
+    },
+    {
+      "modelId": "kaitaku-shimanami-bridge",
+      "areaId": "skate",
+      "position": [
+        91,
+        0,
+        24
+      ]
+    },
+    {
+      "modelId": "kaitaku-shimanami-strait",
+      "areaId": "skate",
+      "position": [
+        91,
+        0,
+        24
+      ]
+    },
+    {
+      "modelId": "shop-building",
+      "areaId": "shop",
+      "position": [
+        -27,
+        0,
+        -14
+      ]
+    },
+    {
+      "modelId": "shop-interior",
+      "areaId": "shop",
+      "position": null
+    },
+    {
+      "modelId": "skate-road",
+      "areaId": "skate",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "modelId": "sports-car",
+      "areaId": "skate",
+      "position": [
+        -18,
+        0,
+        25.5
+      ]
+    }
+  ]
+}

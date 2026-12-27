@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generatePartList } from '../src/modeling/core/PartListGenerator.js';
@@ -23,10 +24,10 @@ test('しまなみ承認登録: 定義JSON・manifest・承認情報・エリア
   for (const def of [bridge, strait]) {
     assert.equal(def.published, true);
   }
-  assert.equal(bridge.version, '3'); // 全区間歩道承認で橋上歩道追加
-  assert.equal(strait.version, '2');
+  assert.equal(bridge.version, '4'); // 全区間歩道承認で橋上歩道追加
+  assert.equal(strait.version, '3');
   for (const def of [bridge, strait]) {
-    assert.deepEqual(def.position, [91, 0, 24]);
+    assert.equal(def.position, undefined); assert.deepEqual(placementFor(def.modelId).position, [91, 0, 24]);
     assert.equal(def.approval.date, '2026-12-24');
     assert.equal(def.approval.score, 4.0);
   }

@@ -22,7 +22,7 @@ test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア
   assert.deepEqual(def, SHOP_INTERIOR_SPEC);
   assert.equal(def.modelId, 'shop-interior');
   assert.equal(def.published, true); // モデルとして公開（エリア公開は別判断）
-  assert.equal(def.version, '1');
+  assert.equal(def.version, '2');
   assert.equal(def.createdYear, 1900);
   assert.equal(SHOP_INTERIOR_CREATED_YEAR, 1900);
   assert.equal(def.width, 10.8);
@@ -31,11 +31,11 @@ test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(def.approval.approver, 'Bacon');
   assert.equal(def.approval.score, 4.0);
   const manifest = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(manifest.version, '14'); // 2026-12-27 男性顎の微小辺重み是正承認登録で13→14
+  assert.equal(manifest.version, '15'); // 2026-12-27 男性顎の微小辺重み是正承認登録で13→14
   const entry = manifest.models.find((m) => m.modelId === 'shop-interior');
   assert.equal(entry.triangles, 15692);
   assert.equal(entry.createdYear, 1900);
-  assert.equal(entry.version, '1');
+  assert.equal(entry.version, '2');
   assert.equal(entry.published, true);
   assert.equal(entry.approval.score, 4.0);
   const areas = readJson('../src/config/area-registry.json');
@@ -96,7 +96,7 @@ test('店舗内部承認登録: 初期確定値（音響ゾーン店舗7・計10
 test('日本建築外観左右反転: 内部（平面図左側=+X）と一致し寸法・三角形数不変', () => {
   const def = readJson('../src/assets/models/shop-building.json');
   assert.deepEqual(def, JAPANESE_BUILDING_SPEC);
-  assert.equal(def.version, '10');
+  assert.equal(def.version, '11');
   assert.equal(def.createdYear, 1900);
   assert.equal(def.published, true);
   const gen = generatePartList(def);
@@ -114,7 +114,7 @@ test('日本建築外観左右反転: 内部（平面図左側=+X）と一致し
   assert.ok(part('stage-turntable').params.instances[0].position[0] > 0);
   const manifest = readJson('../src/assets/manifests/models-manifest.json');
   const entry = manifest.models.find((m) => m.modelId === 'shop-building');
-  assert.equal(entry.version, '10');
+  assert.equal(entry.version, '11');
   assert.equal(entry.triangles, 15524);
   assert.equal(entry.createdYear, 1900);
   const gate = new ModelValidationGate(null, 'low');

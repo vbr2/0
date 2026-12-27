@@ -2,14 +2,8 @@
   "modelId": "skate-tree",
   "name": "巨大クリスマスツリー",
   "type": "prop",
-  "areaId": "skate",
-  "version": "2",
+  "version": "3",
   "published": true,
-  "position": [
-    22,
-    0.02,
-    -22
-  ],
   "width": 4.8,
   "height": 12,
   "depth": 4.8,

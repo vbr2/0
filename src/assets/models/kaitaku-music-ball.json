@@ -1,4 +1,5 @@
 {
+  "version": "2",
   "modelId": "kaitaku-music-ball",
   "name": "演奏ボール",
   "type": "instrument",
@@ -10,7 +11,6 @@
   "width": 1.2,
   "height": 1.2,
   "depth": 1.2,
-  "areaId": "kaitaku",
   "createdYear": 2020,
   "parts": [
     {

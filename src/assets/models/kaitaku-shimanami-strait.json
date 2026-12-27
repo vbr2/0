@@ -2,17 +2,11 @@
   "modelId": "kaitaku-shimanami-strait",
   "name": "しまなみ海道モデル 海峡・島・集落・飛び石",
   "type": "terrain",
-  "areaId": "skate",
   "width": 130,
   "height": 5,
   "depth": 140,
-  "position": [
-    91,
-    0,
-    24
-  ],
   "published": true,
-  "version": "2",
+  "version": "3",
   "reference": {
     "main": "D 島の緑・集落・海岸",
     "sub": "A 来島海峡型"

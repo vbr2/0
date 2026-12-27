@@ -98,7 +98,7 @@ test('AC-PB4 モデル・マニフェスト・ポーズ・楽譜・色は不変�
   assert.equal(male.mesh.color, '#87CEEB');
   assert.equal(female.mesh.color, '#F09199');
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '14');
+  assert.equal(man.version, '15');
   const defs = readJson('../src/assets/motions/intent-pose-map.json');
   assert.equal(Object.keys(defs.poses).length, 70);
   const mm = readJson('../src/assets/motions/motion-musicxml-manifest.json');

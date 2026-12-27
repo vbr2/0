@@ -23,16 +23,11 @@ export const SPORTS_CAR = {
 export const SPORTS_CAR_SPEC = {
   "modelId": "sports-car",
   "name": "スポーツカー（一体成形・バタフライドア）",
-  "version": "1",
+  "version": "2",
   "published": true,
   "width": 4.5,
   "depth": 1.9,
   "height": 1.25,
-  "position": [
-    -18,
-    0,
-    25.5
-  ],
   "createdYear": null,
   "artisan": "からくり師",
   "doorOpen": 0,
@@ -9404,7 +9399,6 @@ export const SPORTS_CAR_SPEC = {
     }
   ],
   "type": "vehicle",
-  "areaId": "skate",
   "approval": {
     "date": "2026-12-24",
     "approver": "Bacon",

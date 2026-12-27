@@ -23,7 +23,7 @@ test('AC-REG1 登録定義：intent-pose-map v7・14意図・70ポーズ・歌�
     assert.ok(!/mie|roppo|suriashi|onnagata/i.test(name), `歌舞伎ポーズなし ${name}`);
   }
   assert.equal(JSON.stringify(defs.staging).includes('connection-corridor'), false);
-  assert.equal(man.version, '14'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
+  assert.equal(man.version, '15'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
   assert.equal(man.motions.length, 21); // 全動作MusicXML対応で7件追加
   const areas = readJson('../src/config/area-registry.json');
   assert.ok(areas.areas.every((a) => a.published === true));

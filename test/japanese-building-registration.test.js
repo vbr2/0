@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generatePartList } from '../src/modeling/core/PartListGenerator.js';
@@ -19,9 +20,9 @@ test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア
   assert.deepEqual(def, JAPANESE_BUILDING_SPEC);
   assert.equal(def.modelId, 'shop-building');
   assert.equal(def.published, true);
-  assert.equal(def.version, '10'); // 2026-12-25 店舗内部承認に合わせ左右反転
+  assert.equal(def.version, '11'); // 2026-12-25 店舗内部承認に合わせ左右反転
   assert.equal(def.createdYear, 1900);
-  assert.deepEqual(def.position, [-27, 0, -14]);
+  assert.equal(def.position, undefined); assert.deepEqual(placementFor('shop-building').position, [-27, 0, -14]);
   assert.equal(def.width, 10.8); // 土間間口
   assert.equal(def.roomWidth, 5.4);
   assert.equal(def.depth, 21);
@@ -34,7 +35,7 @@ test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア
   const entry = manifest.models.find((m) => m.modelId === 'shop-building');
   assert.equal(entry.triangles, 15524);
   assert.equal(entry.createdYear, 1900);
-  assert.equal(entry.version, '10');
+  assert.equal(entry.version, '11');
   assert.equal(entry.published, true);
   assert.equal(entry.approval.score, 4.0);
   const areas = readJson('../src/config/area-registry.json');

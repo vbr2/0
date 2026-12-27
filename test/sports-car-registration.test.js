@@ -1,6 +1,7 @@
 // スポーツカー（一体成形方式）の承認登録・走行接続の検証。
 // 2026-12-24 Bacon承認（評点4.5）。駐車位置と存在開始年は初期確定値。
 import test from 'node:test';
+import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generatePartList } from '../src/modeling/core/PartListGenerator.js';
@@ -19,9 +20,9 @@ test('スポーツカー承認登録: 定義JSON・manifest・承認情報・初
   assert.deepEqual(car, SPORTS_CAR_SPEC);
   assert.equal(car.modelId, 'sports-car');
   assert.equal(car.published, true);
-  assert.equal(car.version, '1');
+  assert.equal(car.version, '2');
   assert.equal(car.construction, 'unibody-boundary-split');
-  assert.deepEqual(car.position, [-18, 0, 25.5]);
+  assert.equal(car.position, undefined); assert.deepEqual(placementFor('sports-car').position, [-18, 0, 25.5]);
   assert.equal(car.createdYear, null); // 時代投影対象外（初期確定値）
   assert.equal(car.approval.date, '2026-12-24');
   assert.equal(car.approval.score, 4.5);

@@ -1,3 +1,4 @@
+import { placementFor } from '../modeling/area-placements.js';
 import { buildSkateTree, SKATE_TREE_SPEC } from './skate-tree-model.js';
 import { buildShimanami, SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { buildSkateRoad } from './road-model.js';
@@ -153,7 +154,7 @@ export function buildHubScenery(THREE) {
     // 配置(22, 0.02, -22)。2026-12-24承認（評点3.5・設計寸法維持）。
     // 点灯はMIDI接続時、呼吸点滅×CC11係数、切断で消灯。時代投影・経年で大きさが変わる
     const treeGroup = new THREE.Group();
-    treeGroup.position.set(...SKATE_TREE_SPEC.position);
+    treeGroup.position.set(...placementFor('skate-tree').position);
     group.add(treeGroup);
     const skateTree = buildSkateTree(THREE);
     treeGroup.add(skateTree.group);
@@ -365,7 +366,7 @@ export function buildHubScenery(THREE) {
         getTreeState() {
             return {
                 coefficient: skateTree.getCoefficient(),
-                position: [...SKATE_TREE_SPEC.position],
+                position: [...placementFor('skate-tree').position],
                 triangles: skateTree.generated.triangles,
                 visible: treeGroup.visible,
             };

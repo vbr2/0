@@ -1,0 +1,35 @@
+{
+  "version": "1",
+  "owners": {
+    "skate-tree": "skate",
+    "kaitaku-music-ball": "kaitaku",
+    "kaitaku-shimanami-bridge": "skate",
+    "kaitaku-shimanami-strait": "skate",
+    "shop-building": "shop",
+    "shop-interior": "shop",
+    "skate-road": "skate",
+    "sports-car": "skate"
+  },
+  "bridgeSet": {
+    "models": [
+      "kaitaku-shimanami-bridge",
+      "kaitaku-shimanami-strait"
+    ],
+    "forms": [
+      "連続橋5形式",
+      "飛び石"
+    ],
+    "createdYear": 1999,
+    "artisans": {
+      "steelBridge": "からくり師",
+      "terrainBanks": "庭師"
+    },
+    "note": "浅瀬/木の橋/石の橋セットは現行承認構成（しまなみ海道モデル+飛び石）へ置換。未承認・未公開モデルは表示しない。"
+  },
+  "definitions": {
+    "encyclopediaAndEraDiff": "timemachine",
+    "shopBuildingAndInstruments": "shop",
+    "roadAndCarAndBridgePlacement": "skate",
+    "musicBall": "kaitaku"
+  }
+}

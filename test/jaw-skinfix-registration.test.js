@@ -85,7 +85,7 @@ test('AC-JW6 skinBase64 top3整合・boneInfluenceVerts全骨>0', () => {
 
 test('AC-JW5/JW6 マニフェストversion 14・アバターversion 6・全エリア公開・講談/落語/座位ポーズ適用', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '14');
+  assert.equal(man.version, '15');
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
     assert.ok(m && m.published === true && m.version === '6' && m.approval.score === 4.5, sex);

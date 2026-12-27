@@ -2,17 +2,11 @@
   "modelId": "kaitaku-shimanami-bridge",
   "name": "しまなみ海道モデル 連続橋（全区間歩道・橋上張り出し）",
   "type": "structure",
-  "areaId": "skate",
   "width": 150,
   "height": 10,
   "depth": 14,
-  "position": [
-    91,
-    0,
-    24
-  ],
   "published": true,
-  "version": "3",
+  "version": "4",
   "reference": {
     "main": "A 来島海峡型（連続橋・塔比率）",
     "sub": "B 多々羅型斜張橋／C 大三島型アーチ橋／D 島景観"

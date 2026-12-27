@@ -3,6 +3,7 @@
 // 修正: 地面を海面矩形を避けた4分割にし、橋なし時代の車道は西岸転回部で
 // 止めて海面西端へは徒歩路だけを延ばす。
 import test from 'node:test';
+import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SHIMANAMI_SEA_RECT, SHIMANAMI_STRAIT_SPEC } from '../src/render/shimanami-model.js';
@@ -12,7 +13,7 @@ import { VehicleController, ROAD_X_MAX_NO_BRIDGE_M } from '../src/time-machine/v
 test('海面矩形が海峡モデル定義の海面ボックスと一致する', () => {
   const sea = SHIMANAMI_STRAIT_SPEC.parts.find((p) => p.id === 'sea');
   const inst = sea.params.instances[0];
-  const [cx, cy, cz] = SHIMANAMI_STRAIT_SPEC.position;
+  const [cx, cy, cz] = placementFor('kaitaku-shimanami-strait').position;
   assert.equal(SHIMANAMI_SEA_RECT.xMin, cx + inst.position[0] - inst.size[0] / 2);
   assert.equal(SHIMANAMI_SEA_RECT.xMax, cx + inst.position[0] + inst.size[0] / 2);
   assert.equal(SHIMANAMI_SEA_RECT.zMin, cz + inst.position[2] - inst.size[2] / 2);

@@ -19,7 +19,7 @@ test('道路承認登録: 定義JSON・manifest・承認情報・エリア公開
   assert.deepEqual(road, SKATE_ROAD_SPEC);
   assert.equal(road.modelId, 'skate-road');
   assert.equal(road.published, true);
-  assert.equal(road.version, '4');
+  assert.equal(road.version, '5');
   assert.equal(road.createdYear, 1960);
   assert.equal(road.approval.date, '2026-12-24');
   assert.equal(road.approval.score, 4.0);
@@ -29,7 +29,7 @@ test('道路承認登録: 定義JSON・manifest・承認情報・エリア公開
   assert.equal(entry.createdYear, 1960);
   assert.equal(entry.published, true);
   const bridgeEntry = manifest.models.find((m) => m.modelId === 'kaitaku-shimanami-bridge');
-  assert.equal(bridgeEntry.version, '3');
+  assert.equal(bridgeEntry.version, '4');
   assert.equal(bridgeEntry.triangles, 20064);
   const areas = readJson('../src/config/area-registry.json');
   assert.ok(areas.areas.every((a) => a.published === true));
@@ -47,7 +47,7 @@ test('道路生成実測: 全区間歩道・三角形・構造ゲート・橋上
   const bridge = generatePartList(SHIMANAMI_BRIDGE_SPEC);
   assert.equal(bridge.parts.length, 52);
   assert.equal(bridge.triangles, 20064);
-  assert.equal(SHIMANAMI_BRIDGE_SPEC.version, '3');
+  assert.equal(SHIMANAMI_BRIDGE_SPEC.version, '4');
   assert.equal(SHIMANAMI_BRIDGE_SPEC.sidewalk.sidewalkWidth, 3);
   assert.equal(SHIMANAMI_BRIDGE_SPEC.sidewalk.totalWidth, 14);
   const gate = new ModelValidationGate(null, 'low');
