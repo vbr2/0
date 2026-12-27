@@ -415,7 +415,20 @@ export class ModelingManager {
   }
 
   // LLM喪失・演奏優先・エリア上限で生産中ジョブを保存して停止する
+  /** LLM喪失・演奏優先で退避する下書きスナップショット。 */
+  modelingDraftSnapshot() {
+    return {
+      jobs: [...this._jobs.values()].map((j) => ({
+        jobId: j.jobId, status: j.status, pauseState: j.pauseState || null,
+        spec: j.spec || null, craftType: j.craftType || null,
+      })),
+      llmUnlocked: this._llmUnlocked,
+      savedAt: new Date().toISOString(),
+    };
+  }
+
   async pauseProduction(pauseState, pauseReason = null, midiSnapshot = null) {
+    this._draftSnapshot = this.modelingDraftSnapshot();
     const paused = [];
     for (const job of this._jobs.values()) {
       if (job.status === 'generating' || job.status === 'accepted') {

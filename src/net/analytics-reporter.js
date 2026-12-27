@@ -78,6 +78,14 @@ export class AnalyticsReporter {
     return true;
   }
 
+  setSender(sender) { this._sender = sender; }
+  async flushAndSend() {
+    const { flushed, batch } = this.flush();
+    if (!flushed) return { flushed: 0, sent: false };
+    if (!this._sender) return { flushed, sent: false, reason: 'NO_SENDER', batch };
+    const res = await this._sender('access', batch);
+    return { flushed, sent: Boolean(res?.ok), ...res };
+  }
   flush() {
     if (!this._consentGranted || this._queue.length === 0) {
       return { flushed: 0, batch: [] };

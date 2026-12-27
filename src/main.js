@@ -67,6 +67,12 @@ import { ShowProgramManager } from './areas/show-program.js';
 import { CurlingGame } from './areas/curling.js';
 import { ChronicleTimeline, EraInterlock, Possessions, SCULPTING_STATUS } from './time-machine/chronicle.js';
 import { AnimalEncounter } from './time-machine/animal-encounter.js';
+import { AreaLoader } from './engine/area-loader.js';
+import { P2pGroup } from './net/p2p-group.js';
+import { LocalRuntimeManager } from './net/local-runtime.js';
+import { RemotePipeline } from './net/remote-pipeline.js';
+import { EntryExitSequencer } from './areas/entry-exit.js';
+import { REMOTE_CODE_PUBLIC_KEYS } from './remote/public-keys.js';
 
 export function createApplication(config = {}) {
   // 1. Cross-cutting bus & registry
@@ -174,6 +180,28 @@ export function createApplication(config = {}) {
   const possessions = new Possessions(indexedDbStore);
   const animalEncounter = new AnimalEncounter({
     encyclopedia: encyclopediaManager, chronicle: chronicleTimeline,
+  });
+  // 段階5「基盤の仕上げ」: 登録クラス49件は不変、基盤モジュールとして合成
+  const areaLoader = new AreaLoader({ store: indexedDbStore });
+  const p2pGroup = new P2pGroup({ selfId: p2pSyncManager.getState().deviceId, year: timeMachineService.getCurrentYear() });
+  const localRuntime = new LocalRuntimeManager();
+  const remotePipeline = new RemotePipeline({
+    store: indexedDbStore,
+    endpoint: config.remoteCode?.endpoint || '',
+    publicKeyCount: (config.publicKeys || REMOTE_CODE_PUBLIC_KEYS).length,
+    executor: async (pending) => remoteCommandExecutor.execute?.(pending) ?? { ok: false, reason: 'NO_COMMAND' },
+  });
+  issueTabReporter.setSender((kind, rows) => remotePipeline.sendToGas(kind, rows));
+  analyticsReporter.setSender((kind, rows) => remotePipeline.sendToGas(kind, rows));
+  const entryExit = new EntryExitSequencer({
+    releaseTendon: () => { inputMidiManager.clearTendonTargets(); inputMidiManager.setDefaultTendonTarget(null); },
+    registerTendon: () => {
+      inputMidiManager.setDefaultTendonTarget(motionPlayer);
+      inputMidiManager.registerTendonTarget(motionPlayer);
+      inputMidiManager.registerTendonTarget(motionPlayerFemale);
+    },
+    restoreAudio: () => spatialAudioEngine.restoreZone?.(),
+    loadArea: (areaId) => areaLoader.loadArea(areaId),
   });
 
   const areaFactory = new AreaFactory();
@@ -321,6 +349,11 @@ export function createApplication(config = {}) {
     possessions,
     animalEncounter,
     sculptingStatus: SCULPTING_STATUS,
+    areaLoader,
+    p2pGroup,
+    localRuntime,
+    remotePipeline,
+    entryExit,
   };
 }
 

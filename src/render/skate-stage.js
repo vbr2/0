@@ -11,6 +11,12 @@ import { ShopCameraFollow, shopCameraFov } from '../areas/shop-camera.js';
 export const LISTENER_CAMERA_RATIO = 0.2;
 
 // 注視点とカメラ位置から聴取位置と向き（注視点方向）を求める純粋関数。
+/** カメラ画角自動拡大: 基準42度→上限88度（縦長）、概観68度はshop側。 */
+export function computeHubFov(aspect) {
+    const a = Number(aspect) || 16 / 9;
+    const t = Math.min(1, Math.max(0, (16 / 9 - a) / (16 / 9 - 0.5)));
+    return Math.round((42 + (88 - 42) * t) * 10) / 10;
+}
 export function computeAudioListenerPose(target, cameraPosition) {
     const position = {
         x: target.x + (cameraPosition.x - target.x) * LISTENER_CAMERA_RATIO,
@@ -144,7 +150,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     scene.add(dirLight);
 
     // カメラ初期化
-    camera = new THREE.PerspectiveCamera(50, canvas.clientWidth / canvas.clientHeight, 0.1, 500);
+    camera = new THREE.PerspectiveCamera(computeHubFov(canvas.clientWidth / Math.max(canvas.clientHeight,1)), canvas.clientWidth / canvas.clientHeight, 0.1, 500);
     updateCameraPosition();
 
     // 氷面・リンク構築
@@ -514,6 +520,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
                 const height = entry.contentRect.height;
                 if (width > 0 && height > 0) {
                     camera.aspect = width / height;
+                    if (currentAreaId !== 'shop') camera.fov = computeHubFov(width / height);
                     camera.updateProjectionMatrix();
                     renderer.setSize(width, height, false);
                 }

@@ -1,6 +1,9 @@
 import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
+import { judgeGameLlmMode, LocalRuntimeManager } from './local-runtime.js';
+
+export const KNOWN_LLM_MODELS = ['gemini-3.5-flash-lite'];
 
 // 茶道七則意図ID（2026-12-25 22:07 JST Bacon承認により本登録）。旧意図ID 7種はラベルから外しエイリアスなし、既定はguest_care。
 const INTENT_RULES = [
@@ -101,6 +104,9 @@ export class LlmChatService {
       defaultModel: 'gemini-3.5-flash-lite',
     };
     this._intentClassifier = options.intentClassifier || null;
+    this._gameId = options.gameId || 'skate';
+    this._localRuntime = options.localRuntime || new LocalRuntimeManager();
+    this._knownModels = options.knownModels || KNOWN_LLM_MODELS;
 
     this._mode = 'none';
     this._apiKey = null;
@@ -144,6 +150,12 @@ export class LlmChatService {
     if (this._initPromise && this._initializing) return this._initPromise;
     this._initializing = true;
     try {
+      if (this._store) {
+        const prevCrash = await this._store.get('startup_meta', 'llmCrashFlag').catch(() => null);
+        this._crashDetected = prevCrash === 'running';
+        if (this._crashDetected) { this._mode = 'none'; this._unlocked = false; }
+        await this._store.set('startup_meta', 'llmCrashFlag', 'running').catch(() => {});
+      }
       if (this._store && typeof this._store.open === 'function') {
         await this._store.open();
       }
@@ -163,8 +175,12 @@ export class LlmChatService {
           this._mode = 'api';
           this._unlocked = true;
         } else if (savedMode === 'local') {
-          this._mode = 'none';
-          this._unlocked = false;
+          // local保存は次回local復元を試み、未同梱ならLLMなしへ
+          // フォールバックして理由を保持する（配布未決定・判断事項）。
+          const act = await this._localRuntime.activate('wllama');
+          this._mode = act.ok ? 'local' : 'none';
+          this._unlocked = act.ok;
+          this._localFallbackNotice = act.ok ? null : act.notice;
         } else {
           this._mode = 'none';
           this._unlocked = false;
@@ -174,6 +190,7 @@ export class LlmChatService {
       this._mode = 'none';
       this._unlocked = false;
     } finally {
+      await this._store?.set('startup_meta', 'llmCrashFlag', 'clean').catch(() => {});
       this._initialized = true;
       this._initializing = false;
     }
@@ -195,14 +212,19 @@ export class LlmChatService {
       modelOverride: this._modelOverride,
       consecutiveFailures: this._consecutiveFailures,
       unlocked: this._unlocked,
-      localBundled: false,
+      localBundled: this._localRuntime.isBundled('wllama'),
+      localFallbackNotice: this._localFallbackNotice || null,
+      crashDetected: Boolean(this._crashDetected),
     };
   }
 
-  async setMode(mode) {
+  async setMode(mode, gameId = this._gameId) {
     if (!['none', 'local', 'api'].includes(mode)) {
-      throw new Error(`Invalid LLM mode: ${mode}`);
+      // 不正値は例外にせずLLMなしへ正規化する
+      mode = 'none';
     }
+    const restriction = judgeGameLlmMode(gameId, mode);
+    if (!restriction.ok) return { ok: false, error: restriction.message, reason: restriction.reason, allowed: restriction.allowed };
     await this._initPromise;
 
     if (mode === 'api' && !this._apiKey) {
@@ -210,6 +232,13 @@ export class LlmChatService {
     }
 
     if (mode === 'local') {
+      const act = await this._localRuntime.activate('wllama');
+      if (act.ok) {
+        this._mode = 'local'; this._unlocked = true;
+        await this._store?.set('startup_meta', 'llmMode', 'local').catch(() => {});
+        return { ok: true, mode: 'local' };
+      }
+      this._localFallbackNotice = act.notice;
       this._mode = 'none';
       this._unlocked = false;
       if (this._store) {
@@ -258,6 +287,9 @@ export class LlmChatService {
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (trimmed && !/^[a-zA-Z0-9_\-\.]+$/.test(trimmed)) {
       return { ok: false };
+    }
+    if (trimmed && !this._knownModels.includes(trimmed)) {
+      return { ok: false, error: '存在しないモデル名のため保存できません。', reason: 'UNKNOWN_MODEL' };
     }
     this._modelOverride = trimmed;
     if (this._store) {
@@ -328,6 +360,11 @@ export class LlmChatService {
     } catch (_err) {
       return classifyIntentByRules(replyText);
     }
+  }
+
+  /** メモリエラー・起動クラッシュ時はLLMなしへ移行して継続する。 */
+  async handleMemoryError() {
+    return this._triggerFallback('MEMORY_ERROR', true, 'メモリエラーのためLLMなしへ移行し、簡易チャットで継続します。', '');
   }
 
   async sendPrompt(prompt) {

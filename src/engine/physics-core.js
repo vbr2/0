@@ -171,14 +171,36 @@ export class PhysicsCore {
 
   addRigidBody(definition) {
     if (!definition) return null;
+    // 未知項目・未知形状は黙ってboxへ変換せず拒否する（段階5）
+    const allowed = new Set(['id','type','halfExtents','position','restitution','friction','massKg','fixed','radius','halfHeight','points','kinematic']);
+    const unknown = Object.keys(definition).filter((k) => !allowed.has(k));
+    if (unknown.length) throw new Error(`UNKNOWN_PHYSICS_FIELD:${unknown.join(',')}`);
     const type = definition.type || 'box';
-    if (type === 'ground') {
-      return this.addGround(definition);
-    } else if (type === 'ball') {
-      return this.addBall(definition);
-    } else {
-      return this.addBox(definition);
+    if (type === 'ground') return this.addGround(definition);
+    if (type === 'ball') return this.addBall(definition);
+    if (type === 'box') return this.addBox(definition);
+    if (type === 'capsule' || type === 'convexHull') {
+      const bodyId = definition.id || `${type}-${this._bodies.size + 1}`;
+      const def = {
+        type,
+        radius: definition.radius || 0.5,
+        halfHeight: definition.halfHeight ?? 0.5,
+        points: definition.points || null,
+        position: this._normalizeVector(definition.position, [0, 5, 0]),
+        restitution: definition.restitution ?? 0.0,
+        friction: definition.friction ?? 0.5,
+        massKg: definition.massKg ?? 1.0,
+        fixed: Boolean(definition.fixed),
+        kinematic: Boolean(definition.kinematic),
+      };
+      if (type === 'convexHull' && (!Array.isArray(def.points) || def.points.length < 4)) {
+        throw new Error('CONVEX_HULL_POINTS_REQUIRED');
+      }
+      this._bodies.set(bodyId, def);
+      if (this._status === 'ready' && this._world && this._rapier) this._createRapierBody(bodyId, def);
+      return bodyId;
     }
+    throw new Error(`UNKNOWN_PHYSICS_SHAPE:${type}`);
   }
 
   removeRigidBody(id) {
@@ -316,6 +338,8 @@ export class PhysicsCore {
 
     if (isFixed) {
       rigidBodyDesc = this._rapier.RigidBodyDesc.fixed().setTranslation(p[0], p[1], p[2]);
+    } else if (def.kinematic) {
+      rigidBodyDesc = this._rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(p[0], p[1], p[2]);
     } else {
       const mass = def.massKg !== undefined ? def.massKg : 1.0;
       rigidBodyDesc = this._rapier.RigidBodyDesc.dynamic()
@@ -335,6 +359,12 @@ export class PhysicsCore {
     } else if (def.type === 'ball') {
       const radius = def.radius || 0.5;
       colliderDesc = this._rapier.ColliderDesc.ball(radius);
+    } else if (def.type === 'capsule') {
+      colliderDesc = this._rapier.ColliderDesc.capsule(def.halfHeight ?? 0.5, def.radius || 0.5);
+    } else if (def.type === 'convexHull') {
+      const flat = new Float32Array((def.points || []).flatMap((pt) => this._normalizeVector(pt, [0, 0, 0])));
+      colliderDesc = this._rapier.ColliderDesc.convexHull(flat)
+        || this._rapier.ColliderDesc.ball(def.radius || 0.5);
     } else {
       const he = this._normalizeVector(def.halfExtents, [0.5, 0.5, 0.5]);
       colliderDesc = this._rapier.ColliderDesc.cuboid(he[0], he[1], he[2]);

@@ -45,8 +45,10 @@ test('AC-PB1 index.html に開発者確認モード・未公開前提がなく�
   assert.ok(!html.includes('開発者確認モード'), '開発者確認モード表記なし');
   assert.ok(!html.includes('全エリア未公開'), '未公開表記なし');
   assert.ok(html.includes('全エリア公開'), '公開表記あり');
-  assert.ok(html.includes("fetch('./src/config/area-registry.json'"), 'registryをfetchして判定');
-  assert.ok(html.includes('AREA_PUBLISHED_FALLBACK'), 'fetch失敗時のフォールバックあり');
+  // 段階5: 取得分離（版キャッシュ→Pages）。通信失敗時はキャッシュ継続で、
+  // 全公開フォールバックにはしない（未公開停止と区別する）。
+  assert.ok(html.includes("areaLoader.fetchRegistry('./src/config/area-registry.json')"), 'registryをAreaLoaderで取得して判定');
+  assert.ok(!html.includes('AREA_PUBLISHED_FALLBACK'), '全公開フォールバックなし');
   assert.ok(!html.includes('published: false'), 'published固定なし');
   const pkg = readJson('../package.json');
   assert.ok(pkg.description.includes('全エリア公開'));

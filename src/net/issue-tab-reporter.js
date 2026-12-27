@@ -42,6 +42,14 @@ export class IssueTabReporter {
     });
   }
 
+  setSender(sender) { this._sender = sender; }
+  async reportAndSend(fixedFields = {}) {
+    const res = this.reportIssue(fixedFields);
+    if (!res.sent) return res;
+    if (!this._sender) return { ...res, delivered: false, reason: 'NO_SENDER' };
+    const sent = await this._sender('issue', [res.record]);
+    return { ...res, delivered: Boolean(sent?.ok), sendResult: sent };
+  }
   getSessionToken() {
     return this._sessionToken;
   }

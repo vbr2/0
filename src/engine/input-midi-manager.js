@@ -185,11 +185,16 @@ export class InputMidiManager {
         if (inputs.length === 0) {
           return { ok: false, error: 'MIDI機器が見つかりません' };
         }
-        let chosen = inputs[0];
+        this._availableDevices = inputs.map((i) => ({ id: i.id || '', name: i.name || 'Web MIDI Device' }));
+        // 複数台選択: 選択済みID→再接続時は同一ID→先頭、の順で選ぶ
+        let chosen = inputs.find((i) => i.id && i.id === this._selectedDeviceId)
+          || inputs.find((i) => i.id && i.id === this._lastDeviceId)
+          || inputs[0];
         let name = chosen.name || 'Web MIDI Device';
         if (inputs.length > 1) {
           name = `${chosen.name} (${inputs.length} devices)`;
         }
+        this._lastDeviceId = chosen.id || null;
         this._transport = 'webmidi';
         this._deviceId = chosen.id || 'webmidi-default';
         this._deviceName = name;
@@ -288,6 +293,13 @@ export class InputMidiManager {
       return res.ok ? res : failBack(res);
     }
     return failBack({ ok: false, error: '利用可能なMIDI接続経路が見つかりませんでした' });
+  }
+
+  /** 接続可能なMIDI機器一覧（複数台選択UI用）。 */
+  listDevices() { return [...(this._availableDevices || [])]; }
+  selectDevice(deviceId) {
+    this._selectedDeviceId = deviceId || null;
+    return { ok: true, selectedDeviceId: this._selectedDeviceId };
   }
 
   async reconnect() {
