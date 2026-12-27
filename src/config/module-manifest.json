@@ -745,20 +745,6 @@
    ]
   },
   {
-   "moduleId": "timemachine-animal-encounter",
-   "name": "AnimalEncounter",
-   "path": "src/time-machine/animal-encounter.js",
-   "areaId": "timemachine",
-   "type": "service",
-   "loadOrder": 54,
-   "dependsOn": [],
-   "exports": [
-    "AnimalEncounter",
-    "EXTINCT_ANIMALS",
-    "animalsAt"
-   ]
-  },
-  {
    "moduleId": "render-era-rendering",
    "name": "era-rendering",
    "path": "src/render/era-rendering.js",
@@ -771,19 +757,6 @@
     "fadeColor",
     "crackLinePositions",
     "lodLevelForDistance"
-   ]
-  },
-  {
-   "moduleId": "render-animal-model",
-   "name": "animal-model",
-   "path": "src/render/animal-model.js",
-   "areaId": "timemachine",
-   "type": "service",
-   "loadOrder": 56,
-   "dependsOn": [],
-   "exports": [
-    "generateAnimalMesh",
-    "buildAnimalGroup"
    ]
   },
   {

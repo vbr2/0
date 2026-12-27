@@ -113,12 +113,12 @@ export class ModelingManager {
     return next;
   }
 
-  encyclopediaRecord(model, { entryKind = 'created', locationRef = 'skate', eraOrCreatedDate } = {}) {
+  encyclopediaRecord(model, { entryKind = 'created', locationRef = 'skate', createdDate } = {}) {
     const provenance = this.provenanceOf(model);
     return {
       entryKind: entryKind === 'encountered' ? 'encountered' : 'created',
       subjectType: model?.engine === 'animal' || model?.kind === 'animal' ? 'animal' : 'model',
-      eraOrCreatedDate: String(eraOrCreatedDate ?? provenance.createdDate),
+      createdDate: String(createdDate ?? provenance.createdDate),
       author: String(provenance.author),
       locationRef: String(locationRef),
     };

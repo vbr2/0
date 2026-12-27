@@ -18,10 +18,9 @@ import { getZoneParams, ZONE_LABELS } from '../src/audio/acoustic-zones.js';
 import { VisibilityEvaluator } from '../src/models/visibility-evaluator.js';
 import { EncyclopediaManager } from '../src/time-machine/encyclopedia-manager.js';
 import { ChronicleTimeline, EraInterlock, Possessions, SCULPTING_STATUS } from '../src/time-machine/chronicle.js';
-import { EXTINCT_ANIMALS, animalsAt, AnimalEncounter } from '../src/time-machine/animal-encounter.js';
-import { projectEra } from '../src/time-machine/era-projector.js';
+import { projectEra, DEFAULT_ERA_OBJECTS, DEFAULT_CHRONICLE } from '../src/time-machine/era-projector.js';
+import { AnimalEngine } from '../src/modeling/engines/AnimalEngine.js';
 import { fadeColor, crackLinePositions, facilityVisibleAt, KAITAKU_FACILITIES, lodLevelForDistance } from '../src/render/era-rendering.js';
-import { generateAnimalMesh } from '../src/render/animal-model.js';
 import { createApplication } from '../src/main.js';
 
 test('S4-01 標準スケート: 法線±0.6m・横間隔約1.2m・位相差0.22・優先順位', () => {
@@ -245,12 +244,12 @@ test('S4-09 開拓: 道敷設・畑の作付け生育収穫・時代施設可視
   }
 });
 
-test('S4-10 タイムマシン: 図鑑の生息年代検索・年表・仕掛け・彫刻・所持品', async () => {
+test('S4-10 タイムマシン: 図鑑の作成〜消滅年代検索・年表・仕掛け・彫刻・所持品', async () => {
   const enc = new EncyclopediaManager();
-  enc.registerEntry('dodo', { year: 2026, areaId: 'skate' }); // 登録年は2026でも
-  // 時代区分検索は生息年代（1500〜1682）と江戸（1603〜1867）の重なりで引ける
-  assert.equal(enc.listEntries({ eraId: 'edo' }).some((e) => e.id === 'dodo'), true);
-  assert.equal(enc.listEntries({ eraId: 'future' }).some((e) => e.id === 'dodo'), false);
+  enc.registerEntry('symbol-tree', { year: 2026, areaId: 'skate' }); // 登録年は2026でも
+  // 時代区分検索は作成〜消滅（1980〜）と時代区分の重なりで引ける
+  assert.equal(enc.listEntries({ eraId: 'modern' }).some((e) => e.id === 'symbol-tree'), true);
+  assert.equal(enc.listEntries({ eraId: 'edo' }).some((e) => e.id === 'symbol-tree'), false);
   assert.equal(SCULPTING_STATUS.status, '準備中');
   const store = new IndexedDbStore();
   for (const s of ['show_programs', 'minigame_states', 'animal_encyclopedia',
@@ -258,10 +257,10 @@ test('S4-10 タイムマシン: 図鑑の生息年代検索・年表・仕掛け
     assert.ok(ENGINE_STORES.includes(s), s);
   }
   const chronicle = new ChronicleTimeline(store);
-  await chronicle.recordEvent({ year: 1600, label: 'ドードーに出会った', kind: 'encountered', areaId: 'skate' });
+  await chronicle.recordEvent({ year: 2026, label: 'シンボルツリーに出会った', kind: 'encountered', areaId: 'skate' });
   const chronicle2 = new ChronicleTimeline(store);
   await chronicle2.load();
-  assert.ok(chronicle2.list().some((e) => e.label.includes('ドードー')));
+  assert.ok(chronicle2.list().some((e) => e.label.includes('シンボルツリー')));
   const interlock = new EraInterlock(store);
   const rec = await interlock.plantSapling({ year: 1800 });
   assert.equal(interlock.stateAt(rec, 1700).visible, false);
@@ -276,30 +275,32 @@ test('S4-10 タイムマシン: 図鑑の生息年代検索・年表・仕掛け
   assert.equal(owned.clothes['kimono-sample'], true);
 });
 
-test('S4-11 絶滅動物: 3種・非同時・店舗に出ない・上限内生成・観察/エサ', async () => {
-  assert.equal(EXTINCT_ANIMALS.length, 3);
-  assert.deepEqual(animalsAt(-2500, 'kaitaku').map((a) => a.id), ['mammoth']);
-  assert.deepEqual(animalsAt(1600, 'skate').map((a) => a.id), ['dodo']);
-  assert.deepEqual(animalsAt(1600, 'shop'), []); // 店舗の過去には出さない
-  assert.deepEqual(animalsAt(2026, 'kaitaku'), []);
-  // ティラノサウルスは白亜紀実年代で到達範囲外（数値を捏造しない）
-  const trex = EXTINCT_ANIMALS.find((a) => a.id === 'tyrannosaurus');
-  assert.ok(trex.disappearedYear < -3000);
-  for (const animal of EXTINCT_ANIMALS) {
-    const generated = generateAnimalMesh(animal.id, 'standard');
-    assert.ok(generated.triangles > 0 && generated.triangles <= 10000,
-      `${animal.id} ${generated.triangles}`);
+test('S4-11 動物一般機能: 公式動物の時代出現なし・AnimalEngine生成は上限内・作成動物の図鑑登録', async () => {
+  // 公式動物3種の仕様削除（2026-12-27）: 投影・年表に動物の公式出現は無い
+  assert.equal(DEFAULT_ERA_OBJECTS.some((o) => o.kind === 'animal'), false);
+  assert.equal(DEFAULT_CHRONICLE.some((c) => c.year === 1500), false);
+  for (const y of [-2500, 1600, 2026]) {
+    assert.deepEqual(projectEra(y).animals, []);
   }
+  // AnimalEngine等の一般機能は残る: 四足・鳥を上限内で生成できる
+  const engine = new AnimalEngine();
+  assert.deepEqual(engine.getSpecSchema().kinds, ['animal', 'quadruped', 'bird']);
+  for (const species of ['quadruped', 'bird']) {
+    const mesh = engine.generate({ kind: species, params: { species } }, 'standard');
+    const triangles = mesh.getTriangleCount();
+    assert.ok(triangles > 0 && triangles <= 10000, `${species} ${triangles}`);
+  }
+  // プレイヤーが作成した動物・モデルの図鑑登録は残る
   const enc = new EncyclopediaManager();
   const chronicle = new ChronicleTimeline(new IndexedDbStore());
-  const encounter = new AnimalEncounter({ encyclopedia: enc, chronicle });
-  const observed = await encounter.observe('dodo', { year: 1600, areaId: 'skate' });
-  assert.equal(observed.ok, true);
-  assert.ok(enc.getEntry('dodo'));
-  assert.ok(chronicle.list().some((e) => e.label.includes('ドードー')));
-  const fed = await encounter.feed('dodo', { year: 1600, areaId: 'skate' });
-  assert.equal(fed.fedCount, 1);
-  assert.equal((await encounter.observe('dodo', { year: 1600, areaId: 'shop' })).ok, false);
+  enc.registerEntry('player-animal-1', {
+    recordKind: 'created', year: 2026, areaId: 'kaitaku', creator: 'プレイヤー',
+  });
+  assert.equal(enc.getEntry('player-animal-1').recordKind, 'created');
+  await chronicle.recordEvent({
+    year: 2026, label: '作成した動物を図鑑に登録した', kind: 'created', areaId: 'kaitaku',
+  });
+  assert.ok(chronicle.list().some((e) => e.label.includes('作成した動物')));
 });
 
 test('S4-12 時代描画: 色補間・線ジオメトリ・LOD・霧/太陽/植生・Visibility是正', () => {
@@ -319,9 +320,9 @@ test('S4-12 時代描画: 色補間・線ジオメトリ・LOD・霧/太陽/植�
   assert.equal(evaluator.isPublishable(
     { published: true, createdYear: null, disappearedYear: null }, { currentYear: -2500 }), true);
   assert.equal(evaluator.isPublishable(
-    { published: true, createdYear: 1500, disappearedYear: 1682 }, { currentYear: 2026 }), false);
+    { published: true, createdYear: 1500, disappearedYear: 1600 }, { currentYear: 2026 }), false);
   assert.equal(evaluator.isPublishable(
-    { published: true, createdYear: 1500, disappearedYear: 1682 }, { currentYear: 1600 }), true);
+    { published: true, createdYear: 1500, disappearedYear: 1600 }, { currentYear: 1550 }), true);
 });
 
 test('S4-13 回り舞台: 回転演出6.0秒・講談/落語演目開始配線', () => {
@@ -340,13 +341,13 @@ test('S4-14 合成ルート: 49クラス不変で段階4モジュールへ到達
   const app = createApplication({});
   assert.equal(app.classRegistry.list().length, 49);
   assert.ok(app.showProgramManager && app.curlingGame && app.chronicleTimeline
-    && app.eraInterlock && app.possessions && app.animalEncounter);
+    && app.eraInterlock && app.possessions);
+  assert.equal('animalEncounter' in app, false); // 公式動物の出会い実装は廃止（2026-12-27）
   assert.equal(app.sculptingStatus.status, '準備中');
   // 承認済みモデル定義は変更していない（マニフェスト12件・全公開）
   const manifest = JSON.parse(readFileSync(
     new URL('../src/assets/manifests/models-manifest.json', import.meta.url), 'utf8'));
   const models = manifest.models || manifest.entries || [];
   assert.ok(models.length >= 12);
-  assert.ok(!models.some((m) => ['mammoth', 'dodo', 'tyrannosaurus'].includes(m.id)),
-    '絶滅動物は本登録しない');
+  assert.ok(models.every((m) => m.published === true), '承認済みモデルは全公開');
 });

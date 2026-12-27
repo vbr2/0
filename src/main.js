@@ -66,7 +66,6 @@ import { ShopArea } from './areas/shop-area.js';
 import { ShowProgramManager } from './areas/show-program.js';
 import { CurlingGame } from './areas/curling.js';
 import { ChronicleTimeline, EraInterlock, Possessions, SCULPTING_STATUS } from './time-machine/chronicle.js';
-import { AnimalEncounter } from './time-machine/animal-encounter.js';
 import { AreaLoader } from './engine/area-loader.js';
 import { P2pGroup } from './net/p2p-group.js';
 import { LocalRuntimeManager } from './net/local-runtime.js';
@@ -178,9 +177,6 @@ export function createApplication(config = {}) {
   const chronicleTimeline = new ChronicleTimeline(indexedDbStore);
   const eraInterlock = new EraInterlock(indexedDbStore);
   const possessions = new Possessions(indexedDbStore);
-  const animalEncounter = new AnimalEncounter({
-    encyclopedia: encyclopediaManager, chronicle: chronicleTimeline,
-  });
   // 段階5「基盤の仕上げ」: 登録クラス49件は不変、基盤モジュールとして合成
   const areaLoader = new AreaLoader({ store: indexedDbStore });
   const p2pGroup = new P2pGroup({ selfId: p2pSyncManager.getState().deviceId, year: timeMachineService.getCurrentYear() });
@@ -347,7 +343,6 @@ export function createApplication(config = {}) {
     chronicleTimeline,
     eraInterlock,
     possessions,
-    animalEncounter,
     sculptingStatus: SCULPTING_STATUS,
     areaLoader,
     p2pGroup,

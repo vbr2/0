@@ -1,5 +1,5 @@
 {
-  "version": "5",
+  "version": "6",
   "note": "図鑑の形式・索引の定義。記録そのものは端末側で保持しファイル正本へ書き戻さない。定義元はタイムマシン データベース設計書。",
   "entries": [
     {
@@ -14,48 +14,6 @@
       "createdYear": 1980,
       "disappearedYear": null,
       "creator": "公式（代替形状）",
-      "recordKind": "encountered"
-    },
-    {
-      "id": "mammoth",
-      "name": "マンモス（絶滅動物・代替形状）",
-      "label": "マンモス（絶滅動物・代替形状）",
-      "areaId": "kaitaku",
-      "position": {
-        "x": -14,
-        "z": -2
-      },
-      "createdYear": -3000,
-      "disappearedYear": -2000,
-      "creator": "公式（代替形状）",
-      "recordKind": "encountered"
-    },
-    {
-      "id": "dodo",
-      "name": "ドードー（絶滅動物・代替形状）",
-      "label": "ドードー（絶滅動物・代替形状）",
-      "areaId": "skate",
-      "position": {
-        "x": 18,
-        "z": -14
-      },
-      "createdYear": 1500,
-      "disappearedYear": 1682,
-      "creator": "公式（代替形状）",
-      "recordKind": "encountered"
-    },
-    {
-      "id": "tyrannosaurus",
-      "name": "ティラノサウルス（絶滅動物・白亜紀）",
-      "label": "ティラノサウルス（絶滅動物・白亜紀）",
-      "areaId": "kaitaku",
-      "position": {
-        "x": 12,
-        "z": -6
-      },
-      "createdYear": -68000000,
-      "disappearedYear": -66000000,
-      "creator": "公式（承認待ち仮出現）",
       "recordKind": "encountered"
     },
     {

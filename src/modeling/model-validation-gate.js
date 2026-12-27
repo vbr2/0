@@ -4,11 +4,11 @@ import { getQualityPreset } from './app/Presets.js';
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-// 動物1体あたりの三角形上限（2026-12-03決定。時代ごとに表示され
-// 同時表示されない前提）。10,001三角形が合格していた是正でゲート判定する。
+// 動物1体あたりの三角形上限（一般機能として維持、閾値不緩和）。
+// 10,001三角形が合格していた是正でゲート判定する。
 export const ANIMAL_TRIANGLE_LIMIT = 10000;
 
-const ANIMAL_ID_RE = /(^|[-_])(animal|mammoth|dodo|tyrannosaurus|t-rex)([-_]|$)/i;
+const ANIMAL_ID_RE = /(^|[-_])animal([-_]|$)/i;
 
 export function isAnimalModel(modelJson) {
   if (!modelJson || typeof modelJson !== 'object') return false;

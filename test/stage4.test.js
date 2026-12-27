@@ -102,16 +102,17 @@ test('時代投影: 作成前・消滅以降は配置せず、橋なし時代は
   assert.equal(present.kaitakuEntrance, 'bridge');
   assert.ok(present.visibleIds.includes('symbol-tree'));
   assert.equal(projectEra(1979).visibleIds.includes('symbol-tree'), false);
-  assert.ok(projectEra(-2500).animals.some((a) => a.id === 'mammoth'));
-  assert.equal(projectEra(-2000).animals.some((a) => a.id === 'mammoth'), false); // 消滅年以降は配置しない
-  assert.ok(projectEra(1600).animals.some((a) => a.id === 'dodo'));
-  assert.equal(projectEra(1682).animals.some((a) => a.id === 'dodo'), false);
+  // 公式動物の時代出現は廃止（2026-12-27）: どの時代にも動物オブジェクトは無い
+  assert.equal(DEFAULT_ERA_OBJECTS.some((o) => o.kind === 'animal'), false);
+  for (const y of [-2500, 1600, 2026, 2200]) {
+    assert.deepEqual(projectEra(y).animals, []);
+  }
+  // 消滅年以降は配置しない（一般規則の境界）
+  const gone = { id: 'gone-x', label: '消滅した建物', areaId: 'skate', kind: 'building', createdYear: 1500, disappearedYear: 1682 };
+  assert.ok(projectEra(1600, { objects: [gone] }).visibleIds.includes('gone-x'));
+  assert.equal(projectEra(1682, { objects: [gone] }).visibleIds.includes('gone-x'), false);
   assert.ok(projectEra(2200).visibleIds.includes('future-tower'));
   assert.equal(eraForYear(1700).id, 'edo');
-  // 絶滅動物は店舗に出現しない
-  for (const y of [-2500, 1600, 2026]) {
-    assert.equal(projectEra(y).animals.some((a) => a.areaId === 'shop'), false);
-  }
 });
 
 test('経年変化: 作成前は非表示、木は苗から大木へ、色あせが進む', () => {
@@ -126,15 +127,19 @@ test('経年変化: 作成前は非表示、木は苗から大木へ、色あせ
 
 test('図鑑: 5区分で登録し、時代・場所・別で検索でき、保存復元できる（同期対象外）', () => {
   const enc = new EncyclopediaManager();
-  enc.registerEntry('dodo', { recordKind: 'encountered', year: 1650, areaId: 'skate' });
+  // 公式動物の図鑑定義は廃止（2026-12-27）。出会った建物等と作成モデルを登録する
+  assert.deepEqual(DEFAULT_ENCYCLOPEDIA_ENTRIES.map((e) => e.id),
+    ['symbol-tree', 'music-ball-housing', 'japanese-building', 'shimanami-strait', 'bridge', 'skate-road']);
+  enc.registerEntry('symbol-tree', { recordKind: 'encountered', year: 2026, areaId: 'skate' });
   enc.registerEntry('music-ball-housing', { recordKind: 'created', year: 2026, areaId: 'kaitaku', creator: 'プレイヤー' });
-  const dodo = enc.getEntry('dodo');
-  assert.ok(dodo.name && dodo.createdYear === 1500 && dodo.disappearedYear === 1682
-    && dodo.creator && dodo.areaId === 'skate' && dodo.recordKind === 'encountered');
+  const tree = enc.getEntry('symbol-tree');
+  assert.ok(tree.name && tree.createdYear === 1980 && tree.disappearedYear === null
+    && tree.creator && tree.areaId === 'skate' && tree.recordKind === 'encountered');
   assert.equal(enc.listEntries({ areaId: 'kaitaku' }).length, 1);
   assert.equal(enc.listEntries({ recordKind: 'created' }).length, 1);
-  assert.equal(enc.listEntries({ eraId: 'edo' }).length, 1);
-  assert.equal(enc.listEntries({ year: 1600 }).length, 1);
+  assert.equal(enc.listEntries({ eraId: 'edo' }).length, 0);
+  assert.equal(enc.listEntries({ eraId: 'modern' }).length, 2);
+  assert.equal(enc.listEntries({ year: 1990 }).length, 1);
   const enc2 = new EncyclopediaManager();
   enc2.restore(enc.serialize());
   assert.equal(enc2.listEntries().length, 2);

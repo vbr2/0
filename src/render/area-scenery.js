@@ -5,9 +5,7 @@ import { buildSkateRoad } from './road-model.js';
 import { buildJapaneseBuilding } from './japanese-building-model.js';
 import { buildShopInterior } from './shop-interior-model.js';
 import { buildSportsCar, SPORTS_CAR } from './sports-car-model.js';
-import { buildAnimalGroup } from './animal-model.js';
 import { fadeColor, colorFadeForAge, crackLinePositions, facilityVisibleAt, KAITAKU_FACILITIES, lodLevelForDistance } from './era-rendering.js';
-import { animalsAt } from '../time-machine/animal-encounter.js';
 
 // 橋なし時代（1999年以前）の西側地面道路の終端。
 // 車道は西岸の転回部（中心X=12・半径4.5m）で止まり、海面西端X=26へは
@@ -233,15 +231,6 @@ export function buildHubScenery(THREE) {
         curlingStones.push(stoneGroup);
     }
 
-    // --- 絶滅動物の承認待ち仮出現（段階3 AnimalEngine生成、本登録しない） ---
-    const hubAnimals = {};
-    for (const id of ['mammoth', 'dodo', 'tyrannosaurus']) {
-        const built = buildAnimalGroup(THREE, id);
-        group.add(built.group);
-        hubAnimals[id] = built;
-    }
-    const dodoGroup = hubAnimals.dodo.group;
-
     // --- 未来の塔代替 (-34, +10) ---
     const towerGroup = new THREE.Group();
     towerGroup.position.set(-34, 0, 10);
@@ -274,11 +263,6 @@ export function buildHubScenery(THREE) {
                 footpathGroup.visible = !vis.has('bridge');
                 treeGroup.visible = vis.has('symbol-tree');
                 towerGroup.visible = vis.has('future-tower');
-                // 絶滅動物は生息年代別・非同時表示（スケート/開拓のみ、店舗には出さない）
-                const presentAnimals = new Set(animalsAt(proj.year, 'skate').map((a) => a.id));
-                for (const [id, built] of Object.entries(hubAnimals)) {
-                    built.group.visible = presentAnimals.has(id);
-                }
                 // 経年の色補間と線ジオメトリの濃さ（ツリー経年を代表値に使う）
                 const fade = state.treeAging?.colorFade ?? 0;
                 crackMat.opacity = 0.15 + fade * 0.7;
@@ -352,14 +336,12 @@ export function buildHubScenery(THREE) {
                 rotationY: carGroup.rotation.y,
             };
         },
-        // 検証用: 氷施設の配置と動物仮出現
+        // 検証用: 氷施設の配置
         getIceFacilitiesState() {
             return {
                 iceBridge: { position: [...ICE_FACILITIES.iceBridge.position], rotationY: ICE_FACILITIES.iceBridge.rotationY },
                 audience: { position: [...ICE_FACILITIES.audience.position] },
                 iceHall: { position: [...ICE_FACILITIES.iceHall.position] },
-                animals: Object.fromEntries(Object.entries(hubAnimals).map(([id, b]) =>
-                    [id, { visible: b.group.visible, triangles: b.triangles }])),
             };
         },
         // 検証用: ツリーの点灯係数と配置
@@ -621,16 +603,6 @@ export function buildKaitakuScenery(THREE) {
     addPlane(20, 3, 0, 0.031, 6, 0xD9C9A3, undefined, roadGroup);
     roadGroup.visible = false;
 
-    // --- 絶滅動物の承認待ち仮出現（開拓側） ---
-    const kaitakuAnimals = {};
-    for (const id of ['mammoth', 'dodo', 'tyrannosaurus']) {
-        const built = buildAnimalGroup(THREE, id);
-        if (id === 'mammoth') built.group.position.set(-14, 0, -2);
-        if (id === 'dodo') built.group.position.set(14, 0, -6);
-        group.add(built.group);
-        kaitakuAnimals[id] = built;
-    }
-
     // --- 時代仕掛けの苗（植えた年から経年で大木へ） ---
     const saplingGroup = new THREE.Group();
     saplingGroup.position.set(-6, 0, -4);
@@ -660,8 +632,6 @@ export function buildKaitakuScenery(THREE) {
                 sawmillVisible: sawmillGroup.visible,
                 woodenBridgeVisible: woodenBridgeGroup.visible,
                 roadVisible: roadGroup.visible,
-                animals: Object.fromEntries(Object.entries(kaitakuAnimals).map(([id, b]) =>
-                    [id, { visible: b.group.visible, triangles: b.triangles }])),
             };
         },
         update(state, dt, elapsed) {
@@ -722,11 +692,6 @@ export function buildKaitakuScenery(THREE) {
             // 経年の色補間（製材所の壁色を色あせさせる）
             const sawmillAge = Math.max(0, year - (facility('sawmill').createdYear ?? year));
             sawmillWall.material.color.setHex(fadeColor(0x8B5A2B, colorFadeForAge(sawmillAge)));
-            // 絶滅動物（生息年代別・非同時表示）
-            const presentAnimals = new Set(animalsAt(year, 'kaitaku').map((a) => a.id));
-            for (const [id, built] of Object.entries(kaitakuAnimals)) {
-                built.group.visible = presentAnimals.has(id);
-            }
             // 道は段階2解錠後
             roadGroup.visible = Boolean(state.roadBuilt) || (state.stage || 0) >= 2;
             // 時代仕掛けの苗（状態は呼び出し側が state.sapling で渡す）

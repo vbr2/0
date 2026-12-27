@@ -86,13 +86,13 @@ test('修正3 永続化: kaitaku_state/timemachine_stateがストアにあり保
   k.millLog();
   k.mowCell(-11, 0);
   await store.set('kaitaku_state', 'progress', { ...k.getState(), musicBallBuilt: 1 });
-  await store.set('timemachine_state', 'encyclopedia', [{ id: 'dodo' }]);
+  await store.set('timemachine_state', 'encyclopedia', [{ id: 'symbol-tree' }]);
   const saved = await store.get('kaitaku_state', 'progress');
   const restored = new KaitakuArea();
   restored.restoreState(saved);
   assert.equal(restored.getWood(), 4);
   assert.equal(restored.getState().mowedCells.length, 1);
-  assert.deepEqual(await store.get('timemachine_state', 'encyclopedia'), [{ id: 'dodo' }]);
+  assert.deepEqual(await store.get('timemachine_state', 'encyclopedia'), [{ id: 'symbol-tree' }]);
   // 保存失敗を握り潰さない
   assert.ok(!indexHtml.includes("set('kaitaku_state', 'progress', { ...k, musicBallBuilt }).catch(() => {})"));
 });
@@ -152,7 +152,7 @@ test('修正5 未公開・未登録モデルは配置を拒否する', () => {
 test('修正6 動物10,000三角形上限と検証の厳密化', () => {
   const gate = new ModelValidationGate(null, 'low');
   const animal = (tris) => ({
-    modelId: 'mammoth', type: 'animal', width: 3, height: 3, depth: 5,
+    modelId: 'animal-1', type: 'animal', width: 3, height: 3, depth: 5,
     parts: [{ id: 'body', color: '#888888', triangles: tris }],
   });
   assert.equal(ANIMAL_TRIANGLE_LIMIT, 10000);

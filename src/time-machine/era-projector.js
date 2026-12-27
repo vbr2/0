@@ -3,8 +3,6 @@
 // すべてのオブジェクトに作成年月日と消滅年月日を記録し、
 // 作成年月日より前（currentEraYear < 作成年月日）は配置せず、
 // 消滅年月日以降（currentEraYear >= 消滅年月日）も配置しない。
-// 絶滅動物は生息年代を作成・消滅の記録として同じ規則で扱い、
-// 出現先はスケートと開拓のみ（店舗の過去には出現させない）。
 // 時代区分・環境色・投影オブジェクトの正本データは
 // src/assets/time-machine/eras.json。本モジュールの既定値はその写しで、
 // テストで一致を確認する。存在開始年などの未決値は開発用暫定値。
@@ -27,16 +25,12 @@ export const DEFAULT_ERA_OBJECTS = [
   { id: 'bridge', label: 'しまなみ海道モデル 連続橋（開拓入口）', areaId: 'skate', kind: 'bridge', createdYear: 1999, disappearedYear: null },
   { id: 'skate-road', label: '道路（全区間歩道）', areaId: 'skate', kind: 'road', createdYear: 1960, disappearedYear: null },
   { id: 'symbol-tree', label: 'シンボルツリー', areaId: 'skate', kind: 'tree', createdYear: 1980, disappearedYear: null },
-  { id: 'mammoth', label: 'マンモス（絶滅動物・代替形状）', areaId: 'kaitaku', kind: 'animal', createdYear: -3000, disappearedYear: -2000 },
-  { id: 'dodo', label: 'ドードー（絶滅動物・代替形状）', areaId: 'skate', kind: 'animal', createdYear: 1500, disappearedYear: 1682 },
-  { id: 'tyrannosaurus', label: 'ティラノサウルス（絶滅動物・白亜紀）', areaId: 'kaitaku', kind: 'animal', createdYear: -68000000, disappearedYear: -66000000 },
   { id: 'future-tower', label: '未来の塔（代替形状）', areaId: 'skate', kind: 'building', createdYear: 2100, disappearedYear: null },
 ];
 
 // 年表骨格（公式側は時代区分・年表の骨格のみ持つ。開発用暫定値）
 export const DEFAULT_CHRONICLE = [
   { year: -3000, label: '到達範囲の下限（紀元前3000年）' },
-  { year: 1500, label: 'ドードーの生息年代（代替）' },
   { year: 1603, label: '江戸時代の始まり' },
   { year: 1868, label: '近代の始まり' },
   { year: 1900, label: '日本建築の存在開始（2026-12-24承認）' },
@@ -84,6 +78,7 @@ export function projectEra(year, data = {}) {
     hasRoad: visibleIds.includes('skate-road'),
     // 橋が無い時代は飛び石68個＋島通過の徒歩で開拓へ入る（全時代入場できる）
     kaitakuEntrance: hasBridge ? 'bridge' : 'stepping-stones',
+    // 公式動物の時代出現は廃止（2026-12-27）。プレイヤー作成動物等の一般投影用に残す
     animals: visible.filter((o) => o.kind === 'animal'),
   };
 }

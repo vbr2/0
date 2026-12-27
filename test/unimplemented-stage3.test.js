@@ -343,7 +343,7 @@ test('S3-10 LLM解錠・喪失停止・エリア上限・受信時検証・出�
   assert.equal(check.ok, false);
   // 受信時検証: 動物上限・テクスチャ・破損は破棄して理由提示
   const rejected = await manager.receiveModel({
-    modelId: 'mammoth-x', type: 'animal',
+    modelId: 'animal-x', type: 'animal',
     parts: [{ id: 'body', color: '#888888', triangles: 10001 }],
   });
   assert.equal(rejected.passed, false);

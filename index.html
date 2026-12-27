@@ -235,12 +235,7 @@
         <select id="enc-kind"><option value="">別: すべて</option><option value="encountered">出会った</option><option value="created">作成した</option></select>
         <button id="btn-enc-search" class="secondary">検索</button>
       </div>
-      <div class="row">
-        <button id="btn-animal-observe" class="secondary">絶滅動物を観察</button>
-        <button id="btn-animal-feed" class="secondary">エサをあげる</button>
-      </div>
-      <div class="muted" id="animal-msg">絶滅動物はスケートと開拓のみ（店舗の過去には出ません）。承認待ち仮出現として描画します。</div>
-      <pre id="enc-list">まだ登録がありません。時代を移動して絶滅動物などに出会うと登録されます。</pre>
+      <pre id="enc-list">まだ登録がありません。時代を移動して建物などに出会うと登録されます。作成した動物・モデルも登録されます。</pre>
       <div class="muted" id="chronicle-list"></div>
     </div>
   </div>
@@ -365,7 +360,6 @@
     import { formatYear } from './src/time-machine/time-travel-rules.js';
     import { INSTRUMENTS, parseInstrumentChat } from './src/areas/instruments.js';
     import { classifyTopic } from './src/areas/topic-classifier.js';
-    import { animalsAt } from './src/time-machine/animal-encounter.js';
 
     const app = window.__AI_GAME__;
     const canvas = document.getElementById('stage');
@@ -1313,7 +1307,7 @@
       };
       const rows = app.encyclopediaManager.listEntries(filter);
       document.getElementById('enc-list').textContent = rows.length
-        ? rows.map((e) => `${e.name}｜${e.recordKind === 'created' ? '作成した' : '出会った'}｜${e.areaId || '-'}｜作成・生息 ${formatYear(e.createdYear ?? 2026)}${e.disappearedYear ? '〜' + formatYear(e.disappearedYear) : ''}｜作成した人: ${e.creator}`).join('\n')
+        ? rows.map((e) => `${e.name}｜${e.recordKind === 'created' ? '作成した' : '出会った'}｜${e.areaId || '-'}｜作成 ${formatYear(e.createdYear ?? 2026)}${e.disappearedYear ? '〜' + formatYear(e.disappearedYear) : ''}｜作成した人: ${e.creator}`).join('\n')
         : '該当する登録がありません。';
       if (encyclopediaRestored) {
         app.indexedDbStore.set('animal_encyclopedia', 'entries', app.encyclopediaManager.serialize())
@@ -1331,10 +1325,9 @@
       document.getElementById('tm-era').textContent = proj.eraLabel;
       document.getElementById('year-display').textContent = formatYear(year);
       const entranceLabel = proj.kaitakuEntrance === 'bridge' ? '連続橋' : '飛び石＋島通過徒歩（橋が無い時代）';
-      const animalLabel = proj.animals.length ? proj.animals.map((a) => a.label).join('、') : 'なし';
       document.getElementById('tm-projection').textContent =
-        `時代投影: 日本建築 ${proj.hasJapaneseBuilding ? 'あり' : 'なし（店舗入場停止）'} / 開拓入口 ${entranceLabel} / ツリー ${proj.visibleIds.includes('symbol-tree') ? 'あり（経年 ' + treeAging.stage + '）' : 'なし'} / 絶滅動物 ${animalLabel}`;
-      // 出会った動物・建物を図鑑へ登録（端末内のみ）
+        `時代投影: 日本建築 ${proj.hasJapaneseBuilding ? 'あり' : 'なし（店舗入場停止）'} / 開拓入口 ${entranceLabel} / ツリー ${proj.visibleIds.includes('symbol-tree') ? 'あり（経年 ' + treeAging.stage + '）' : 'なし'}`;
+      // 出会った建物などを図鑑へ登録（端末内のみ）
       for (const obj of proj.visibleObjects) {
         if (!encounteredIds.has(obj.id)) {
           encounteredIds.add(obj.id);
@@ -1428,7 +1421,7 @@
       refreshEra();
       refreshVehicleUi();
     })();
-    // ---- 段階4: スケート公演・カーリング・絶滅動物 ----
+    // ---- 段階4: スケート公演・カーリング ----
     let showProgramId = null;
     function refreshShowUi(msg) {
       const st = app.showProgramManager.getState();
@@ -1531,27 +1524,6 @@
       refreshCurlingUi();
     };
 
-    async function animalAction(action) {
-      const year = tm.getCurrentYear();
-      const present = animalsAt(year, currentAreaId);
-      const msgEl = document.getElementById('animal-msg');
-      if (!present.length) {
-        msgEl.textContent = currentAreaId === 'shop'
-          ? '店舗の過去には絶滅動物は出現しません（スケートと開拓のみ）。'
-          : 'この時代・場所に絶滅動物はいません。時代を移動してみてください。';
-        return;
-      }
-      const animal = present[0];
-      const res = action === 'feed'
-        ? await app.animalEncounter.feed(animal.id, { year, areaId: currentAreaId })
-        : await app.animalEncounter.observe(animal.id, { year, areaId: currentAreaId });
-      msgEl.textContent = res.message || 'できませんでした。';
-      if (res.ok) playIntentBoth(res.intentId);
-      refreshEncyclopedia();
-      refreshChronicle();
-    }
-    document.getElementById('btn-animal-observe').onclick = () => animalAction('observe');
-    document.getElementById('btn-animal-feed').onclick = () => animalAction('feed');
 
     // 段階4の保存状態を復元する（公演・年表・仕掛け・所持品）
     (async () => {
