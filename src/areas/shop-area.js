@@ -132,6 +132,13 @@ export class ShopArea extends BaseArea {
     if (!this._walletKaitaku) {
       return { success: false, reason: 'no_wallet', message: '木材の所持状態が未接続のため交換できません。' };
     }
+    if (this._instruments[instrumentId]) {
+      // 所持済み再交換で木材10を再消費していた是正
+      return {
+        success: false, reason: 'already_owned', alreadyOwned: true, instrumentId,
+        message: 'その楽器はすでに所持しています（木材は消費しません）。',
+      };
+    }
     {
       const wood = this._walletKaitaku.getWood?.() ?? 0;
       if (wood < REQUIRED_WOOD) {

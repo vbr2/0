@@ -220,6 +220,9 @@ export function createApplication(config = {}) {
     analyticsReporter,
     llmChatService,
     intentClassifier,
+    avatarController,
+    motionPlayer,
+    tendonMatrix,
     indexedDbStore,
     inputMidiManager,
     p2pSyncManager,
@@ -233,6 +236,7 @@ export function createApplication(config = {}) {
     circulationWalker,
     musicBallAttraction,
     iceSurfaceMonitor,
+    artisanPresenter,
   };
 }
 

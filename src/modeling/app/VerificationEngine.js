@@ -1,5 +1,6 @@
 import { EVENT_SOURCE_CONTRACT } from '../../remote/event-source-contract.js';
 import { attachContracts } from '../../remote/operable-base.js';
+import { ModelValidationGate } from '../model-validation-gate.js';
 
 export class VerificationEngine {
   constructor(eventBus = null) {
@@ -21,14 +22,18 @@ export class VerificationEngine {
   }
 
   verify(model) {
-    const parts = Array.isArray(model?.parts) ? model.parts : [];
-    const passed = Boolean(model && parts.length > 0 && !('textureUrl' in model));
+    // 「部品があれば5点」の緩い判定を廃止し、9ゲート検証へ一本化する
+    // （部品map付き・動物10,001三角形・NaN頂点が5点だった是正）。
+    const gate = new ModelValidationGate(null, 'low');
+    const result = gate.validateModelData(model);
+    const passed = result.ok;
+    const score = result.score ?? (passed ? 5 : 0);
     this._eventBus?.publish({
       type: 'modeling.verification-completed',
       sourceId: 'modeling.VerificationEngine',
       passed,
-      score: passed ? 5 : 0,
+      score,
     });
-    return { passed, score: passed ? 5 : 0 };
+    return { passed, score, failedGates: result.failedGates, reason: result.reason };
   }
 }

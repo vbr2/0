@@ -41,7 +41,7 @@
   <div id="era-fade"></div>
   <div class="header-bar">
     <h1>ai-game スケートリンク（全エリア公開）</h1>
-    <div class="year-pill">西暦: <span id="year-display">2026</span></div>
+    <div class="year-pill"><span id="year-display">西暦2026年</span></div>
   </div>
 
   <div class="stage-container">
@@ -558,7 +558,11 @@
       render();
     }
     document.getElementById('btn-chat').addEventListener('click', sendChat);
-    chatInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') sendChat(); });
+    chatInput.addEventListener('keydown', (ev) => {
+      // IME変換確定のEnterで誤送信しない
+      if (ev.isComposing || ev.keyCode === 229) return;
+      if (ev.key === 'Enter') sendChat();
+    });
     document.getElementById('btn-llm-save').addEventListener('click', async () => {
       const msgEl = document.getElementById('llm-msg');
       const key = document.getElementById('llm-api-key').value.trim();
@@ -623,15 +627,13 @@
         engine: app.gameEngine.getSystemStatus(),
         llm: app.llmChatService.getState(),
         midi: midi.getState(),
+        artisan: app.artisanPresenter?.getState?.() ?? null,
         p2p: p2p.getState(),
         year,
         physics: app.physicsCore.getStatus(),
         remoteCodeFallback: app.remoteCodeLoader.isFallback(),
       }, null, 2);
     }
-    document.getElementById('btn-skate').onclick = () => { app.gameEngine.switchArea('skate'); render(); };
-    document.getElementById('btn-kaitaku').onclick = () => { app.gameEngine.switchArea('kaitaku'); render(); };
-    document.getElementById('btn-shop').onclick = () => { app.gameEngine.switchArea('shop'); render(); };
     document.getElementById('year-slider').oninput = (ev) => {
       document.getElementById('tm-target-year').value = ev.target.value;
     };
@@ -650,6 +652,8 @@
     const areaNames = { skate: 'スケートハブ', kaitaku: '開拓エリア', shop: '店舗エリア' };
     let currentAreaId = 'skate';
     let musicBallBuilt = 0;
+    let progressRestored = false; // 復元前に初期値で保存済み進捗を上書きしない
+    let encyclopediaRestored = false;
     let stagePresetIndex = 0;
     const stagePresetNames = ['講談', '落語', 'クラシック', 'ジャズ', '沖縄', 'ロック']; // 2026-12-25承認: kabuki廃止
     const stagePresetIds = ['kodan', 'rakugo', 'classical', 'jazz', 'okinawa', 'rock'];
@@ -665,13 +669,17 @@
       if (msg) document.getElementById('area-msg').textContent = msg;
       stage.setSceneryState({ ...k, musicBallBuilt, stagePresetIndex, topicTarget: app.circulationWalker.getState?.().topicTarget });
       // 端末保存（kaitaku_state相当。演奏記録は保存しない）
-      app.indexedDbStore.set('kaitaku_state', 'progress', { ...k, musicBallBuilt }).catch(() => {});
+      if (progressRestored) {
+        app.indexedDbStore.set('kaitaku_state', 'progress', { ...k, musicBallBuilt })
+          .catch((e) => console.warn('開拓進捗の保存に失敗しました', e));
+      }
     }
     async function restoreProgress() {
       try {
         const saved = await app.indexedDbStore.get('kaitaku_state', 'progress');
         if (saved) { app.kaitakuArea.restoreState(saved); musicBallBuilt = saved.musicBallBuilt || 0; }
-      } catch (e) { /* 保存が無ければ初期状態 */ }
+      } catch (e) { console.warn('保存状態の復元に失敗しました（初期状態で継続）', e); }
+      progressRestored = true;
       refreshAreaUi();
     }
     // 公開状態の正本は area-registry.json（2026-12-27 全エリア公開）。
@@ -707,15 +715,22 @@
       refreshAreaUi(`${areaNames[areaId]}へ入場しました。ハブへの帰還は止めません。`);
       render();
     }
-    document.getElementById('btn-enter-shop').onclick = () => enterArea('shop');
-    document.getElementById('btn-enter-kaitaku').onclick = () => enterArea('kaitaku');
-    document.getElementById('btn-return-hub').onclick = () => {
+    function returnToHub() {
+      // 帰還は公開状態・時代で止めない
       currentAreaId = 'skate';
       app.gameEngine.switchArea('skate');
       stage.setArea('skate');
       refreshAreaUi('スケートハブへ帰還しました。');
       render();
-    };
+    }
+    document.getElementById('btn-enter-shop').onclick = () => enterArea('shop');
+    document.getElementById('btn-enter-kaitaku').onclick = () => enterArea('kaitaku');
+    document.getElementById('btn-return-hub').onclick = returnToHub;
+    // 詳細パネルのエリア切替ボタンも入口判定（judgeEntrance）を通す。
+    // 従来は未公開・時代判定を迂回して直接 switchArea していた。
+    document.getElementById('btn-skate').onclick = returnToHub;
+    document.getElementById('btn-kaitaku').onclick = () => enterArea('kaitaku');
+    document.getElementById('btn-shop').onclick = () => enterArea('shop');
     let treeSeq = 0, mowSeq = 0;
     document.getElementById('btn-fell').onclick = () => {
       const k = app.kaitakuArea.getState();
@@ -728,8 +743,24 @@
     };
     document.getElementById('btn-mow').onclick = () => {
       const k = app.kaitakuArea.getState();
-      mowSeq = k.mowedCells.length;
-      const x = -10 + (mowSeq % 20), z = 2 + Math.floor(mowSeq / 20);
+      // 草メッシュのキー格子（area-scenery GRASS_GRID: x=-35..35/z=-8..20 の4刻み）と
+      // 一致する座標列から未刈りの先頭を選ぶ。従来の x=-10..9,z=2.. 列は
+      // 草キーと一致せず、刈っても草が減らなかった。
+      const grassXs = [-11, -7, -3, 1, 5, 9, -15, 13, -19, 17, -23, 21, -27, 25, -31, 29, -35, 33];
+      const grassZs = [0, 4, -4, 8, -8, 12, 16, 20];
+      const mowedSet = new Set(k.mowedCells);
+      let target = null;
+      for (const gz of grassZs) {
+        for (const gx of grassXs) {
+          if (!mowedSet.has(`${gx},${gz}`)) { target = [gx, gz]; break; }
+        }
+        if (target) break;
+      }
+      if (!target) {
+        document.getElementById('kaitaku-msg').textContent = '草はすべて刈り済みです。';
+        return;
+      }
+      const [x, z] = target;
       const res = app.kaitakuArea.mowCell(x, z);
       document.getElementById('kaitaku-msg').textContent = res.success
         ? `草刈り ${res.mowedCount}単位（1m格子）。段階${res.stage}。` : 'その格子は刈り済みです。';
@@ -812,7 +843,10 @@
       document.getElementById('enc-list').textContent = rows.length
         ? rows.map((e) => `${e.name}｜${e.recordKind === 'created' ? '作成した' : '出会った'}｜${e.areaId || '-'}｜作成・生息 ${formatYear(e.createdYear ?? 2026)}${e.disappearedYear ? '〜' + formatYear(e.disappearedYear) : ''}｜作成した人: ${e.creator}`).join('\n')
         : '該当する登録がありません。';
-      app.indexedDbStore.set('timemachine_state', 'encyclopedia', app.encyclopediaManager.serialize()).catch(() => {});
+      if (encyclopediaRestored) {
+        app.indexedDbStore.set('timemachine_state', 'encyclopedia', app.encyclopediaManager.serialize())
+          .catch((e) => console.warn('図鑑登録の保存に失敗しました', e));
+      }
     }
     function refreshEra() {
       refreshUnlock();
@@ -902,7 +936,8 @@
       try {
         const saved = await app.indexedDbStore.get('timemachine_state', 'encyclopedia');
         if (saved) { app.encyclopediaManager.restore(saved); saved.forEach((r) => encounteredIds.add(r.id)); }
-      } catch (e) { /* 保存が無ければ初期状態 */ }
+      } catch (e) { console.warn('保存状態の復元に失敗しました（初期状態で継続）', e); }
+      encyclopediaRestored = true;
       refreshEra();
       refreshVehicleUi();
     })();

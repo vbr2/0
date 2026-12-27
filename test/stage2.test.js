@@ -242,7 +242,7 @@ test('LLM: モード永続化とAPIキー（IndexedDBのみ・自動削除しな
   assert.ok(!JSON.stringify(svc2.getSnapshot()).includes('test-key-123'));
 });
 
-test('LLM: 失効分岐（認証失敗は書き戻し、429・オフラインは書き戻さない）', async () => {
+test('LLM: 失効分岐（認証失敗・通信例外は書き戻し、429は書き戻さない）', async () => {
   assert.equal(classifyApiFailure(401, {}).wroteBack, true);
   assert.equal(classifyApiFailure(403, {}).wroteBack, true);
   assert.equal(classifyApiFailure(404, { userModel: true }).wroteBack, true);
@@ -260,7 +260,11 @@ test('LLM: 失効分岐（認証失敗は書き戻し、429・オフラインは
   assert.equal(res.mode, 'none'); // その発話のみ簡易
   assert.equal(svc.getCurrentMode(), 'api'); // 書き戻さない
   res = await svc.sendPrompt('hi');
-  assert.equal(svc.getCurrentMode(), 'api'); // オフラインも書き戻さない
+  // 通信例外はLLMなしへ自動移行し永続モードも書き戻す（2026-12-27是正。
+  // 429等のHTTP分類で書き戻さない分岐は維持する）
+  assert.equal(svc.getCurrentMode(), 'none');
+  assert.equal(await store.get('startup_meta', 'llmMode'), 'none');
+  await svc.setMode('api'); // 認証失敗分岐の確認のため戻す
   res = await svc.sendPrompt('hi');
   assert.equal(svc.getCurrentMode(), 'none'); // 認証失敗は書き戻し
   assert.equal(await store.get('startup_meta', 'llmMode'), 'none');

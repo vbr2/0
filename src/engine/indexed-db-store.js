@@ -4,16 +4,25 @@
  *   - area_cache
  *   - system_auth   (LLM APIキー専用。他Storeと混ぜず、外部出力しない)
  *   - startup_meta
+ *   - kaitaku_state      (開拓進捗。index.html が保存・復元する)
+ *   - timemachine_state  (図鑑登録。index.html が保存・復元する)
  * ブラウザ環境では IndexedDB、Node.js テスト環境ではインメモリへ透過フォールバックする。
+ * kaitaku_state / timemachine_state が無い版では保存が UNKNOWN_STORE で失敗し
+ * 呼び出し側に握り潰されて再読み込みで進捗が消えていたため、ストア追加に
+ * 合わせて DB_VERSION を上げて既存DBでも onupgradeneeded で作成する。
  */
 export const DB_NAME = 'ai-game-db';
-export const DB_VERSION = 1;
-export const ENGINE_STORES = ['player_state', 'area_cache', 'system_auth', 'startup_meta'];
+export const DB_VERSION = 2;
+export const ENGINE_STORES = [
+  'player_state', 'area_cache', 'system_auth', 'startup_meta',
+  'kaitaku_state', 'timemachine_state',
+];
 
 export class IndexedDbStore {
   constructor() {
     this._memory = new Map(ENGINE_STORES.map((s) => [s, new Map()]));
     this._db = null;
+    this._openPromise = null;
   }
 
   _assertStore(storeName) {
@@ -27,7 +36,8 @@ export class IndexedDbStore {
       return 'memory';
     }
     if (this._db) return 'indexeddb';
-    return new Promise((resolve) => {
+    if (this._openPromise) return this._openPromise;
+    this._openPromise = new Promise((resolve) => {
       try {
         const req = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (ev) => {
@@ -47,10 +57,14 @@ export class IndexedDbStore {
         resolve('memory');
       }
     });
+    return this._openPromise;
   }
 
   async get(storeName, key) {
     this._assertStore(storeName);
+    // open完了前にメモリへ落とすと保存済み値を読めず初期値で上書きする
+    // 競合があったため、全操作でopen完了を待つ
+    await this.open();
     if (!this._db) {
       return this._memory.get(storeName).get(key) ?? null;
     }
@@ -64,6 +78,7 @@ export class IndexedDbStore {
 
   async set(storeName, key, value) {
     this._assertStore(storeName);
+    await this.open();
     if (!this._db) {
       this._memory.get(storeName).set(key, value);
       return true;
@@ -78,6 +93,7 @@ export class IndexedDbStore {
 
   async delete(storeName, key) {
     this._assertStore(storeName);
+    await this.open();
     if (!this._db) {
       return this._memory.get(storeName).delete(key);
     }

@@ -271,6 +271,28 @@ export function buildHubScenery(THREE) {
     };
 }
 
+// 草メッシュの格子（4m刻み）。UIの草刈り座標列とキーを一致させるための定義元。
+export const GRASS_GRID = { xMin: -35, xMax: 35, zMin: -8, zMax: 20, step: 4 };
+export function grassCellKeys() {
+    const keys = [];
+    for (let gx = GRASS_GRID.xMin; gx <= GRASS_GRID.xMax; gx += GRASS_GRID.step) {
+        for (let gz = GRASS_GRID.zMin; gz <= GRASS_GRID.zMax; gz += GRASS_GRID.step) {
+            keys.push(`${gx},${gz}`);
+        }
+    }
+    return keys;
+}
+// 1m格子の草刈り座標が属する草メッシュ（4m格子）のキー。
+// 刈り済み1m格子を含む草メッシュを隠すことで、どの座標経路で刈っても
+// 視覚反映される（UI座標列と草キーの不一致で反映0件だった不具合の是正）。
+export function grassMeshKeyForCell(x, z) {
+    const gx = GRASS_GRID.xMin
+        + Math.floor((Math.floor(x) - GRASS_GRID.xMin) / GRASS_GRID.step) * GRASS_GRID.step;
+    const gz = GRASS_GRID.zMin
+        + Math.floor((Math.floor(z) - GRASS_GRID.zMin) / GRASS_GRID.step) * GRASS_GRID.step;
+    return `${gx},${gz}`;
+}
+
 export function buildKaitakuScenery(THREE) {
     const group = new THREE.Group();
     const geometries = [];
@@ -369,8 +391,8 @@ export function buildKaitakuScenery(THREE) {
 
     // --- 草地: 中央 Z:-8〜+20 に草の小さい円錐を格子状に配置 ---
     const grassMap = new Map(); // "x,z" -> mesh
-    for (let gx = -35; gx <= 35; gx += 4) {
-        for (let gz = -8; gz <= 20; gz += 4) {
+    for (let gx = GRASS_GRID.xMin; gx <= GRASS_GRID.xMax; gx += GRASS_GRID.step) {
+        for (let gz = GRASS_GRID.zMin; gz <= GRASS_GRID.zMax; gz += GRASS_GRID.step) {
             const cx = gx + 0.5;
             const cz = gz + 0.5;
             const grassGeom = new THREE.ConeGeometry(0.4, 0.8, 6);
@@ -417,8 +439,10 @@ export function buildKaitakuScenery(THREE) {
     // stage >= 3 のとき表示
     const workCabinGroup = new THREE.Group();
     workCabinGroup.position.set(-10, 0, 6);
-    addBox(5, 3.5, 4, 0, 1.75, 0, 0x9A3412); // 壁
-    addBox(5.6, 0.4, 4.6, 0, 3.7, 0, 0x1E293B); // 屋根
+    // 親グループ指定漏れで段階1から中央(0,0)に常時表示されていた是正:
+    // workCabinGroup（-10,+6）へ追加し、段階3未満は表示切替で隠れる。
+    addBox(5, 3.5, 4, 0, 1.75, 0, 0x9A3412, undefined, workCabinGroup); // 壁
+    addBox(5.6, 0.4, 4.6, 0, 3.7, 0, 0x1E293B, undefined, workCabinGroup); // 屋根
     group.add(workCabinGroup);
 
     const campGroup = new THREE.Group();
@@ -475,6 +499,9 @@ export function buildKaitakuScenery(THREE) {
     return {
         treeIds,
         group,
+        grassMap,
+        workCabinGroup,
+        campGroup,
         update(state, dt, elapsed) {
             if (!state) return;
 
@@ -492,8 +519,13 @@ export function buildKaitakuScenery(THREE) {
 
             // 草地の刈込反映
             const mowed = state.mowedCells || [];
+            const mowedMeshKeys = new Set(mowed.map((cell) => {
+                const [cx, cz] = String(cell).split(',').map(Number);
+                return Number.isFinite(cx) && Number.isFinite(cz)
+                    ? grassMeshKeyForCell(cx, cz) : cell;
+            }));
             grassMap.forEach((gMesh, key) => {
-                gMesh.visible = !mowed.includes(key);
+                gMesh.visible = !mowedMeshKeys.has(key);
             });
 
             // 製材所の丸太数

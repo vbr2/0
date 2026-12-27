@@ -90,6 +90,8 @@ export class InputMidiManager {
         deviceName: this._deviceName,
         heldNoteCount: this._heldNotesMap.size,
         heldNoteKeys: Array.from(this._heldNotesMap.keys()),
+        activeNoteCount: this._heldNotesMap.size,
+        activeNoteKeys: Array.from(this._heldNotesMap.keys()),
         cc11: this._lastCc11Channel !== null ? this._channelCc11[this._lastCc11Channel] : 127,
         lastCc11Channel: this._lastCc11Channel,
         performanceActive: this._performanceActive,
@@ -112,7 +114,9 @@ export class InputMidiManager {
 
     if (typeof setInterval === 'function') {
       this._silentTimer = setInterval(() => {
-        this.pollInputs(Date.now());
+        // 無音判定の時刻系は performance.now() 系へ統一する（Date.now() 混在で
+        // 離鍵直後に無音2.5秒を待たず終了していた不具合の是正）。
+        this.pollInputs(performance.now());
       }, 500);
       if (typeof this._silentTimer.unref === 'function') {
         this._silentTimer.unref();
@@ -287,7 +291,7 @@ export class InputMidiManager {
   }
 
   disconnect() {
-    const wasConnected = (this._state === 'connected');
+    const stateBeforeDisconnect = this._state;
     this._clearAllNotesAndPerformance('DISCONNECTED');
 
     if (this._activeAccess) {
@@ -314,7 +318,7 @@ export class InputMidiManager {
     this._lastCc11Channel = null;
 
     this._updateState('disconnected');
-    if (wasConnected) {
+    if (stateBeforeDisconnect !== 'disconnected') {
       this._emitConnectionChanged();
     }
   }
@@ -335,9 +339,12 @@ export class InputMidiManager {
     this.handleMidiBytes(event.data, nowMs);
   }
 
-  handleMidiBytes(data, nowMs = Date.now()) {
+  handleMidiBytes(data, nowMs = performance.now()) {
     if (!data || data.length < 2) return null;
     const statusByte = data[0];
+    // データバイトは0〜127の整数のみ（program 5.5 等の非整数は破棄する）
+    if (!Number.isInteger(statusByte) || !Number.isInteger(data[1])
+        || (data.length > 2 && !Number.isInteger(data[2]))) return null;
     if (!(statusByte & 0x80) || statusByte >= 0xf0) return null;
     if ((data[1] & 0x80) || (data.length > 2 && (data[2] & 0x80))) return null;
     const status = statusByte & 0xf0;
@@ -392,7 +399,7 @@ export class InputMidiManager {
       normalized = { type: 'pitchBend', ch, ts: Math.round(nowMs), value };
     } else if (status === 0xc0) {
       const program = Number(d1);
-      if (program >= 0 && program <= 127) {
+      if (Number.isInteger(program) && program >= 0 && program <= 127) {
         normalized = { type: 'programChange', ch, ts: Math.round(nowMs), program };
       }
     }
@@ -457,7 +464,7 @@ export class InputMidiManager {
     return events;
   }
 
-  pollInputs(nowMs = Date.now()) {
+  pollInputs(nowMs = performance.now()) {
     if (this._performanceActive && this._heldNotesMap.size === 0 && this._silenceStartTime != null && nowMs - this._silenceStartTime >= 2500) {
       this._setPerformanceActive(false, 'SILENCE_TIMEOUT');
     }
@@ -491,6 +498,8 @@ export class InputMidiManager {
       deviceName: this._deviceName,
       heldNoteCount: this._heldNotesMap.size,
       heldNoteKeys: Array.from(this._heldNotesMap.keys()),
+      activeNoteCount: this._heldNotesMap.size,
+      activeNoteKeys: Array.from(this._heldNotesMap.keys()),
       cc11: this._lastCc11Channel !== null ? this._channelCc11[this._lastCc11Channel] : 127,
       lastCc11Channel: this._lastCc11Channel,
       performanceActive: this._performanceActive,
@@ -512,7 +521,7 @@ export class InputMidiManager {
     if (this._performanceActive === active) return;
     this._performanceActive = active;
     for (const l of this._perfListeners) {
-      try { l(active, reason); } catch {}
+      try { l(active, reason, this.getState()); } catch {}
     }
     const eventType = active ? 'engine.performance-started' : 'engine.performance-ended';
     const event = {
@@ -536,6 +545,11 @@ export class InputMidiManager {
     };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);
+    // 直接購読（onConnectionStateChange）へも必ず通知する。
+    // これが無くツリー点灯・MIDI状態表示が接続に連動しなかった。
+    for (const l of this._connectionListeners) {
+      try { l(event); } catch {}
+    }
   }
 
 }

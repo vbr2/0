@@ -46,7 +46,17 @@ export function stripControlChars(str) {
  * 危険な先頭記号かどうかを判定してメタデータ化する。
  */
 export function isFormulaPrefix(value) {
-  return /^[=+\-@]/.test(String(value));
+  return /^\s*[=+\-@]/.test(String(value));
+}
+
+/**
+ * 数式注入対策: 先頭が数式開始文字（= + - @、前置空白含む）の記録値は
+ * アポストロフィを前置して文字列として無害化する。記録値そのものに
+ * 数式先頭文字が残っていた問題の是正（GAS側RAW書込だけに頼らない）。
+ */
+export function neutralizeFormulaPrefix(value) {
+  const str = String(value);
+  return isFormulaPrefix(str) ? `'${str}` : str;
 }
 
 export function generateSessionToken() {
@@ -67,7 +77,11 @@ export function sanitizeIssueRecord(raw) {
     if (!(field in raw) || raw[field] === undefined || raw[field] === null) continue;
     const v = raw[field];
     if (typeof v === 'object') continue; // オブジェクト・配列は除去
-    const str = stripControlChars(String(v));
+    const rawStr = stripControlChars(String(v));
+    // 形式が固定される項目（版・日時・トークン・エリア・端末区分）以外は
+    // 数式先頭文字を無害化してから上限で切る
+    const str = ['schema_version', 'occurred_at', 'session_token', 'area_id', 'device_class']
+      .includes(field) ? rawStr : neutralizeFormulaPrefix(rawStr);
     const maxLen = ISSUE_FIELD_MAX_LENGTH[field];
     out[field] = str.length > maxLen ? str.slice(0, maxLen) : str;
   }

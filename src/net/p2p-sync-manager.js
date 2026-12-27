@@ -26,6 +26,7 @@ export class P2pSyncManager {
     this._listeners = new Set();
     this._seq = 0;
     this._suppressYearEcho = false;
+    this._role = null; // 'host'（Offer作成側）| 'guest'（Offer受付側・合流時にホスト西暦へ合わせる）
     this._lastAppliedLww = new Map();
 
     attachContracts(this, {
@@ -83,6 +84,7 @@ export class P2pSyncManager {
   getState() {
     return {
       state: this._state,
+      role: this._role,
       peerCount: this._peerCount,
       currentYear: this._currentYear,
       syncedYear: this._syncedYear,
@@ -295,6 +297,7 @@ export class P2pSyncManager {
       await pc.setLocalDescription(offer);
       await this._waitForIceGathering(pc);
 
+      this._role = 'host';
       const payloadObj = {
         v: 1,
         kind: 'offer',
@@ -320,6 +323,9 @@ export class P2pSyncManager {
         return null;
       }
 
+      // 合流時のみ客がホスト西暦へ合わせる（設計）。以後はホストの
+      // 現在西暦同期に客が追随し、客・未合流相手の年で自西暦は書き換えない。
+      this._role = 'guest';
       if (data.year !== undefined && this._yearProvider?.setCurrentYear) {
         this._suppressYearEcho = true;
         this._yearProvider.setCurrentYear(data.year);
@@ -368,6 +374,7 @@ export class P2pSyncManager {
       }
       // 失効（再利用不可）
       this._currentToken = null;
+      this._role = 'host';
 
       const pc = this._createPc();
       if (!pc) return false;
@@ -439,8 +446,14 @@ export class P2pSyncManager {
         return this.broadcastState(msg.delta);
       }
 
-      // 西暦同期メッセージ処理 (LWW対応)
+      // 西暦同期メッセージ処理 (LWW対応)。同期対象は現在西暦のみ。
+      // 異なる西暦の受信で自西暦を無条件に書き換えていた是正:
+      // 客（guest）がホストの現在西暦へ追随する場合だけ適用し、
+      // ホスト側・未合流（role未確定）では異なる西暦を適用しない。
       if (msg.type === 'year' && msg.year !== undefined) {
+        if (Number(msg.year) !== this._currentYear && this._role !== 'guest') {
+          return false;
+        }
         const key = 'system_year';
         const currentEntry = this._lastAppliedLww.get(key);
         const incomingEntry = {

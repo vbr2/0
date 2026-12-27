@@ -6,12 +6,14 @@
   "defaultYear": 2026,
   "indexedDb": {
     "name": "ai-game-db",
-    "version": 1,
+    "version": 2,
     "stores": [
       "player_state",
       "area_cache",
       "system_auth",
-      "startup_meta"
+      "startup_meta",
+      "kaitaku_state",
+      "timemachine_state"
     ]
   },
   "gas": {

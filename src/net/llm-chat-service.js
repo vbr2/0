@@ -404,14 +404,15 @@ export class LlmChatService {
           setupRequested: false,
         };
       } catch (_err) {
-        const basic = simpleChatReply(prompt);
-        return {
-          mode: 'none',
-          reply: basic.reply,
-          intent: classifyIntentByRules(basic.reply),
-          notice: 'オフラインまたは通信例外のため簡易チャットで応答します。',
-          setupRequested: basic.setupRequested,
-        };
+        // 通信例外時はLLMなしへ自動移行し、永続モードも書き戻す
+        // （従来は簡易応答だけ返して mode・保存モードが api のまま残った）。
+        // HTTP 429・503単発・404既定モデルは分類表どおり書き戻さない。
+        this._consecutiveFailures += 1;
+        return await this._triggerFallback(
+          'API_NETWORK_ERROR', true,
+          'オフラインまたは通信例外のためLLMなしへ移行し、簡易チャットで応答します。',
+          prompt,
+        );
       }
     }
 

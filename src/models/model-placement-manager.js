@@ -1,6 +1,12 @@
 import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 
+export function modelTriangleCount(def) {
+  const parts = Array.isArray(def?.parts) ? def.parts : [];
+  const partsSum = parts.reduce((s, part) => s + (Number(part?.triangles) || 0), 0);
+  return Math.max(partsSum, Number(def?.triangles) || 0);
+}
+
 export class ModelPlacementManager {
   constructor(manifestLoader, validationGate, visibilityEvaluator, eventBus = null) {
     this._manifestLoader = manifestLoader;
@@ -49,7 +55,15 @@ export class ModelPlacementManager {
   }
 
   placeModel(modelId, transform = {}) {
-    const def = this._manifestLoader?.getModelDefinition?.(modelId) || { modelId, published: true, triangles: 0 };
+    const def = this._manifestLoader?.getModelDefinition?.(modelId) || null;
+    // 未登録モデルを published:true として配置成功させていた是正。
+    // マニフェスト未登録・未公開は配置を拒否する。
+    if (!def) {
+      return { ok: false, reason: 'NOT_REGISTERED' };
+    }
+    if (def.published !== true) {
+      return { ok: false, reason: 'NOT_PUBLISHED' };
+    }
     if (this._visibilityEvaluator && !this._visibilityEvaluator.isPublishable(def)) {
       return { ok: false, reason: 'NOT_VISIBLE' };
     }
@@ -67,7 +81,7 @@ export class ModelPlacementManager {
     }
     this._seq += 1;
     const instanceId = `inst-${this._seq}`;
-    this._instances.set(instanceId, { instanceId, modelId, transform, triangles: Number(def.triangles || 0) });
+    this._instances.set(instanceId, { instanceId, modelId, transform, triangles: modelTriangleCount(def) });
     const event = {
       type: 'engine.model-placed',
       sourceId: 'engine.ModelPlacementManager',
