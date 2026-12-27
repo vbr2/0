@@ -1,0 +1,9 @@
+wllama (@wllama/wllama 4.1.0, MIT License, Copyright (c) 2024 Xuan Son NGUYEN)
+Source: npm package @wllama/wllama@4.1.0 (https://github.com/ngxson/wllama)
+Local modifications (2026-12-27): index.js was modified to remove the default
+compat-build CDN URL so that no external connection is made at runtime.
+wllama.wasm is stored gzip+base64-encoded; the decoded bytes are identical to
+the original distribution (SHA-256 recorded in src/config/local-runtime-assets.json).
+The LLM model (Qwen2.5-0.5B-Instruct-GGUF q4_k_m, Apache-2.0, Alibaba Cloud /
+Qwen team) is not bundled; it is downloaded on first use from the official
+Qwen repository after user consent and verified by SHA-256.
