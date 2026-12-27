@@ -83,7 +83,7 @@ test('AC-KS3 skinBase64 top3整合・boneInfluenceVerts全骨>0', () => {
 
 test('AC-KS4 マニフェストversion 14・アバターversion 6・全エリア公開・座位ポーズ適用（2026-12-27 顎是正登録で更新）', () => {
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '15'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
+  assert.equal(man.version, '16'); // 2026-12-27 男性顎の微小辺重み是正登録で13→14
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
     assert.ok(m && m.published === true && m.version === '6' && m.approval.score === 4.5, sex); // 顎是正登録で更新

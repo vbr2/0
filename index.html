@@ -61,6 +61,7 @@
   <div id="artisan-bubble" role="status"></div>
   <div id="provisional-banner" role="status" style="position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:41;max-width:min(520px,92vw);background:#fef9c3;color:#713f12;border:2px solid #eab308;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;text-align:center">
     <div id="provisional-text"></div>
+    <pre id="provisional-evidence" style="text-align:left;font-size:9px;line-height:1.15;overflow:auto;max-height:180px;margin:6px 0 0"></pre>
     <div style="margin-top:8px;display:flex;gap:8px;justify-content:center">
       <button id="btn-provisional-approve">承認する</button>
       <button id="btn-provisional-reject" class="secondary">差し戻す</button>
@@ -168,6 +169,17 @@
         <button id="btn-farm-plant" class="secondary">畑に作付け</button>
         <button id="btn-farm-harvest" class="secondary">畑を収穫</button>
         <button id="btn-plant-sapling" class="secondary">苗を植える（時代仕掛け）</button>
+      </div>
+      <div class="row">
+        <button id="btn-kaitaku-propose" class="secondary">空間更新を企画する（公式サンプル提示）</button>
+      </div>
+      <div id="official-sample-panel" style="display:none;border:2px solid #2563eb;border-radius:10px;padding:8px;margin-top:6px;background:#eff6ff;color:#1e3a8a">
+        <div id="official-sample-text" style="font-weight:700;font-size:13px"></div>
+        <pre id="official-sample-evidence" style="text-align:left;font-size:9px;line-height:1.15;overflow:auto;max-height:200px;margin:6px 0"></pre>
+        <div class="row">
+          <button id="btn-official-approve">公式サンプルを承認（登録・公開）</button>
+          <button id="btn-official-reject" class="secondary">公式サンプルを差し戻す</button>
+        </div>
       </div>
       <div class="muted" id="kaitaku-msg">段階2: 伐採2・草刈り6・製材4 / 段階3: 伐採5・草刈り20・製材16（3条件AND）</div>
     </div>
@@ -735,12 +747,22 @@
     });
     refreshP2pUi();
 
-    // ---- チャット ----
+    // ---- チャット（表示・開閉・吹き出しはエンジン共通部ChatUi、TI-E22-01） ----
     const chatHistory = document.getElementById('chat-history');
     const chatInput = document.getElementById('chat-input');
+    const chatUi = app.createChatUi({
+      body: document.getElementById('chat-body'),
+      toggleButton: document.getElementById('btn-chat-toggle'),
+      history: chatHistory,
+      input: chatInput,
+      generatingBanner: document.getElementById('generating-banner'),
+      modeLabel: document.getElementById('chat-mode'),
+      intentLabel: document.getElementById('chat-intent'),
+      bubble: document.getElementById('artisan-bubble'),
+    });
     function refreshChatUi() {
       const st = app.llmChatService.getState();
-      document.getElementById('chat-mode').textContent = st.mode + (st.hasApiKey ? '（キー設定済み）' : '（キー未設定）');
+      chatUi.setModeLabel(st.mode + (st.hasApiKey ? '（キー設定済み）' : '（キー未設定）'));
       document.querySelectorAll('input[name="llm-mode"]').forEach((r) => { r.checked = r.value === st.mode; });
       const modelInput = document.getElementById('llm-model');
       if (document.activeElement !== modelInput) modelInput.value = st.modelOverride || '';
@@ -755,25 +777,27 @@
       const msg = chatInput.value.trim();
       if (!msg) return;
       chatInput.value = '';
-      document.getElementById('generating-banner').style.display = 'inline';
-      chatHistory.textContent += `\nあなた: ${msg}`;
+      chatUi.setGenerating(true);
+      chatUi.appendLine(`あなた: ${msg}`);
       if (await handleInstrumentChat(msg)) {
-        chatHistory.scrollTop = chatHistory.scrollHeight;
-        refreshChatUi();
+          refreshChatUi();
         render();
         return;
       }
+      if (await handleGuideChat(msg)) {
+        chatInput.value = '';
+        return;
+      }
       if (await handleArtisanChat(msg)) {
-        chatHistory.scrollTop = chatHistory.scrollHeight;
-        refreshChatUi();
+          refreshChatUi();
         render();
         return;
       }
       const res = await app.llmChatService.sendPrompt(msg);
-      document.getElementById('generating-banner').style.display = 'none'; // トークン受信で生成中表示を消す
-      chatHistory.textContent += `\n相手（${res.mode}）: ${res.reply}`;
-      if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
-      document.getElementById('chat-intent').textContent = res.intent || '-';
+      chatUi.setGenerating(false); // トークン受信で生成中表示を消す
+      chatUi.appendLine(`相手（${res.mode}）: ${res.reply}`);
+      if (res.notice) chatUi.appendLine(`※ ${res.notice}`);
+      chatUi.setIntentLabel(res.intent || '-');
       if (res.intent) playIntentBoth(res.intent); // 回答意図→男女の定型動作再生（未登録は再生しない）
       // 話題分類器: 回答側テキストを7話題へ分類し話題アンカーへ歩く
       const topic = classifyTopic(res.reply);
@@ -785,7 +809,6 @@
         refreshAreaUi();
       }
       if (res.setupRequested) document.getElementById('chat-setup').open = true;
-      chatHistory.scrollTop = chatHistory.scrollHeight;
       refreshChatUi();
       render();
     }
@@ -823,10 +846,10 @@
         : `切り替えられませんでした: ${res.error}`;
       if (res.ok && (mode === 'api' || mode === 'local')) {
         // 解錠案内はチャット履歴へ残し、氷面へ一時表示する（APIキーは出さない）
-        chatHistory.textContent += '\n相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。';
+        chatUi.appendLine('相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。');
         app.iceSurfaceMonitor.showTemporary('セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。', 6000);
       } else if (!res.ok) {
-        chatHistory.textContent += `\n相手: セットアップを完了できませんでした（${res.error}）。チャットのセットアップから再開できます。`;
+        chatUi.appendLine(`相手: セットアップを完了できませんでした（${res.error}）。チャットのセットアップから再開できます。`);
       }
       document.getElementById('llm-api-key').value = '';
       refreshChatUi();
@@ -861,7 +884,7 @@
         ? 'ローカルモデル: 取得済み（Worker終了済み。生成時に遅延ロードします）'
         : (res.notice || res.error);
       if (res.ok) {
-        chatHistory.textContent += '\n相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。';
+        chatUi.appendLine('相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。');
         app.iceSurfaceMonitor.showTemporary('セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。', 6000);
       }
       refreshChatUi();
@@ -906,25 +929,22 @@
     });
     refreshChatUi();
     // 職人表示面（段階2）: スケートでは氷面のみ、他エリアでは吹き出し＋チャット
-    const artisanBubble = document.getElementById('artisan-bubble');
     function showArtisanMessage(message) {
       if (!message) return;
-      chatHistory.textContent += `\n職人: ${message}`;
-      chatHistory.scrollTop = chatHistory.scrollHeight;
+      chatUi.appendLine(`職人: ${message}`);
       if (currentAreaId === 'skate') {
-        artisanBubble.style.display = 'none';
+        chatUi.hideBubble();
         app.iceSurfaceMonitor.showMessage(message);
       } else {
         app.iceSurfaceMonitor.clear();
-        artisanBubble.textContent = message;
-        artisanBubble.style.display = 'block';
+        chatUi.showBubble(message);
       }
     }
     app.eventBus.subscribe('modeling.crafting-paused', (e) => showArtisanMessage(e.message));
     app.eventBus.subscribe('modeling.crafting-resumed', (e) => {
       showArtisanMessage(e.message);
       setTimeout(() => {
-        artisanBubble.style.display = 'none';
+        chatUi.hideBubble();
         if (app.artisanPresenter.getState().state !== 'paused') app.iceSurfaceMonitor.clear();
       }, 4000);
     });
@@ -961,6 +981,80 @@
     }
     document.getElementById('btn-provisional-approve').addEventListener('click', () => decideProvisional('approve', 'chat'));
     document.getElementById('btn-provisional-reject').addEventListener('click', () => decideProvisional('reject', 'chat'));
+    // 3面証跡（正面・側面・上面）の提示文。両承認区分で同じ実測を使う。
+    function threeViewText(evidence) {
+      if (!evidence) return '';
+      return ['front', 'side', 'top'].map((key) => {
+        const v = evidence.views[key];
+        return `【${v.label}】占有率${(v.occupancy * 100).toFixed(1)}% 中心(${v.centerU.toFixed(2)},${v.centerV.toFixed(2)}) 縦横比${v.aspect.toFixed(2)}\n${v.rows.join('\n')}`;
+      }).join('\n');
+    }
+    // 企画サンプル提示（TI-K04-01）: 開拓エージェントが空間更新を企画し、
+    // 公式サンプル承認欄へ3面証跡・検証結果付きで提示する。承認前は未公開。
+    const officialPanel = document.getElementById('official-sample-panel');
+    const officialText = document.getElementById('official-sample-text');
+    const officialEvidence = document.getElementById('official-sample-evidence');
+    let officialSampleId = null;
+    const KAITAKU_PROPOSALS = [
+      { engine: 'furniture', kind: 'bench', name: '木陰のベンチ', size: { width: 1.8, height: 0.85, depth: 0.55 }, material: 'wood' },
+      { engine: 'environment', kind: 'garden', name: '花壇', size: { width: 3, height: 0.4, depth: 2 } },
+      { engine: 'nature', kind: 'tree', name: '記念樹', size: { width: 2.4, height: 6, depth: 2.4 } },
+    ];
+    let kaitakuProposalSeq = 0;
+    document.getElementById('btn-kaitaku-propose').addEventListener('click', async () => {
+      const spec = KAITAKU_PROPOSALS[kaitakuProposalSeq % KAITAKU_PROPOSALS.length];
+      kaitakuProposalSeq += 1;
+      const result = await app.approvalFlow.proposeSample({
+        spec: { ...spec, modelId: `official-kaitaku-${spec.kind}-${Date.now()}` },
+        craftType: 'carpenter', areaId: 'kaitaku',
+        approvalType: app.approvalTypes.OFFICIAL, author: 'kaitaku-agent',
+      });
+      if (!result.ok) {
+        document.getElementById('kaitaku-msg').textContent =
+          `企画サンプルを提示できませんでした（${result.reason || result.message || '不明'}）。LLMセットアップ完了後に使えます。`;
+        return;
+      }
+      const pres = result.presentation;
+      officialSampleId = pres.localModelId;
+      officialText.textContent =
+        `${pres.approvalLabel}: 「${pres.name}」（${pres.triangles}三角形・評点${pres.score?.toFixed(1)}）`
+        + '承認後にのみ登録・公開されます。';
+      officialEvidence.textContent = threeViewText(pres.evidence);
+      officialPanel.style.display = 'block';
+      stage.setProvisionalModel(result.production.mesh.parts, 'kaitaku');
+      chatUi.appendLine(`開拓エージェント: 空間更新「${pres.name}」を企画しました。公式サンプル承認欄で3面証跡と検証結果を確認してください。`);
+      render();
+    });
+    async function decideOfficial(decision) {
+      if (!officialSampleId) return;
+      const result = await app.approvalFlow.decide(officialSampleId, decision, {
+        approvalType: app.approvalTypes.OFFICIAL, surface: 'official_panel',
+      });
+      if (result.ok) {
+        officialPanel.style.display = 'none';
+        if (decision === 'reject') stage.setProvisionalModel(null);
+        document.getElementById('kaitaku-msg').textContent = decision === 'approve'
+          ? '公式サンプルを承認しました。モデルを登録・公開として確定します。'
+          : '公式サンプルを差し戻しました。仮出現を取り消します。';
+        officialSampleId = null;
+      } else {
+        document.getElementById('kaitaku-msg').textContent = `操作できませんでした（${result.reason}）。`;
+      }
+      render();
+    }
+    document.getElementById('btn-official-approve').addEventListener('click', () => decideOfficial('approve'));
+    document.getElementById('btn-official-reject').addEventListener('click', () => decideOfficial('reject'));
+    // 案内役（TI-TM-I14）: 時代移動とストーリー案内のみ。モデリングは職人が担う。
+    async function handleGuideChat(msg) {
+      if (!/案内|時代|歴史|ストーリー/.test(msg)) return false;
+      if (/作って|つくって|制作|モデリング/.test(msg)) return false; // 生産依頼は職人へ
+      const check = app.assertAgentAction('guide', 'story-guide');
+      if (!check.ok) return false;
+      const year = app.timeMachineService.getCurrentYear();
+      chatUi.appendLine(`案内役: 現在は${year}年です。南側の道路のスポーツカーで時代移動できます（LLMセットアップ完了で解錠）。ものづくりは職人へ依頼してください。`);
+      return true;
+    }
+
     async function handleInstrumentChat(msg) {
       const parsed = parseInstrumentChat(msg);
       if (!parsed) return false;
@@ -968,16 +1062,16 @@
       if (parsed.action === 'exchange') {
         const res = app.shopArea.exchangeInstrument(parsed.instrumentId);
         if (res.success) await app.possessions.setInstrument(parsed.instrumentId, true);
-        chatHistory.textContent += `\n相手: ${res.success
+        chatUi.appendLine(`相手: ${res.success
           ? `木材10と引き換えに${instrument.name}を入手しました。エリアと時代をまたいで持ち運べます。`
-          : (res.message || '交換できません。')}`;
+          : (res.message || '交換できません。')}`);
         refreshAreaUi();
         return true;
       }
       const pos = stage.getState().avatarPositions[0] || { x: 0, y: 0, z: 0 };
       const res = app.shopArea.playInstrument(parsed.instrumentId,
         { areaId: currentAreaId, position: pos, year: app.timeMachineService.getCurrentYear() });
-      chatHistory.textContent += `\n相手: ${res.success ? res.announcement : (res.message || '演奏できません。')}`;
+      chatUi.appendLine(`相手: ${res.success ? res.announcement : (res.message || '演奏できません。')}`);
       if (res.success) {
         document.getElementById('instrument-msg').textContent =
           `${res.announcement} ポーズ「${res.pose}」・保持 右手${JSON.stringify(res.rightHand)} 左手${JSON.stringify(res.leftHand)}`;
@@ -1012,9 +1106,11 @@
       app.artisanPresenter.showProvisional(result.provisional);
       stage.setProvisionalModel(result.mesh.parts, currentAreaId);
       provisionalText.textContent =
-        `仮出現中: ${spec.name}（${result.mesh.getTriangleCount()}三角形・評点${result.verification.score.toFixed(1)}）`
+        `プレイヤー承認（職人対話）: 仮出現中 ${spec.name}（${result.mesh.getTriangleCount()}三角形・評点${result.verification.score.toFixed(1)}）`
         + (targetObjectId ? '。ツリーがライトアップしています。' : '。')
         + '承認または差し戻しをしてください。';
+      document.getElementById('provisional-evidence').textContent =
+        threeViewText(app.makeThreeViewEvidence(result.mesh.parts));
       provisionalBanner.style.display = 'block';
       showArtisanMessage(
         `完成モデル「${spec.name}」が所定位置に仮出現しました（${result.mesh.getTriangleCount()}三角形）。承認または差し戻しをしてください。`,
@@ -1029,8 +1125,7 @@
     });
     // 意図分類器（tfjs）は初回チャットを遅らせないようアイドル時に温める
     const warmClassifier = () => { app.intentClassifier.classify('こんにちは').catch(() => {}); };
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(warmClassifier, { timeout: 8000 });
-    else setTimeout(warmClassifier, 3000);
+    setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(warmClassifier, { timeout: 15000 }); else warmClassifier(); }, 6000);
 
     // Phase 4 ダッシュボード（補助表示）配線
     const events = [];
@@ -1165,7 +1260,7 @@
       const verdict = judgeEntrance({ areaId, published: publishedMap[areaId] === true, year });
       if (!verdict.allowed) {
         refreshAreaUi(verdict.message);
-        chatHistory.textContent += `\n相手: ${verdict.message}`;
+        chatUi.appendLine(`相手: ${verdict.message}`);
         return;
       }
       // 入退場順序の明示配線＋入場時動的取得（版キャッシュ再利用）
@@ -1182,7 +1277,7 @@
       // 退場順序①: スケート退場時は腱連動対象を解除しscale=1.0へ戻す
       midi.clearTendonTargets();
       midi.setDefaultTendonTarget(null);
-      artisanBubble.style.display = 'none';
+      chatUi.hideBubble();
       stage.setIceMonitorText(null);
       refreshAreaUi(`${areaNames[areaId]}へ入場しました。ハブへの帰還は止めません。`);
       render();
@@ -1197,7 +1292,7 @@
       midi.setDefaultTendonTarget(motionPlayers.male);
       midi.registerTendonTarget(motionPlayers.male);
       midi.registerTendonTarget(motionPlayers.female);
-      artisanBubble.style.display = 'none';
+      chatUi.hideBubble();
       playIntentBoth('skate_circulation');
       refreshAreaUi('スケートハブへ帰還しました。');
       render();
@@ -1651,24 +1746,23 @@
       }
     }, 100);
 
-    // ---- 段階5: ローディング・チャット開閉・メニュー・モデリング画面 ----
-    const loadingOverlay = document.getElementById('loading-overlay');
-    function setLoading(percent, text) {
-      document.getElementById('loading-bar').style.width = `${percent}%`;
-      document.getElementById('loading-percent').textContent = `${percent}%`;
-      if (text) document.getElementById('loading-text').textContent = text;
-    }
-    setLoading(40, 'ハブ必須モジュールを読み込み中...（ローディング中もチャットは使えます）');
-    Promise.allSettled([app.motionAssetsReady, areaPublishedPromise]).then(() => {
-      setLoading(100, '読み込み完了');
-      setTimeout(() => { loadingOverlay.style.display = 'none'; }, 150);
+    // ---- ローディング・チャット開閉・メニュー・モデリング画面 ----
+    // ローディング表示はエンジン共通部LoadingOverlay（TI-E22-01）。
+    // 完了時はスピナー含め完全非表示、ローディング中もチャットは使える。
+    const loadingUi = app.createLoadingOverlay({
+      overlay: document.getElementById('loading-overlay'),
+      bar: document.getElementById('loading-bar'),
+      percentLabel: document.getElementById('loading-percent'),
+      textLabel: document.getElementById('loading-text'),
     });
-    let chatOpen = true;
-    function toggleChat() {
-      chatOpen = !chatOpen;
-      document.getElementById('chat-body').style.display = chatOpen ? 'block' : 'none';
-      document.getElementById('btn-chat-toggle').textContent = chatOpen ? 'チャットを閉じる' : 'チャットを開く';
-    }
+    function setLoading(percent, text) { loadingUi.setProgress(percent, text); }
+    setLoading(40, 'ハブ必須モジュールを読み込み中...（ローディング中もチャットは使えます）');
+    // ハブ表示とチャットが使える時点でローディングを終える。
+    // モーション・アバター・物理はアイドル時に遅延反映する（TI-E23-01）。
+    Promise.allSettled([areaPublishedPromise]).then(() => {
+      setTimeout(() => loadingUi.complete(), 150);
+    });
+    function toggleChat() { return chatUi.toggle(); }
     document.getElementById('btn-chat-toggle').onclick = toggleChat;
     document.getElementById('btn-menu').onclick = () => {
       const panel = document.getElementById('menu-panel');
@@ -1680,7 +1774,7 @@
       document.querySelector('h1').textContent = 'ai-game モデリングエンジン（職人対話で生産）';
       document.getElementById('menu-msg').textContent =
         'モデリング画面です。チャットで「職人に椅子を作って」と依頼すると、仮出現→承認/差し戻しができます。';
-      chatHistory.textContent += '\n相手: モデリング画面です。職人へ作ってほしいものをチャットで依頼してください。';
+      chatUi.appendLine('相手: モデリング画面です。職人へ作ってほしいものをチャットで依頼してください。');
       document.getElementById('chat-card').scrollIntoView({ behavior: 'smooth' });
     }
     document.getElementById('btn-menu-modeling').onclick = openModelingScreen;
@@ -1698,7 +1792,7 @@
       stage.setSceneryState({ highlight: { x: 3.3, z: 0 } });
       document.getElementById('shop-msg').textContent =
         '業務依頼を受けました。対象（木工アンカー）をライトアップし、男女アバターが移動します。';
-      chatHistory.textContent += '\n相手: 業務依頼を受けました。対象をライトアップします。';
+      chatUi.appendLine('相手: 業務依頼を受けました。対象をライトアップします。');
       refreshAreaUi();
     };
     function refreshGroupUi() {
@@ -1717,7 +1811,7 @@
       refreshGroupUi();
     });
     refreshGroupUi();
-    window.__AI_GAME_STAGE5__ = { toggleChat, openModelingScreen, setLoading };
+    window.__AI_GAME_STAGE5__ = { toggleChat, openModelingScreen, setLoading, chatUi, loadingUi };
 
     restoreProgress();
     refreshAreaUi();

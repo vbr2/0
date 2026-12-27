@@ -39,7 +39,7 @@ test('AC-REG4 標準ベース本登録：男女仕様・61骨・腱92・モー�
   assert.ok(male.objectCount + female.objectCount <= 400);
   assert.ok(male.triangleCount + female.triangleCount <= 500000);
   const man = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version, '15'); // 男性顎の微小辺重み是正登録で13→14
+  assert.equal(man.version, '16'); // 男性顎の微小辺重み是正登録で13→14
   for (const sex of ['male', 'female']) {
     const m = man.models.find((x) => x.modelId === `avatar-body-${sex}`);
     assert.ok(m && m.published === true && m.approval.score === 4.5 && m.version === '6', sex); // 2026-12-27 男性顎の微小辺重み是正承認登録（評点4.5）で更新

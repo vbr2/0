@@ -385,6 +385,21 @@ function coneInstances(part) {
   return { ...part, instances, triangles: instances.length * seg * 2 };
 }
 
+// --- 開拓景観拡張（2026-12-27、TI-K03-01）：水平平面（地面・川・道・畑） ---
+// size=[幅, 奥行]、既定で水平（rotation [-π/2,0,0]）に置く。三角形は1枚2。
+function planeInstances(part) {
+  const p = part.params;
+  const colors = partColors(part);
+  if (p.rule !== 'explicit') throw new TypeError(`unsupported plane-instances rule: ${p.rule}`);
+  const instances = p.instances.map((inst, i) => ({
+    position: inst.position,
+    size: [inst.size[0], inst.size[1], 1],
+    rotation: inst.rotation || [-Math.PI / 2, 0, 0],
+    color: inst.color || colors[i % colors.length],
+  }));
+  return { ...part, instances, triangles: instances.length * 2 };
+}
+
 // --- 日本建築外観拡張（2026-12-24）：屋根プリズム（切妻・寄棟） ---
 function prismInstances(part) {
   const p = part.params;
@@ -1271,6 +1286,7 @@ const GENERATORS = {
   'ellipsoid-instances': (part) => ellipsoidInstances(part),
   'frustum-instances': (part) => frustumInstances(part),
   'cone-instances': (part) => coneInstances(part),
+  'plane-instances': (part) => planeInstances(part),
   'prism-instances': (part) => prismInstances(part),
   'loft-instances': (part) => loftInstances(part),
   'curved-panel-instances': (part) => curvedPanelInstances(part),
@@ -1289,6 +1305,10 @@ export function generatePartList(spec) {
   if ('textureUrl' in spec || spec.parts.some((p) => 'textureUrl' in p || 'map' in p)) {
     throw new TypeError('TEXTURE_FORBIDDEN');
   }
+  // 共有部品参照（TI-S-I15）は呼び出し側で解決してから渡す。未解決のまま
+  // 生成すると形状が欠けるため、黙って進めず明示的に失敗させる。
+  const unresolved = spec.parts.find((p) => p && p.ref);
+  if (unresolved) throw new TypeError(`UNRESOLVED_PART_REF:${unresolved.id}:${unresolved.ref}`);
   const conePart = spec.parts.find((p) => p.geometry === 'layered-cone');
   const coneParams = conePart ? { ...conePart.params } : null;
 

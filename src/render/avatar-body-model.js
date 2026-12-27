@@ -9,12 +9,89 @@
  * モデルpublished=true、エリアは2026-12-27に全エリア公開。
  */
 import { buildDofs, solvePose, poseRows } from '../avatar/tendon-avatar-solver.js';
+import { fetchPoseMap } from '../avatar/pose-map-cache.js';
 
 export const AVATAR_BODY_SPEC_PATHS = {
   male: './src/assets/models/avatar-body-male.json',
   female: './src/assets/models/avatar-body-female.json',
 };
 export const AVATAR_POSE_MAP_PATH = './src/assets/motions/intent-pose-map.json';
+
+// リグ（61骨）妥当性判定（TI-S-U02）。骨の欠落・骨名重複・skinIndex範囲外・
+// 眼球骨の不在・頂点/三角形の破損を検知する。判定は表示可否のみに使い、
+// 仕様JSON自体は書き換えない。
+export const AVATAR_BONE_COUNT = 61;
+export function validateAvatarRig(spec) {
+  const reasons = [];
+  if (!spec || typeof spec !== 'object') return { ok: false, reasons: ['SPEC_MISSING'] };
+  const bones = Array.isArray(spec.bones) ? spec.bones : [];
+  if (bones.length !== AVATAR_BONE_COUNT) reasons.push(`BONE_COUNT:${bones.length}`);
+  const names = bones.map((b) => b?.name);
+  if (names.some((n) => typeof n !== 'string' || !n)) reasons.push('BONE_NAME_MISSING');
+  if (new Set(names).size !== names.length) reasons.push('BONE_NAME_DUPLICATED');
+  const vertices = spec.mesh?.vertices;
+  const triangles = spec.mesh?.triangles;
+  if (!Array.isArray(vertices) || vertices.length === 0) reasons.push('MESH_VERTICES_MISSING');
+  if (!Array.isArray(triangles) || triangles.length === 0) reasons.push('MESH_TRIANGLES_MISSING');
+  if (Array.isArray(vertices) && Array.isArray(triangles)) {
+    const badTri = triangles.some((t) => !Array.isArray(t) || t.length < 3
+      || t.some((i) => !Number.isInteger(i) || i < 0 || i >= vertices.length));
+    if (badTri) reasons.push('TRIANGLE_INDEX_OUT_OF_RANGE');
+    const skinIndex = spec.mesh?.skinIndex;
+    if (!Array.isArray(skinIndex) || skinIndex.length !== vertices.length) {
+      reasons.push('SKIN_INDEX_MISSING');
+    } else if (skinIndex.some((row) => !Array.isArray(row)
+      || row.some((i) => !Number.isInteger(i) || i < 0 || i >= bones.length))) {
+      reasons.push('SKIN_INDEX_OUT_OF_RANGE');
+    }
+  }
+  for (const eye of spec.eyes || []) {
+    if (!names.includes(eye.bone)) reasons.push(`EYE_BONE_MISSING:${eye.bone}`);
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
+function staticGeometry(THREE, vertices, triangles) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices.flat()), 3));
+  const index = [];
+  for (const tri of triangles) index.push(tri[0], tri[1], tri[2]);
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// リグ欠落時の静的メッシュフォールバック（TI-S-U02）。
+// ブロック人形は作らず、モデル定義JSONの標準ベースキャラクターの
+// 同一頂点・三角形・色を骨なしの通常Meshで表示する（眼球も同色のまま）。
+// 衣装・髪は表示仕様どおり出さない。
+export function buildStaticAvatarBody(THREE, spec, reasons = []) {
+  const group = new THREE.Group();
+  group.name = spec?.id || 'avatar-static';
+  const meshes = [];
+  const addMesh = (vertices, triangles, color, name) => {
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55 });
+    const mesh = new THREE.Mesh(staticGeometry(THREE, vertices, triangles), mat);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    meshes.push(mesh);
+    return mesh;
+  };
+  const bodyMesh = addMesh(spec.mesh.vertices, spec.mesh.triangles, spec.mesh.color, `${spec.id}-body-static`);
+  for (const eye of spec.eyes || []) {
+    addMesh(eye.vertices, eye.triangles, eye.color, eye.id);
+  }
+  group.userData.spec = spec;
+  group.userData.meshes = meshes;
+  group.userData.bodyMesh = bodyMesh;
+  group.userData.bones = [];
+  group.userData.skeleton = null;
+  group.userData.fallback = 'static-mesh';
+  group.userData.fallbackReasons = [...reasons];
+  group.userData.poseCache = new Map();
+  return group;
+}
 
 function skinnedGeometry(THREE, vertices, triangles, skinIndex, skinWeight) {
   const geo = new THREE.BufferGeometry();
@@ -44,6 +121,14 @@ function skinnedGeometry(THREE, vertices, triangles, skinIndex, skinWeight) {
 // 相殺されて男女とも原点に重なって描かれる（2026-12-27判別測定で確定）。
 // 'detached'では単位行列bindが維持され、親変換がそのまま効く。
 export function buildAvatarBody(THREE, spec) {
+  // リグ欠落・破損時は静的メッシュへ切り替える（表示を止めない・TI-S-U02）
+  const rig = validateAvatarRig(spec);
+  if (!rig.ok) {
+    if (spec?.mesh?.vertices?.length && spec?.mesh?.triangles?.length) {
+      return buildStaticAvatarBody(THREE, spec, rig.reasons);
+    }
+    throw new Error(`AVATAR_SPEC_BROKEN:${rig.reasons.join(',')}`);
+  }
   const group = new THREE.Group();
   group.name = spec.id;
   const bones = spec.bones.map((b) => {
@@ -110,6 +195,8 @@ export function buildAvatarBody(THREE, spec) {
 export function applyAvatarPose(group, pose) {
   const spec = group?.userData?.spec;
   if (!spec || !pose) return false;
+  // 静的メッシュフォールバック中はポーズ適用しない（例外を出さない）
+  if (group.userData.fallback === 'static-mesh' || !group.userData.skeleton) return false;
   const sex = spec.sex || 'male';
   const rows = poseRows(pose, sex);
   const key = rows.map((v) => v.toFixed(3)).join(',') + '|' + (pose.rootOffsetY || 0) + '|' + (pose.rootYaw || 0);
@@ -142,23 +229,42 @@ export function applyAvatarPose(group, pose) {
 }
 
 // 仕様JSONとポーズ定義を取得して男女アバターを構築し、男女別idleを適用する。
-// 取得失敗時は null を返し、呼び出し側は簡易アバター表示を維持する。
-export async function loadAvatarBodies(THREE, fetchFn = globalThis.fetch) {
+// 取得は5秒タイムアウト＋最大1回再試行（TI-S-I14）。片方の取得・構築が
+// 失敗してももう片方は表示し、リグ欠落時は静的メッシュで表示する（TI-S-U02）。
+// 両方とも取得できない場合のみ null を返し、呼び出し側は簡易表示を維持する。
+export async function loadAvatarBodies(THREE, fetchFn = globalThis.fetch, { timeoutMs = 5000 } = {}) {
   if (typeof fetchFn !== 'function') return null;
-  const fetchJson = async (path) => {
-    const res = await fetchFn(path, { cache: 'no-cache' });
-    if (!res.ok) throw new Error(path);
-    return res.json();
+  const fetchJsonOnce = async (path) => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetchFn(path, { cache: 'no-cache', signal: ctrl?.signal });
+      if (!res.ok) throw new Error(path);
+      return await res.json();
+    } finally { if (timer) clearTimeout(timer); }
   };
-  const [maleSpec, femaleSpec, poseMap] = await Promise.all([
-    fetchJson(AVATAR_BODY_SPEC_PATHS.male),
-    fetchJson(AVATAR_BODY_SPEC_PATHS.female),
-    fetchJson(AVATAR_POSE_MAP_PATH).catch(() => null),
+  const fetchJson = async (path) => {
+    try { return await fetchJsonOnce(path); }
+    catch { return fetchJsonOnce(path); } // 最大1回再試行
+  };
+  const buildOne = async (path) => {
+    try { return buildAvatarBody(THREE, await fetchJson(path)); }
+    catch { return null; }
+  };
+  const [male, female, poseMap] = await Promise.all([
+    buildOne(AVATAR_BODY_SPEC_PATHS.male),
+    buildOne(AVATAR_BODY_SPEC_PATHS.female),
+    fetchPoseMap(fetchFn).catch(() => null),
   ]);
-  const male = buildAvatarBody(THREE, maleSpec);
-  const female = buildAvatarBody(THREE, femaleSpec);
+  if (!male && !female) return null;
   const poses = poseMap?.poses || {};
-  if (poses.idle_m) applyAvatarPose(male, poses.idle_m);
-  if (poses.idle_f) applyAvatarPose(female, poses.idle_f);
-  return { male, female, poses };
+  if (male && poses.idle_m) applyAvatarPose(male, poses.idle_m);
+  if (female && poses.idle_f) applyAvatarPose(female, poses.idle_f);
+  return {
+    male, female, poses,
+    fallback: {
+      male: male?.userData.fallback || null,
+      female: female?.userData.fallback || null,
+    },
+  };
 }

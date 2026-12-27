@@ -4,7 +4,9 @@
 // 取得失敗した楽譜は登録せず、その意図は再生しない
 // （全体版フォールバックなし）。
 
-export const MOTION_DEFINITIONS_PATH = './src/assets/motions/intent-pose-map.json';
+import { fetchPoseMap, POSE_MAP_PATH } from './pose-map-cache.js';
+
+export const MOTION_DEFINITIONS_PATH = POSE_MAP_PATH;
 
 export function scoreEntriesFromDefinitions(defs) {
   const entries = [];
@@ -27,9 +29,14 @@ export async function loadMotionAssets(players, fetchFn = globalThis.fetch, base
   }
   const resolve = (path) => (path.startsWith('./') || path.startsWith('src/'))
     ? `${basePath}/${path.replace(/^\.\//, '')}` : path;
-  const defsRes = await fetchFn(resolve(MOTION_DEFINITIONS_PATH), { cache: 'no-cache' });
-  if (!defsRes.ok) throw new Error(`motion definitions fetch ${defsRes.status}`);
-  const defs = await defsRes.json();
+  // 定義はアバター描画と共有取得する（二重取得しない、TI-E23-01）
+  const defs = basePath === '.'
+    ? await fetchPoseMap(fetchFn)
+    : await (async () => {
+      const res = await fetchFn(resolve(MOTION_DEFINITIONS_PATH), { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`motion definitions fetch ${res.status}`);
+      return res.json();
+    })();
   const entries = scoreEntriesFromDefinitions(defs);
   const failed = [];
   let scoreCount = 0;

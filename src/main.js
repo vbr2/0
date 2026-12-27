@@ -22,6 +22,8 @@ import { AreaFactory } from './engine/contracts.js';
 import { GameEngine } from './engine/game-engine.js';
 import { AreaManager } from './engine/area-manager.js';
 import { CameraController } from './engine/camera-controller.js';
+import { ChatUi } from './engine/chat-ui.js';
+import { LoadingOverlay } from './engine/loading-overlay.js';
 import { InputMidiManager } from './engine/input-midi-manager.js';
 import { PhysicsCore } from './engine/physics-core.js';
 
@@ -42,6 +44,9 @@ import { AgingController } from './time-machine/aging-controller.js';
 import { EncyclopediaManager } from './time-machine/encyclopedia-manager.js';
 
 import { ArtisanPresenter } from './modeling/artisan-presenter.js';
+import {
+  ApprovalFlow, makeThreeViewEvidence, assertAgentAction, AGENT_ROLES, APPROVAL_TYPES,
+} from './modeling/approval-flow.js';
 import { ModelGeneratorClient } from './modeling/model-generator-client.js';
 import { ModelValidationGate } from './modeling/model-validation-gate.js';
 import { CommandExecutor } from './modeling/craft/CommandExecutor.js';
@@ -152,6 +157,8 @@ export function createApplication(config = {}) {
   const modelingApp = new ModelingApp(eventBus, modelingManager);
   const modelGeneratorClient = new ModelGeneratorClient(eventBus, modelingManager);
   artisanPresenter.attachManager(modelingManager);
+  // 承認2区分・企画サンプル提示（TI-K04-01／TI-TM-I14）。登録簿の49クラスは変えない。
+  const approvalFlow = new ApprovalFlow(modelingManager, eventBus);
 
   // 6. Core engine subsystems
   const cameraController = new CameraController(eventBus);
@@ -214,6 +221,11 @@ export function createApplication(config = {}) {
     restoreAudio: () => spatialAudioEngine.restoreZone?.(),
     loadArea: (areaId) => areaLoader.loadArea(areaId),
   });
+
+  // 共通基盤5カテゴリの画面共通部（TI-E22-01）: チャットUI・ローディングは
+  // エンジン側クラスで一元定義し、画面は要素を注入して呼び出すだけにする。
+  const createChatUi = (elements) => new ChatUi(elements, eventBus);
+  const createLoadingOverlay = (elements) => new LoadingOverlay(elements, eventBus);
 
   const areaFactory = new AreaFactory();
   areaFactory.registerArea('skate', () => skateArea);
@@ -342,6 +354,8 @@ export function createApplication(config = {}) {
     musicBallAttraction,
     iceSurfaceMonitor,
     artisanPresenter,
+    approvalFlow, makeThreeViewEvidence, assertAgentAction,
+    agentRoles: AGENT_ROLES, approvalTypes: APPROVAL_TYPES,
     modelingManager,
     modelingApp,
     modelGeneratorClient,
@@ -364,6 +378,8 @@ export function createApplication(config = {}) {
     localRuntime,
     remotePipeline,
     entryExit,
+    createChatUi,
+    createLoadingOverlay,
   };
 }
 
@@ -388,9 +404,12 @@ if (typeof window !== 'undefined') {
   ]).catch(() => ({}));
   window.__AI_GAME__ = createApplication(config);
   // 定義・楽譜35件をMotionPlayer（男女）へ読み込む。完了前の意図は保留される。
-  window.__AI_GAME__.motionAssetsReady = loadMotionAssets(
+  const whenIdle = typeof requestIdleCallback === 'function'
+    ? new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }))
+    : Promise.resolve();
+  window.__AI_GAME__.motionAssetsReady = whenIdle.then(() => loadMotionAssets(
     [window.__AI_GAME__.motionPlayer, window.__AI_GAME__.motionPlayerFemale],
-  ).then((result) => {
+  )).then((result) => {
     window.__AI_GAME__.motionAssets = result;
     return result;
   }).catch((e) => {

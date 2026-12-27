@@ -13,6 +13,7 @@ export const AREA_PLACEMENTS = [
   { modelId: 'shop-interior', areaId: 'shop', position: null },
   { modelId: 'skate-road', areaId: 'skate', position: [0, 0, 0] },
   { modelId: 'sports-car', areaId: 'skate', position: [-18, 0, 25.5] },
+  { modelId: 'kaitaku-scenery', areaId: 'kaitaku', position: [0, 0, 0] },
 ];
 export function placementFor(modelId) {
   return AREA_PLACEMENTS.find((p) => p.modelId === modelId) || null;

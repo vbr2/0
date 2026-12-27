@@ -1,21 +1,20 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { buildHubScenery, buildKaitakuScenery, buildShopScenery } from './area-scenery.js';
+import { buildHubScenery } from './hub-scenery.js';
 import { SHIMANAMI_SEA_RECT } from './shimanami-model.js';
 import { TOPIC_ANCHORS } from '../areas/circulation-walker.js';
 import { loadAvatarBodies, applyAvatarPose } from './avatar-body-model.js';
 import { standardSkatePositions, resolveSkatePriority, RINK_EDGE_WAIT } from '../areas/skate-formation.js';
 import { ShopCameraFollow, shopCameraFov } from '../areas/shop-camera.js';
+import { computeFovForAspect } from '../engine/camera-controller.js';
 
 // 聴取位置は注視点からカメラ方向へこの割合の位置。俯瞰カメラ位置そのまま
 // では音源から約30m離れ、移動2mで音量・定位の変化が知覚できなかった。
 export const LISTENER_CAMERA_RATIO = 0.2;
 
 // 注視点とカメラ位置から聴取位置と向き（注視点方向）を求める純粋関数。
-/** カメラ画角自動拡大: 基準42度→上限88度（縦長）、概観68度はshop側。 */
+/** カメラ画角自動拡大: エンジン共通処理へ委譲（TI-E22-01）。基準42度→上限88度。 */
 export function computeHubFov(aspect) {
-    const a = Number(aspect) || 16 / 9;
-    const t = Math.min(1, Math.max(0, (16 / 9 - a) / (16 / 9 - 0.5)));
-    return Math.round((42 + (88 - 42) * t) * 10) / 10;
+    return computeFovForAspect(aspect, { mode: 'hub' });
 }
 export function computeAudioListenerPose(target, cameraPosition) {
     const position = {
@@ -90,10 +89,73 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     const shopCameraFollow = new ShopCameraFollow();
     let lastFormation = null;
     const hubScenery = buildHubScenery(THREE);
-    const kaitakuScenery = buildKaitakuScenery(THREE);
-    const shopScenery = buildShopScenery(THREE);
-    kaitakuScenery.group.visible = false;
-    shopScenery.group.visible = false;
+    // 開拓・店舗景観は入場時に遅延読み込みする（起動時はハブのみ、TI-E23-01）。
+    // 読み込み失敗（5秒タイムアウト・再試行1回）時は基本形状で動作を続ける。
+    let kaitakuScenery = null;
+    let shopScenery = null;
+    const sceneryLoad = {
+        kaitaku: { state: 'idle', attempts: 0 },
+        shop: { state: 'idle', attempts: 0 },
+    };
+    const sceneryFallbackGroups = {};
+    function basicSceneryFallback(areaId) {
+        const group = new THREE.Group();
+        group.name = `basic-model-fallback:${areaId}`;
+        const ground = new THREE.Mesh(
+            new THREE.BoxGeometry(30, 0.2, 30),
+            new THREE.MeshStandardMaterial({ color: areaId === 'shop' ? 0x8a6d4a : 0x4a7a4a }),
+        );
+        ground.position.y = -0.1;
+        const marker = new THREE.Mesh(
+            new THREE.BoxGeometry(2, 2, 2),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15 }),
+        );
+        marker.position.y = 1;
+        group.add(ground, marker);
+        group.userData.fallback = 'basic-model';
+        return { group, update: () => {}, getEraState: () => null, dispose: () => {} };
+    }
+    async function ensureAreaScenery(areaId) {
+        if (areaId !== 'kaitaku' && areaId !== 'shop') return { ok: true, state: 'hub' };
+        const slot = sceneryLoad[areaId];
+        if (slot.state === 'ready' || slot.state === 'fallback') return { ok: true, state: slot.state };
+        if (slot.promise) return slot.promise;
+        slot.state = 'loading';
+        const load = async () => {
+            const mod = areaId === 'kaitaku'
+                ? await import('./kaitaku-scenery.js')
+                : await import('./shop-scenery.js');
+            return areaId === 'kaitaku' ? mod.buildKaitakuScenery(THREE) : mod.buildShopScenery(THREE);
+        };
+        slot.promise = (async () => {
+            let lastError = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                slot.attempts += 1;
+                try {
+                    const built = await Promise.race([
+                        load(),
+                        new Promise((_, reject) => setTimeout(
+                            () => reject(new Error('SCENERY_LOAD_TIMEOUT')), 5000)),
+                    ]);
+                    if (areaId === 'kaitaku') kaitakuScenery = built; else shopScenery = built;
+                    built.group.visible = currentAreaId === areaId;
+                    scene.add(built.group);
+                    slot.state = 'ready';
+                    return { ok: true, state: 'ready', attempts: slot.attempts };
+                } catch (e) { lastError = e; }
+            }
+            const fallback = basicSceneryFallback(areaId);
+            sceneryFallbackGroups[areaId] = fallback;
+            if (areaId === 'kaitaku') kaitakuScenery = fallback; else shopScenery = fallback;
+            fallback.group.visible = currentAreaId === areaId;
+            scene.add(fallback.group);
+            slot.state = 'fallback';
+            slot.reason = lastError?.message || 'SCENERY_LOAD_FAILED';
+            if (onStatus) onStatus({ notice: '基本モデルで動作中', areaId, reason: slot.reason });
+            return { ok: false, state: 'fallback', notice: '基本モデルで動作中', reason: slot.reason };
+        })();
+        return slot.promise;
+    }
     let spinAngle = 0;
 
     // ステータス更新用タイマー
@@ -139,7 +201,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x16324f);
     scene.fog = new THREE.FogExp2(0x16324f, 0.006);
-    scene.add(hubScenery.group, kaitakuScenery.group, shopScenery.group);
+    scene.add(hubScenery.group);
 
     // ライティング (テクスチャ不使用・色と形のみ)
     const ambientLight = new THREE.HemisphereLight(0xffffff, 0xb0c4de, 0.7);
@@ -323,7 +385,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         trail.geo.attributes.color.needsUpdate = true;
     }
 
-    // 簡易アバター2体作成 (カプセル + 球の頭)
+    // 本体取得までの仮表示（全身単色カプセル。男性空色#87CEEB／女性桃色#F09199）。
+    // ブロック人形は作らない。リグ欠落時は標準ベース静的メッシュへ差し替わる
+    // （TI-S-U02、avatar-body-model.js の buildStaticAvatarBody）。
     function createAvatar(color) {
         const group = new THREE.Group();
         const bodyGeo = new THREE.CapsuleGeometry(0.4, 1.0, 4, 8);
@@ -331,28 +395,29 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         const body = new THREE.Mesh(bodyGeo, bodyMat);
         body.position.y = 0.9;
         group.add(body);
-
         const headGeo = new THREE.SphereGeometry(0.3, 16, 16);
-        const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.5 });
-        const head = new THREE.Mesh(headGeo, headMat);
+        const head = new THREE.Mesh(headGeo, bodyMat); // 全身単色（眼球色・髪は戻さない）
         head.position.y = 1.7;
         group.add(head);
-
         scene.add(group);
         return group;
     }
 
     avatars = [
-        { mesh: createAvatar(0xff4500), phaseOffset: 0.0, variant: 'male' },     // 男性（立役）
-        { mesh: createAvatar(0x1e90ff), phaseOffset: 0.22, variant: 'female' }   // 女性（女形）
+        { mesh: createAvatar(0x87ceeb), phaseOffset: 0.0, variant: 'male' },
+        { mesh: createAvatar(0xf09199), phaseOffset: 0.22, variant: 'female' }
     ];
     // アバター本体（Human Base Meshes男女・腱駆動、本登録済み）を取得できたら
-    // 簡易アバター（カプセル＋球）から差し替える。取得失敗時は簡易表示を維持。
+    // 仮表示から差し替える。リグ欠落時は静的メッシュ、取得失敗時は仮表示を維持。
     let avatarPoses = {};
     let avatarBodyLoaded = false;
-    loadAvatarBodies(THREE).then((loaded) => {
+    let avatarFallback = { male: null, female: null };
+    (typeof requestIdleCallback === 'function'
+        ? new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }))
+        : Promise.resolve()).then(() => loadAvatarBodies(THREE)).then((loaded) => {
         if (!loaded) return;
         avatarPoses = loaded.poses || {};
+        avatarFallback = loaded.fallback || avatarFallback;
         for (const avatar of avatars) {
             const body = loaded[avatar.variant];
             if (!body) continue;
@@ -654,8 +719,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
 
         hubScenery.update({ treeLit: performance.connected, treeCcFactor: performance.active ? performance.lightFactor : 1, eraProjection: sceneryState.eraProjection, vehicle: sceneryState.vehicle, treeAging: sceneryState.treeAging, curlingStones, showLighting: showState.lighting }, dt, elapsedTime);
         if (showState.lighting) showState = { ...showState, lighting: null };
-        if (currentAreaId === 'kaitaku') kaitakuScenery.update(sceneryState, dt, elapsedTime);
-        if (currentAreaId === 'shop') shopScenery.update(sceneryState, dt, elapsedTime);
+        if (currentAreaId === 'kaitaku' && kaitakuScenery) kaitakuScenery.update(sceneryState, dt, elapsedTime);
+        if (currentAreaId === 'shop' && shopScenery) shopScenery.update(sceneryState, dt, elapsedTime);
         renderer.render(scene, camera);
 
         // ステータス・FPS計算 (約0.5秒ごと)
@@ -763,7 +828,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
             tree: hubScenery.getTreeState(),
-            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText, provisional: provisionalInfo,
+            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, avatarFallback, iceMonitorText, provisional: provisionalInfo,
             formation: lastFormation ? {
                 lateralSeparationM: lastFormation.lateralSeparationM,
                 distanceM: lastFormation.distanceM,
@@ -777,7 +842,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             cameraFov: camera.fov,
             shopCamera: shopCameraFollow.getState(),
             iceFacilities: hubScenery.getIceFacilitiesState ? hubScenery.getIceFacilitiesState() : null,
-            kaitakuEra: kaitakuScenery.getEraState ? kaitakuScenery.getEraState() : null,
+            kaitakuEra: kaitakuScenery?.getEraState ? kaitakuScenery.getEraState() : null,
+            sceneryLoad: { kaitaku: sceneryLoad.kaitaku.state, shop: sceneryLoad.shop.state },
         };
     }
 
@@ -799,8 +865,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         const isSkate = areaId === 'skate';
         hubOnlyMeshes.forEach((m) => { m.visible = isSkate; });
         hubScenery.group.visible = isSkate;
-        kaitakuScenery.group.visible = areaId === 'kaitaku';
-        shopScenery.group.visible = areaId === 'shop';
+        if (kaitakuScenery) kaitakuScenery.group.visible = areaId === 'kaitaku';
+        if (shopScenery) shopScenery.group.visible = areaId === 'shop';
+        if (areaId === 'kaitaku' || areaId === 'shop') ensureAreaScenery(areaId);
         groundMesh.visible = !isSkate;
         groundPieces.forEach((m) => { m.visible = isSkate; });
         groundMat.color.setHex(areaId === 'shop' ? 0x4a3b2a : 0x2c4a63);
@@ -909,6 +976,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         setIceMonitorText,
         setArea,
         setSceneryState,
+        ensureAreaScenery,
         setShopMode,
         setEraState,
         start,

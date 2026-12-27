@@ -8,7 +8,8 @@
     "shop-building": "shop",
     "shop-interior": "shop",
     "skate-road": "skate",
-    "sports-car": "skate"
+    "sports-car": "skate",
+    "kaitaku-scenery": "kaitaku"
   },
   "bridgeSet": {
     "models": [

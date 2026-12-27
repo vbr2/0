@@ -934,6 +934,118 @@
         "createMediaPipeRuntime",
         "startCameraCapture"
       ]
+    },
+    {
+      "moduleId": "engine-chat-ui",
+      "name": "ChatUi",
+      "path": "src/engine/chat-ui.js",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 26,
+      "dependsOn": [],
+      "exports": [
+        "ChatUi"
+      ]
+    },
+    {
+      "moduleId": "engine-loading-overlay",
+      "name": "LoadingOverlay",
+      "path": "src/engine/loading-overlay.js",
+      "areaId": "engine",
+      "type": "engine",
+      "loadOrder": 27,
+      "dependsOn": [],
+      "exports": [
+        "LoadingOverlay"
+      ]
+    },
+    {
+      "moduleId": "render-shop-shared-parts",
+      "name": "shop-shared-parts",
+      "path": "src/render/shop-shared-parts.js",
+      "areaId": "shop",
+      "type": "area",
+      "loadOrder": 125,
+      "dependsOn": [],
+      "exports": [
+        "SHOP_SHARED_PARTS",
+        "resolveSharedParts"
+      ]
+    },
+    {
+      "moduleId": "modeling-approval-flow",
+      "name": "ApprovalFlow",
+      "path": "src/modeling/approval-flow.js",
+      "areaId": "modeling",
+      "type": "module",
+      "loadOrder": 222,
+      "dependsOn": [],
+      "exports": [
+        "ApprovalFlow",
+        "makeThreeViewEvidence",
+        "assertAgentAction"
+      ]
+    },
+    {
+      "moduleId": "avatar-pose-map-cache",
+      "name": "PoseMapCache",
+      "path": "src/avatar/pose-map-cache.js",
+      "areaId": "engine",
+      "type": "module",
+      "loadOrder": 223,
+      "dependsOn": [],
+      "exports": [
+        "fetchPoseMap"
+      ]
+    },
+    {
+      "moduleId": "render-hub-scenery",
+      "name": "HubScenery",
+      "path": "src/render/hub-scenery.js",
+      "areaId": "skate",
+      "type": "module",
+      "loadOrder": 224,
+      "dependsOn": [],
+      "exports": [
+        "buildHubScenery"
+      ]
+    },
+    {
+      "moduleId": "render-kaitaku-scenery",
+      "name": "KaitakuScenery",
+      "path": "src/render/kaitaku-scenery.js",
+      "areaId": "kaitaku",
+      "type": "module",
+      "loadOrder": 225,
+      "dependsOn": [],
+      "exports": [
+        "buildKaitakuScenery"
+      ]
+    },
+    {
+      "moduleId": "render-shop-scenery",
+      "name": "ShopScenery",
+      "path": "src/render/shop-scenery.js",
+      "areaId": "shop",
+      "type": "module",
+      "loadOrder": 226,
+      "dependsOn": [],
+      "exports": [
+        "buildShopScenery"
+      ]
+    },
+    {
+      "moduleId": "render-kaitaku-scenery-model",
+      "name": "KaitakuSceneryModel",
+      "path": "src/render/kaitaku-scenery-model.js",
+      "areaId": "kaitaku",
+      "type": "module",
+      "loadOrder": 227,
+      "dependsOn": [],
+      "exports": [
+        "buildKaitakuSceneryModel",
+        "KAITAKU_SCENERY_SPEC"
+      ]
     }
   ]
 }

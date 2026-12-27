@@ -175,7 +175,7 @@ export class ModelingManager {
 
   // 仮出現: 所定位置に出現させ、承認待ちの間は仮出現状態で表示し続ける。
   // 通常配置として扱わない。対象オブジェクト連動（ライトアップ）を返す。
-  async provisionalAppear(model, { locationRef = 'skate', targetObjectId = null, channel = 'chat', author } = {}) {
+  async provisionalAppear(model, { locationRef = 'skate', targetObjectId = null, channel = 'chat', author, approvalType = 'player' } = {}) {
     const localModelId = model?.localModelId || model?.modelId || `player-${Date.now()}`;
     const provenance = this.provenanceOf(model, { author });
     const record = {
@@ -185,6 +185,8 @@ export class ModelingManager {
       specJson: model?.specJson || model,
       ...provenance,
       approvalState: 'provisional',
+      approvalType,
+      published: false,
       approvalChannel: channel,
       receivedFromPeer: Boolean(model?.receivedFromPeer),
       locationRef, targetObjectId,
@@ -203,10 +205,20 @@ export class ModelingManager {
 
   // プレイヤー承認（氷面/チャットどちらでも同一レコード、二重操作防止）
   async decidePlayerApproval(localModelId, decision, channel = 'chat') {
+    return this.decideApproval(localModelId, decision, channel, 'player');
+  }
+
+  // 承認2区分の決定（TI-TM-I14）。期待区分と保存区分が違う決定は拒否し、
+  // 公式サンプル承認（official-sample）の承認でのみ登録・公開する。
+  async decideApproval(localModelId, decision, channel = 'chat', expectedType = 'player') {
     const record = this._provisional.get(localModelId)
       || (await this.cacheStore.listRecords('player_models'))
         .find((r) => r.localModelId === localModelId);
     if (!record) return { ok: false, reason: `MODEL_NOT_FOUND:${localModelId}` };
+    const actualType = record.approvalType || 'player';
+    if (expectedType && expectedType !== actualType) {
+      return { ok: false, reason: `APPROVAL_TYPE_MISMATCH:${expectedType}!=${actualType}` };
+    }
     if (record.approvalState === 'approved' || record.approvalState === 'rejected') {
       return {
         ok: false, duplicate: true,
@@ -214,18 +226,24 @@ export class ModelingManager {
         record: structuredClone(record),
       };
     }
+    const approved = decision === 'approve';
     const next = {
       ...record,
-      approvalState: decision === 'approve' ? 'approved' : 'rejected',
-      approvalChannel: channel === 'ice_monitor' ? 'ice_monitor' : 'chat',
+      approvalState: approved ? 'approved' : 'rejected',
+      approvalType: actualType,
+      // 公式サンプル承認の承認後にのみ登録・公開する。プレイヤー承認は配置確定のみ。
+      published: approved && actualType === 'official-sample',
+      approvalChannel: channel,
       provisional: false,
-      normalPlacement: decision === 'approve',
+      normalPlacement: approved,
       decidedAt: new Date().toISOString(),
     };
     this._provisional.set(localModelId, next);
     await this.cacheStore.putRecord('player_models', next);
     this._eventBus?.publish({
-      type: decision === 'approve' ? 'modeling.player-approved' : 'modeling.player-rejected',
+      type: actualType === 'official-sample'
+        ? (decision === 'approve' ? 'modeling.official-approved' : 'modeling.official-rejected')
+        : (decision === 'approve' ? 'modeling.player-approved' : 'modeling.player-rejected'),
       sourceId: 'modeling.ModelingManager',
       localModelId, channel: next.approvalChannel,
       message: decision === 'approve'
@@ -251,6 +269,7 @@ export class ModelingManager {
       currentUsage = { objects: 0, triangles: 0 },
       reference = null, author = 'player', locationRef = 'skate',
       targetObjectId = null, channel = 'chat', projectId = null,
+      approvalType = 'player',
     } = options;
     const level = normalizeLod(lod);
     const engineName = ENGINE_NAME_BY_KIND[spec.engine]
@@ -365,7 +384,7 @@ export class ModelingManager {
       ownerId: locationRef, specHash: specHashOf(spec), specJson: structuredClone(spec),
       callMode, craftType: craft,
       designDocRefs: designDocs.map((d) => `${pid}:${d.docType}`),
-      approvalType: 'player', approvalState: 'provisional',
+      approvalType, approvalState: 'provisional',
       createdDate: provenance.createdDate, removedDate: provenance.removedDate,
       provenance, updatedAt: new Date().toISOString(),
     });
@@ -387,7 +406,7 @@ export class ModelingManager {
       bestSpecHash: specHashOf(spec), receiveValidation: null,
     });
     const provisional = await this.provisionalAppear(record, {
-      locationRef, targetObjectId, channel, author,
+      locationRef, targetObjectId, channel, author, approvalType,
     });
     job.status = 'completed';
     job.approvalState = 'provisional';

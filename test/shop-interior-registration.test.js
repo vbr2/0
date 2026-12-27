@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { resolveSharedParts } from '../src/render/shop-shared-parts.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generatePartList } from '../src/modeling/core/PartListGenerator.js';
@@ -15,7 +16,9 @@ import {
 import { ACOUSTIC_ZONE_IDS, judgeAcousticZone } from '../src/audio/acoustic-zones.js';
 import * as THREE from '../src/vendor/three/three.module.min.js';
 
-const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+const readJson = (rel) => { const data = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+  // TI-S-I15: 共有部品参照（shop-shared-parts）を解決する
+  return Array.isArray(data.parts) ? { ...data, parts: resolveSharedParts(data.parts) } : data; };
 
 test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const def = readJson('../src/assets/models/shop-interior.json');
@@ -31,7 +34,7 @@ test('店舗内部承認登録: 定義JSON・manifest・承認情報・エリア
   assert.equal(def.approval.approver, 'Bacon');
   assert.equal(def.approval.score, 4.0);
   const manifest = readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(manifest.version, '15'); // 2026-12-27 男性顎の微小辺重み是正承認登録で13→14
+  assert.equal(manifest.version, '16'); // 2026-12-27 TI-K03-01開拓景観パイプライン登録で15→16
   const entry = manifest.models.find((m) => m.modelId === 'shop-interior');
   assert.equal(entry.triangles, 15692);
   assert.equal(entry.createdYear, 1900);
@@ -52,12 +55,12 @@ test('店舗内部承認登録: 生成実測（30部品種・900インスタン�
   assert.ok(Math.abs(gen.bbox.max[1] - 5.85) < 1e-9);
   assert.ok(Math.abs(gen.bbox.min[2] - -18.91) < 1e-9);
   const ids = gen.parts.map((p) => p.id);
-  for (const id of ['stage-turntable', 'shoji-panels', 'shoji-frames', 'workbench',
+  for (const id of ['stage-turntable', 'interior-shoji-panels', 'shoji-frames', 'workbench',
     'cutting-table', 'tokonoma', 'balcony-floor', 'stairs-doma', 'stairs-rear']) {
     assert.ok(ids.includes(id), id);
   }
   assert.ok(!ids.includes('corridor-doors')); // 茶色扉は全削除済み
-  const shoji = SHOP_INTERIOR_SPEC.parts.find((p) => p.id === 'shoji-panels');
+  const shoji = SHOP_INTERIOR_SPEC.parts.find((p) => p.id === 'interior-shoji-panels');
   const frames = SHOP_INTERIOR_SPEC.parts.find((p) => p.id === 'shoji-frames');
   assert.equal(shoji.params.instances.length, 21);
   assert.equal(frames.params.instances.length, 242);

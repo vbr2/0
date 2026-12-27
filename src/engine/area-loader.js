@@ -110,28 +110,80 @@ export class AreaLoader {
       const peer = await this._peerFetch(areaId, version).catch(() => null);
       if (peer?.ok && String(peer.version) === version) source = 'peer';
     }
-    this._progress(areaId, 0, modules.length);
-    const loadedModules = [];
-    for (let i = 0; i < modules.length; i++) {
-      const path = modules[i];
-      try {
-        await this._import(basePath + path);
-        loadedModules.push(path);
-      } catch (e) {
-        // 通信失敗時はキャッシュ継続（版が古くても表示を壊さない）
-        if (cached) {
-          this._progress(areaId, modules.length, modules.length);
-          return { ok: true, areaId, version: cached.version, source: 'cache', modules: cached.modules || [], degraded: true, error: String(e?.message || e) };
-        }
-        this._progress(areaId, modules.length, modules.length);
-        return { ok: false, reason: 'FETCH_FAILED', areaId, error: String(e?.message || e) };
+    // 店舗は先行7件で初期描画を可能にし、遅延13件は表示後に非同期反映する
+    // （TI-E23-01／TI-S-I14）。各モジュールは5秒タイムアウト＋再試行1回。
+    const eager = areaId === 'shop' ? SHOP_MODULE_ALLOCATION.eager : modules;
+    const lazy = areaId === 'shop' ? SHOP_MODULE_ALLOCATION.lazy : [];
+    const importWithTimeout = async (path) => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await Promise.race([
+            this._import(basePath + path),
+            new Promise((_, reject) => setTimeout(
+              () => reject(new Error(`MODULE_LOAD_TIMEOUT:${path}`)), 5000)),
+          ]);
+          return path;
+        } catch (e) { lastError = e; }
       }
-      this._progress(areaId, i + 1, modules.length);
+      throw lastError;
+    };
+    this._progress(areaId, 0, modules.length);
+    let done = 0;
+    const loadBatch = async (paths) => {
+      const results = await Promise.allSettled(paths.map(async (path) => {
+        const loaded = await importWithTimeout(path);
+        done += 1;
+        this._progress(areaId, done, modules.length);
+        return loaded;
+      }));
+      const failed = results.filter((r) => r.status === 'rejected');
+      if (failed.length) throw failed[0].reason;
+      return results.map((r) => r.value);
+    };
+    let eagerLoaded;
+    try {
+      eagerLoaded = await loadBatch(eager);
+    } catch (e) {
+      // 通信失敗時はキャッシュ継続（版が古くても表示を壊さない）
+      if (cached) {
+        this._progress(areaId, modules.length, modules.length);
+        return { ok: true, areaId, version: cached.version, source: 'cache', modules: cached.modules || [], degraded: true, error: String(e?.message || e) };
+      }
+      this._progress(areaId, modules.length, modules.length);
+      return {
+        ok: false, reason: 'FETCH_FAILED', areaId, fallback: true,
+        notice: '基本モデルで動作中（エリア取得に失敗したため基本形状で表示します）',
+        error: String(e?.message || e),
+      };
     }
-    const record = { version, published: entry?.published ?? true, source, modules: loadedModules, loadedAt: Date.now() };
+    const record = {
+      version, published: entry?.published ?? true, source,
+      modules: eagerLoaded, eager: eagerLoaded, lazy: [], loadedAt: Date.now(),
+    };
     this._loaded.set(areaId, record);
     await this._store?.set('area_cache', `area:${areaId}`, record).catch(() => {});
-    return { ok: true, areaId, version, source, modules: loadedModules, reused: false };
+    // 遅延分は表示を止めずに非同期で反映する
+    const lazyPromise = (async () => {
+      if (!lazy.length) return [];
+      try {
+        const lazyLoaded = await loadBatch(lazy);
+        record.lazy = lazyLoaded;
+        record.modules = [...eagerLoaded, ...lazyLoaded];
+        await this._store?.set('area_cache', `area:${areaId}`, record).catch(() => {});
+        return lazyLoaded;
+      } catch (e) {
+        record.lazyError = String(e?.message || e);
+        return [];
+      }
+    })();
+    if (!lazy.length) {
+      await this._store?.set('area_cache', `area:${areaId}`, record).catch(() => {});
+    }
+    return {
+      ok: true, areaId, version, source, modules: eagerLoaded,
+      eager: eagerLoaded, lazyCount: lazy.length, lazyPromise, reused: false,
+    };
   }
 
   /** 前エリア破棄（入場時の取得と対）。保持キャッシュは残す。 */

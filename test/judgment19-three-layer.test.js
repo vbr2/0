@@ -20,7 +20,7 @@ test('モデル層JSONは配置を持たず、配置はエリア層placements.js
 test('所有分担: 各モデルは単一所有エリアを持ち二重保存がない',()=>{
   const own=readJson('../src/assets/areas/ownership.json');
   const man=readJson('../src/assets/manifests/models-manifest.json');
-  assert.equal(man.version,'15');
+  assert.equal(man.version,'16'); // TI-K03-01登録で15→16
   for(const p of AREA_PLACEMENTS){
     assert.equal(own.owners[p.modelId],p.areaId,p.modelId);
     const entry=man.models.find(m=>m.modelId===p.modelId);

@@ -237,6 +237,7 @@ export class ThreeAdapter {
         // 橋／浅瀬拡張（2026-12-24）：単位形状＋compose。単位円柱・単位球のスケールは半径そのもの
         let geo;
         if (part.geometry === 'box-instances') geo = new T.BoxGeometry(1, 1, 1);
+        else if (part.geometry === 'plane-instances') geo = new T.PlaneGeometry(1, 1);
         else if (part.geometry === 'cylinder-instances') geo = new T.CylinderGeometry(1, 1, 1, part.params?.segments || 10);
         else if (part.geometry === 'ellipsoid-instances') geo = new T.SphereGeometry(1, part.params?.ballSegments?.[0] || 24, part.params?.ballSegments?.[1] || 16);
         else if (part.geometry === 'frustum-instances') geo = new T.CylinderGeometry(list[0].topRatio ?? 0.65, 1, 1, part.params?.segments || 24);

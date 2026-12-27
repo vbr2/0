@@ -31,6 +31,8 @@ test('S5-01 取得分離: 店舗先行7遅延13・ハブ必須・入場時動的
   const loader = new AreaLoader({ store, importImpl: async (p) => { imported.push(p); return {}; } });
   const first = await loader.loadArea('shop', { registry });
   assert.equal(first.ok, true); assert.equal(first.reused, false);
+  assert.equal(first.eager.length, 7); // 先行7件で入場可能（TI-S-I14）
+  await first.lazyPromise; // 遅延13件は表示後に非同期反映
   assert.ok(imported.length >= 20);
   const second = await loader.loadArea('shop', { registry });
   assert.equal(second.source, 'cache'); assert.equal(second.reused, true);
@@ -38,6 +40,7 @@ test('S5-01 取得分離: 店舗先行7遅延13・ハブ必須・入場時動的
   const v3 = { areas: registry.areas.map((a) => a.id === 'shop' ? { ...a, version: '3' } : a) };
   const third = await loader.loadArea('shop', { registry: v3 });
   assert.equal(third.reused, false); assert.equal(third.version, '3');
+  await third.lazyPromise;
   // 未公開は取得せず停止（通信失敗と区別）
   const unpublished = await loader.loadArea('kaitaku', { registry });
   assert.equal(unpublished.ok, false); assert.equal(unpublished.reason, 'not_published');

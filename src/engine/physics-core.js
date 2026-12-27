@@ -54,11 +54,21 @@ export class PhysicsCore {
     return fallback;
   }
 
-  async initialize() {
+  async initialize(options = {}) {
     if (this._status === 'ready' || this._status === 'fallback') {
       return this._status;
     }
+    if (this._initPromise) return this._initPromise;
+    this._initPromise = this._initializeNow(options);
+    return this._initPromise;
+  }
 
+  async _initializeNow(options = {}) {
+    // Rapier同梱モジュールは大きいため、ブラウザでは初期表示後の
+    // アイドル時に読み込む（TI-E23-01）。即時指定・非ブラウザでは即時。
+    if (!options.immediate && typeof requestIdleCallback === 'function') {
+      await new Promise((resolve) => requestIdleCallback(resolve, { timeout: 10000 }));
+    }
     this._status = 'initializing';
 
     try {

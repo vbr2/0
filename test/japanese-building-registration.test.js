@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { resolveSharedParts } from '../src/render/shop-shared-parts.js';
 import { placementFor } from '../src/modeling/area-placements.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,9 @@ import { judgeEntrance, ENTRANCES } from '../src/areas/area-navigation.js';
 import { VisibilityEvaluator } from '../src/models/visibility-evaluator.js';
 import * as THREE from '../src/vendor/three/three.module.min.js';
 
-const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+const readJson = (rel) => { const data = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+  // TI-S-I15: 共有部品参照（shop-shared-parts）を解決する
+  return Array.isArray(data.parts) ? { ...data, parts: resolveSharedParts(data.parts) } : data; };
 
 test('日本建築承認登録: 定義JSON・manifest・承認情報・エリア公開', () => {
   const def = readJson('../src/assets/models/shop-building.json');

@@ -5,14 +5,16 @@
 // 階間はアバター床高さで補間し、時定数0.35秒の指数平滑・最大速度1.80m/sで追随する。
 // 縦長時はFOVを上限88°まで自動拡大し、画面サイズ未確定時は概観ズーム68°。
 // チャットの表示／非表示切替で表示範囲は変えない。
+// 画角自動拡大の計算はエンジン共通処理（CameraController）へ委譲する（TI-E22-01）。
+import { CAMERA_FOV, computeFovForAspect } from '../engine/camera-controller.js';
 
 export const SHOP_CAMERA = Object.freeze({
   floor1: Object.freeze({ position: Object.freeze({ x: 0, y: 1.75, z: 4.10 }), lookAt: Object.freeze({ x: 0, y: 0.95, z: -2.50 }) }),
   floor2: Object.freeze({ position: Object.freeze({ x: 0, y: 4.85, z: -0.60 }), lookAt: Object.freeze({ x: 0, y: 3.95, z: -6.75 }) }),
-  baseFovDeg: 42,
-  maxFovDeg: 88,
-  overviewFovDeg: 68,
-  baseAspect: 4 / 3,
+  baseFovDeg: CAMERA_FOV.baseDeg,
+  maxFovDeg: CAMERA_FOV.maxDeg,
+  overviewFovDeg: CAMERA_FOV.overviewDeg,
+  baseAspect: CAMERA_FOV.baseAspect,
   timeConstantSec: 0.35,
   maxSpeedMps: 1.80,
   floor2Y: 3.35,
@@ -31,14 +33,10 @@ export function shopCameraTarget(avatarY = 0) {
   };
 }
 
-// 縦長時のFOV自動拡大。基準アスペクト4/3で42°、細くなるほど上限88°まで。
+// 縦長時のFOV自動拡大。計算はエンジン共通処理へ委譲する（TI-E22-01）。
+// 基準アスペクト4/3で42°、細くなるほど上限88°、サイズ未確定時は概観68°。
 export function shopCameraFov(aspect) {
-  if (!aspect || !Number.isFinite(aspect) || aspect <= 0) return SHOP_CAMERA.overviewFovDeg;
-  if (aspect >= SHOP_CAMERA.baseAspect) return SHOP_CAMERA.baseFovDeg;
-  // 水平画角を保つ換算: tan(v/2) = tan(42/2) * (4/3) / aspect、上限88°
-  const tanHalf = Math.tan((SHOP_CAMERA.baseFovDeg * Math.PI / 180) / 2) * SHOP_CAMERA.baseAspect / aspect;
-  const fov = 2 * Math.atan(tanHalf) * 180 / Math.PI;
-  return Math.min(SHOP_CAMERA.maxFovDeg, fov);
+  return computeFovForAspect(aspect, { mode: 'shop' });
 }
 
 export class ShopCameraFollow {
