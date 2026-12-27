@@ -69,6 +69,8 @@ import { ChronicleTimeline, EraInterlock, Possessions, SCULPTING_STATUS } from '
 import { AreaLoader } from './engine/area-loader.js';
 import { P2pGroup } from './net/p2p-group.js';
 import { LocalRuntimeManager } from './net/local-runtime.js';
+import { LocalAssetLoader } from './net/local-asset-loader.js';
+import { createMediaPipeRuntime } from './net/mediapipe-runtime.js';
 import { RemotePipeline } from './net/remote-pipeline.js';
 import { EntryExitSequencer } from './areas/entry-exit.js';
 import { REMOTE_CODE_PUBLIC_KEYS } from './remote/public-keys.js';
@@ -83,10 +85,24 @@ export function createApplication(config = {}) {
   const issueTabReporter = new IssueTabReporter(eventBus);
   const analyticsReporter = new AnalyticsReporter(eventBus, issueTabReporter.getSessionToken(), '1');
   const indexedDbStore = new IndexedDbStore();
-  const intentClassifier = createIntentClassifier();
+  // wllama／MediaPipe／TF.js排他ロード管理は1つを共有する（同時ロード禁止）
+  const localRuntime = new LocalRuntimeManager();
+  const assetLoader = new LocalAssetLoader();
+  localRuntime.setLoader('mediapipe', () => createMediaPipeRuntime({ assetLoader }));
+  const intentClassifier = createIntentClassifier({
+    acquireTfjs: async () => {
+      if (localRuntime.isActive('wllama') || localRuntime.isActive('mediapipe')) return false;
+      const act = await localRuntime.activate('tfjs');
+      return act.ok;
+    },
+  });
+  localRuntime.setLoader('tfjs', () => intentClassifier.ensureLoaded(),
+    () => intentClassifier.dispose());
   const llmChatService = new LlmChatService(issueTabReporter, eventBus, globalThis.fetch, {
     store: indexedDbStore,
     intentClassifier,
+    localRuntime,
+    assetLoader,
     settings: config.llm?.api
       ? { endpoint: config.llm.api.endpoint, defaultModel: config.llm.api.defaultModel }
       : undefined,
@@ -180,7 +196,6 @@ export function createApplication(config = {}) {
   // 段階5「基盤の仕上げ」: 登録クラス49件は不変、基盤モジュールとして合成
   const areaLoader = new AreaLoader({ store: indexedDbStore });
   const p2pGroup = new P2pGroup({ selfId: p2pSyncManager.getState().deviceId, year: timeMachineService.getCurrentYear() });
-  const localRuntime = new LocalRuntimeManager();
   const remotePipeline = new RemotePipeline({
     store: indexedDbStore,
     endpoint: config.remoteCode?.endpoint || '',

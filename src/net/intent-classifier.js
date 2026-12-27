@@ -138,6 +138,9 @@ function extractFeatures(text) {
 
 export function createIntentClassifier(options = {}) {
   const loader = options.loader || (() => import('../vendor/tfjs/tf.fesm.min.js'));
+  // 排他ロード: wllama／MediaPipe有効時はTF.jsをロードせず規則分類で継続する。
+  // acquireTfjs は排他管理経由でTF.jsを有効化し、成否を返す。
+  const acquireTfjs = options.acquireTfjs || null;
   let tfInstance = null;
   let model = null;
   let isLoaded = false;
@@ -214,8 +217,15 @@ export function createIntentClassifier(options = {}) {
     isTfjsLoaded() {
       return isLoaded;
     },
+    async ensureLoaded() {
+      await ensureModel();
+      return { dispose: () => { if (model) { try { model.dispose(); } catch (e) {} model = null; } isLoaded = false; initPromise = null; tfInstance = null; } };
+    },
     async classify(text) {
       try {
+        if (acquireTfjs && !(await acquireTfjs())) {
+          return classifyIntentByRules(text);
+        }
         const m = await ensureModel();
         if (!m || !tfInstance) {
           return classifyIntentByRules(text);

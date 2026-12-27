@@ -11,7 +11,8 @@
   },
   "local": {
     "runtime": "wllama",
-    "modelId": "SmolLM2-135M-Instruct",
-    "distributionNote": "wllama 4.1.0本体（WASM約9.7MB）は第2段階では未同梱（段階分け）。ローカル方式は選択時にLLMなしへフォールバックする。モデル配布元・OPFSキャッシュは同梱段階で確定する"
+    "runtimeVersion": "4.1.0",
+    "modelId": "qwen2.5-0.5b-instruct-q4_k_m",
+    "distributionNote": "wllama 4.1.0本体はsrc/vendor/wllama/へ同梱（遅延ロード・単一スレッド）。モデルはQwen公式配布を同意後に初回取得し、サイズ・SHA-256検証のうえOPFSへキャッシュ（保持1モデル・上限600MiB）。実行時の外部接続はモデル初回取得のみ。資産詳細はsrc/config/local-runtime-assets.json"
   }
 }

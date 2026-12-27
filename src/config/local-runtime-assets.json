@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "note": "wllama/MediaPipe同梱資産。bytes/sha256は展開後（原本）の実測値、storedBytes/storedSha256は配置ファイルの実測値。更新は版固定の差し替え＋再検証を伴う明示作業とする。",
+  "assets": [
+    {
+      "id": "wllama-js",
+      "path": "src/vendor/wllama/index.js",
+      "encoding": "utf8",
+      "storedBytes": 195297,
+      "storedSha256": "14fc72b9670dbf053ad1aad300ac401559f2529ccad437cfd80abdfa5e748d78",
+      "bytes": 195370,
+      "sha256": "39fe66c525981b00933f01f2d974cca051fd408cac27cf00720f8daf0421ac39",
+      "source": "npm:@wllama/wllama@4.1.0/esm/index.js",
+      "license": "MIT",
+      "modification": "compat CDN既定URLを除去（実行時外部接続防止）。setCompat(null)で互換ビルド不使用"
+    },
+    {
+      "id": "wllama-wasm",
+      "path": "src/vendor/wllama/wllama.wasm.gz.b64",
+      "encoding": "gzip+base64",
+      "storedBytes": 3991169,
+      "storedSha256": "7eb80136d2a5c13b5135f11a63d6fa9c0c207c9abb32fc59ecbb0497ecb57680",
+      "bytes": 10126184,
+      "sha256": "4479bbad00e1d88b434c846313ceac3e47b4fb96107e691546e78ea3d99f62f5",
+      "source": "npm:@wllama/wllama@4.1.0/esm/wasm/wllama.wasm",
+      "license": "MIT"
+    },
+    {
+      "id": "mediapipe-js",
+      "path": "src/vendor/mediapipe/vision_bundle.mjs",
+      "encoding": "utf8",
+      "storedBytes": 168200,
+      "storedSha256": "aa44df3ca93205a52d16d03c0be7b4d1fee4d816c95339cac429264c1b33ab7f",
+      "bytes": 168229,
+      "sha256": "841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e",
+      "source": "npm:@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs",
+      "license": "Apache-2.0",
+      "modification": "性能メトリクス送信(odml.pa.googleapis.com)のflushを無効化し、CDN既定パス(gstatic)を除去（実行時外部接続防止）"
+    },
+    {
+      "id": "mediapipe-wasm-loader",
+      "path": "src/vendor/mediapipe/wasm/vision_wasm_internal.js",
+      "encoding": "utf8",
+      "storedBytes": 345233,
+      "storedSha256": "67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4",
+      "bytes": 345233,
+      "sha256": "67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4",
+      "source": "npm:@mediapipe/tasks-vision@1.5.0/wasm/vision_wasm_internal.js",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "mediapipe-wasm",
+      "path": "src/vendor/mediapipe/wasm/vision_wasm_internal.wasm.gz.b64",
+      "encoding": "gzip+base64",
+      "storedBytes": 5115809,
+      "storedSha256": "bf37fc0861f8b7314132f6d7fc06473bdf6855574b16523dda24a8f4fe8cd050",
+      "bytes": 13793926,
+      "sha256": "19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122",
+      "source": "npm:@mediapipe/tasks-vision@1.5.0/wasm/vision_wasm_internal.wasm",
+      "license": "Apache-2.0",
+      "parts": [
+        {
+          "path": "src/vendor/mediapipe/wasm/vision_wasm_internal.wasm.gz.b64.part1",
+          "bytes": 4000000,
+          "sha256": "de6fe25ae16887d80ffba2eef03a98d5ed4c7596328e80550a84d021f980bf53"
+        },
+        {
+          "path": "src/vendor/mediapipe/wasm/vision_wasm_internal.wasm.gz.b64.part2",
+          "bytes": 1115809,
+          "sha256": "54354fefcc2084d823b0c0f63d9ec2d569c8c3b574951280e7ae4abf91f6865e"
+        }
+      ]
+    },
+    {
+      "id": "holistic-model",
+      "path": "src/vendor/mediapipe/models/holistic_landmarker.task.gz.b64",
+      "encoding": "gzip+base64",
+      "storedBytes": 14348173,
+      "storedSha256": "e08b6f0fd9e0e6426c0158400868757fef5018311ed7a7ce291bb9be6f730cbe",
+      "bytes": 13683609,
+      "sha256": "e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8",
+      "source": "https://huggingface.co/litert-community/MediaPipe-HolisticLandmarker/resolve/main/holistic_landmarker.task（公式ドキュメントのモデル配布リンク先）",
+      "license": "Apache-2.0",
+      "parts": [
+        {
+          "path": "src/vendor/mediapipe/models/holistic_landmarker.task.gz.b64.part1",
+          "bytes": 4000000,
+          "sha256": "2821ac3811d755e566d2245620efae8f0af04afec160cab946423f2fc92e07b9"
+        },
+        {
+          "path": "src/vendor/mediapipe/models/holistic_landmarker.task.gz.b64.part2",
+          "bytes": 4000000,
+          "sha256": "69fa5790261450e0411d18be329f53bcaeb6a04d8f2110392faa83d7111a7425"
+        },
+        {
+          "path": "src/vendor/mediapipe/models/holistic_landmarker.task.gz.b64.part3",
+          "bytes": 4000000,
+          "sha256": "d19494804d73c4f654d08e62e9169fd865afa68807924481997a3008d0cabc53"
+        },
+        {
+          "path": "src/vendor/mediapipe/models/holistic_landmarker.task.gz.b64.part4",
+          "bytes": 2348173,
+          "sha256": "99e83d85c716f17abe77bd15584fb0369faf7ecf14fc5741e0f11efc2ef74342"
+        }
+      ]
+    }
+  ],
+  "llmModels": [
+    {
+      "id": "qwen2.5-0.5b-instruct-q4_k_m",
+      "rank": "high",
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "bytes": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "license": "Apache-2.0",
+      "displayName": "Qwen2.5-0.5B-Instruct (Q4_K_M)"
+    },
+    {
+      "id": "smollm2-360m-instruct-q8_0",
+      "rank": "mid",
+      "repo": "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+      "file": "smollm2-360m-instruct-q8_0.gguf",
+      "revision": "593b5a2e04c8f3e4ee880263f93e0bd2901ad47f",
+      "bytes": 386404992,
+      "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+      "license": "Apache-2.0",
+      "displayName": "SmolLM2-360M-Instruct (Q8_0)"
+    }
+  ],
+  "cache": {
+    "maxModels": 1,
+    "maxBytes": 629145600
+  }
+}

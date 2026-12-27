@@ -105,11 +105,17 @@ test('S5-04 同西暦のみ共有同期・3層/出所受信検証・上限通知
   assert.equal(validateReceived(env).ok, true);
 });
 
-test('S5-05 wllama/MediaPipe配線: 排他・解放・未同梱フォールバック・変換・遅延検知', async () => {
+test('S5-05 wllama/MediaPipe同梱: 排他・解放・資産失敗フォールバック・変換・遅延検知', async () => {
   const rt = new LocalRuntimeManager();
-  const act = await rt.activate('wllama');
+  assert.equal(rt.isBundled('wllama'), true);
+  assert.equal(rt.isBundled('mediapipe'), true);
+  // 資産検証失敗時は有効化せずLLMなしへフォールバックする
+  const rtFail = new LocalRuntimeManager({ loaders: { wllama: async () => {
+    const e = new Error('x'); e.reason = 'ASSET_VERIFICATION_FAILED'; e.notice = '検証失敗のためLLMなしで継続します。'; throw e;
+  } } });
+  const act = await rtFail.activate('wllama');
   assert.equal(act.ok, false); assert.equal(act.fallback, 'none');
-  assert.match(act.notice, /判断事項/);
+  assert.match(act.notice, /LLMなし/);
   const rt2 = new LocalRuntimeManager({ bundled: { wllama: true, mediapipe: true, tfjs: true } });
   assert.equal((await rt2.activate('wllama')).ok, true);
   assert.equal((await rt2.activate('mediapipe')).ok, true);
@@ -179,8 +185,9 @@ test('S5-09 LLM: 不正モード正規化・未知モデル拒否・ゲーム別
   assert.equal((await svc.setModelOverride('nonexistent-model-xyz')).ok, false);
   assert.equal((await svc.setModelOverride('gemini-3.5-flash-lite')).ok, true);
   assert.equal((await svc.setMode('api', 'simple')).ok, false);
+  // 同意なし・未取得では外部取得せずLLMなしで継続し、同意を案内する
   const local = await svc.setMode('local');
-  assert.equal(local.mode, 'none'); assert.match(local.notice, /未同梱|判断事項/);
+  assert.equal(local.mode, 'none'); assert.match(local.notice, /同意|取得/);
 });
 
 test('S5-10 物理: capsule/convexHull/Kinematic・未知項目拒否', async () => {

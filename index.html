@@ -301,7 +301,7 @@
         <div class="row">
           <label><input type="radio" name="llm-mode" value="none" checked /> LLMなし</label>
           <label><input type="radio" name="llm-mode" value="api" /> LLM (API)</label>
-          <label><input type="radio" name="llm-mode" value="local" /> LLM (ローカル: wllama未同梱・次段階)</label>
+          <label><input type="radio" name="llm-mode" value="local" /> LLM (ローカル: wllama同梱・端末内生成)</label>
         </div>
         <label>APIキー（端末内IndexedDBのみに保存。シート・GAS・Driveへ送りません）</label>
         <input id="llm-api-key" type="password" placeholder="未設定" autocomplete="off" />
@@ -311,8 +311,22 @@
           <button id="btn-llm-save">保存して確認</button>
           <button id="btn-llm-delete-key" class="secondary">APIキーを削除</button>
         </div>
+        <div id="llm-local-setup">
+          <div class="muted" id="llm-local-info">ローカルLLMモデル: Qwen2.5-0.5B-Instruct (Q4_K_M)、491,400,032バイト（約469MiB）。取得元はQwen公式配布（Qwen/Qwen2.5-0.5B-Instruct-GGUF）です。初回のみ取得し、SHA-256検証のうえ端末内（OPFS）へ保存します。Wi-Fi接続を推奨します。取得後はオフラインで端末内生成し、会話内容を外部へ送りません。</div>
+          <label><input type="checkbox" id="llm-local-consent" /> モデル取得に同意する（約469MiB）</label>
+          <div class="row">
+            <button id="btn-llm-local-prepare" class="secondary">ローカルモデルを取得してセットアップ</button>
+            <button id="btn-llm-local-delete" class="secondary">取得済みモデルを削除</button>
+          </div>
+          <div class="muted" id="llm-local-progress"></div>
+        </div>
         <div class="muted" id="llm-msg"></div>
-        <div class="muted" id="llm-steps">セットアップ手順: 1) 方式を選ぶ 2) APIキーを入力（端末内のみ保存） 3) 保存して確認。ローカル方式（wllama）は配布方法・モデル選定が未決定のため未同梱で、選択時はLLMなしへフォールバックします。MediaPipe収録も同梱前です。</div>
+        <div class="muted" id="llm-steps">セットアップ手順: 1) 方式を選ぶ 2) API方式はAPIキーを入力（端末内のみ保存）、ローカル方式はモデル取得へ同意 3) 保存して確認。ローカル方式（wllama 4.1.0同梱）は選択時のみ遅延ロードし、単一スレッドで端末内生成します。MediaPipe収録（Holistic同梱）は下の収録ボタンから開始時のみ読み込みます。</div>
+        <div class="row">
+          <button id="btn-mediapipe-capture" class="secondary">MediaPipe収録を開始</button>
+          <button id="btn-mediapipe-stop" class="secondary">収録を停止</button>
+        </div>
+        <div class="muted" id="mediapipe-msg">MediaPipe収録は開始操作時のみカメラを使い、同梱モデルを遅延ロードします。映像は端末外へ送りません。</div>
       </details>
       </div>
     </div>
@@ -730,6 +744,12 @@
       document.querySelectorAll('input[name="llm-mode"]').forEach((r) => { r.checked = r.value === st.mode; });
       const modelInput = document.getElementById('llm-model');
       if (document.activeElement !== modelInput) modelInput.value = st.modelOverride || '';
+      const localProgress = document.getElementById('llm-local-progress');
+      if (localProgress && st.localModelAcquired) {
+        localProgress.textContent = st.localWorkerTerminated
+          ? 'ローカルモデル: 取得済み（Worker終了済み。生成時に遅延ロードします）'
+          : 'ローカルモデル: 取得済み';
+      }
     }
     async function sendChat() {
       const msg = chatInput.value.trim();
@@ -790,11 +810,18 @@
           return;
         }
       }
-      const res = await app.llmChatService.setMode(mode);
+      const consent = document.getElementById('llm-local-consent')?.checked || false;
+      const res = await app.llmChatService.setMode(mode, undefined, {
+        consent,
+        onProgress: ({ loaded, total }) => {
+          document.getElementById('llm-local-progress').textContent =
+            `モデル取得中: ${Math.round((loaded / total) * 100)}%（${loaded} / ${total} バイト）`;
+        },
+      });
       msgEl.textContent = res.ok
-        ? (mode === 'api' ? 'セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。' : (res.notice || '保存しました。'))
+        ? (mode === 'api' || mode === 'local' ? 'セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。' : (res.notice || '保存しました。'))
         : `切り替えられませんでした: ${res.error}`;
-      if (res.ok && mode === 'api') {
+      if (res.ok && (mode === 'api' || mode === 'local')) {
         // 解錠案内はチャット履歴へ残し、氷面へ一時表示する（APIキーは出さない）
         chatHistory.textContent += '\n相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。';
         app.iceSurfaceMonitor.showTemporary('セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。', 6000);
@@ -809,6 +836,73 @@
       await app.llmChatService.deleteApiKey();
       document.getElementById('llm-msg').textContent = 'APIキーを削除しました（端末内のみ）。';
       refreshChatUi();
+    });
+    document.getElementById('btn-llm-local-prepare').addEventListener('click', async () => {
+      const progressEl = document.getElementById('llm-local-progress');
+      const consent = document.getElementById('llm-local-consent')?.checked || false;
+      if (!consent) {
+        progressEl.textContent = 'モデル取得には同意チェックが必要です（約469MiB、Wi-Fi推奨）。取得は開始していません。';
+        return;
+      }
+      progressEl.textContent = 'モデル取得を開始します…';
+      let res = await app.llmChatService.prepareLocal({
+        consent: true,
+        onProgress: ({ loaded, total }) => {
+          progressEl.textContent = `モデル取得中: ${Math.round((loaded / total) * 100)}%（${loaded} / ${total} バイト）`;
+        },
+      });
+      if (!res.ok && res.reason === 'CONFIRM_DELETE_REQUIRED') {
+        // モデル切替時は旧モデル削除前に確認する
+        if (window.confirm(res.notice)) {
+          res = await app.llmChatService.prepareLocal({ consent: true, confirmDelete: true });
+        }
+      }
+      progressEl.textContent = res.ok
+        ? 'ローカルモデル: 取得済み（Worker終了済み。生成時に遅延ロードします）'
+        : (res.notice || res.error);
+      if (res.ok) {
+        chatHistory.textContent += '\n相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。';
+        app.iceSurfaceMonitor.showTemporary('セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。', 6000);
+      }
+      refreshChatUi();
+      render();
+    });
+    document.getElementById('btn-llm-local-delete').addEventListener('click', async () => {
+      const result = await app.llmChatService.deleteLocalModel();
+      document.getElementById('llm-local-progress').textContent = result.deleted
+        ? `取得済みモデル「${result.deleted}」を削除しました。` : '取得済みモデルはありません。';
+      refreshChatUi();
+    });
+    // MediaPipe収録: 開始操作時のみ同梱資産を遅延ロードしカメラを使う
+    let mediapipeCapture = null;
+    document.getElementById('btn-mediapipe-capture').addEventListener('click', async () => {
+      const msgEl = document.getElementById('mediapipe-msg');
+      if (mediapipeCapture) { msgEl.textContent = '収録中です。'; return; }
+      msgEl.textContent = 'MediaPipe同梱モデルを読み込み中…';
+      try {
+        const act = await app.localRuntime.activate('mediapipe');
+        if (!act.ok) { msgEl.textContent = act.notice; return; }
+        const { startCameraCapture } = await import('./src/net/mediapipe-runtime.js');
+        const poseMap = await fetch('./src/assets/motions/intent-pose-map.json').then((r) => r.json()).catch(() => ({}));
+        const tendonNames = poseMap.skeletalRows || [];
+        mediapipeCapture = await startCameraCapture({
+          runtime: act.handle,
+          tendonNames,
+          onRows: (out) => {
+            if (out.rows?.length === 108) app.tendonMatrix.setRows(out.rows);
+            msgEl.textContent = `収録中: 姿勢${out.detected.pose ? '検出' : '未検出'} / 顔${out.detected.face ? '検出' : '未検出'} / 左手${out.detected.leftHand ? '検出' : '未検出'} / 右手${out.detected.rightHand ? '検出' : '未検出'}（全108行へ変換）`;
+          },
+        });
+        msgEl.textContent = '収録中です。';
+      } catch (err) {
+        msgEl.textContent = err?.notice || 'カメラ収録を開始できませんでした。既存ポーズを使います。';
+        await app.localRuntime.release('mediapipe');
+      }
+    });
+    document.getElementById('btn-mediapipe-stop').addEventListener('click', async () => {
+      if (mediapipeCapture) { mediapipeCapture.stop(); mediapipeCapture = null; }
+      await app.localRuntime.release('mediapipe');
+      document.getElementById('mediapipe-msg').textContent = '収録を停止し、MediaPipeを解放しました。';
     });
     refreshChatUi();
     // 職人表示面（段階2）: スケートでは氷面のみ、他エリアでは吹き出し＋チャット

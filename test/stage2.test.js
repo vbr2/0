@@ -271,7 +271,7 @@ test('LLM: 失効分岐（認証失敗・通信例外は書き戻し、429は書
   assert.equal(svc.getState().hasApiKey, true); // キーは自動削除しない
 });
 
-test('LLM: 503連続3回で書き戻し、ローカル未同梱はフォールバック', async () => {
+test('LLM: 503連続3回で書き戻し、ローカル同意なし未取得はフォールバック', async () => {
   const store = new IndexedDbStore();
   const fetchFn = mockFetchQueue([{ status: 503 }, { status: 503 }, { status: 503 }]);
   const svc = new LlmChatService(null, null, fetchFn, { store });
@@ -284,9 +284,10 @@ test('LLM: 503連続3回で書き戻し、ローカル未同梱はフォール�
   await svc.sendPrompt('a');
   assert.equal(svc.getCurrentMode(), 'none');
 
+  // 同梱済みでも同意なし・未取得では外部取得せずLLMなしで継続する
   const local = await svc.setMode('local');
   assert.equal(local.mode, 'none');
-  assert.match(local.notice, /未同梱/);
+  assert.match(local.notice, /同意|取得/);
 });
 
 test('意図分類器: tfjs遅延読み込みで分類し、失敗時は規則へ', async () => {
@@ -302,7 +303,7 @@ test('意図分類器: tfjs遅延読み込みで分類し、失敗時は規則�
   assert.equal(await failing.classify('ありがとう、嬉しいです'), 'guest_care'); // 茶道七則: 感謝はguest_care
 });
 
-test('同梱ライブラリ（QR・tfjs）のSHA-256一致とwllama段階分け', () => {
+test('同梱ライブラリ（QR・tfjs・wllama・MediaPipe）のSHA-256一致', () => {
   const libs = JSON.parse(readFileSync(new URL('../src/config/libraries.json', import.meta.url), 'utf8'));
   for (const name of ['qrcode-generator', 'jsqr', '@tensorflow/tfjs']) {
     const lib = libs.libraries.find((l) => l.name === name);
@@ -312,7 +313,12 @@ test('同梱ライブラリ（QR・tfjs）のSHA-256一致とwllama段階分け'
   }
   const wllama = libs.libraries.find((l) => l.name === '@wllama/wllama');
   assert.equal(wllama.version, '4.1.0');
-  assert.equal(wllama.sha256, 'PENDING_VENDOR_POPULATION');
+  // 同梱済み: wasm展開後SHA-256が資産マニフェストと一致する
+  const assets = JSON.parse(readFileSync(new URL('../src/config/local-runtime-assets.json', import.meta.url), 'utf8'));
+  assert.equal(wllama.sha256, assets.assets.find((a) => a.id === 'wllama-wasm').sha256);
+  const mediapipe = libs.libraries.find((l) => l.name === '@mediapipe/tasks-vision');
+  assert.equal(mediapipe.version, '1.5.0');
+  assert.equal(mediapipe.sha256, assets.assets.find((a) => a.id === 'mediapipe-wasm').sha256);
   const llm = JSON.parse(readFileSync(new URL('../src/config/llm-settings.json', import.meta.url), 'utf8'));
   assert.equal(llm.api.defaultModel, 'gemini-3.5-flash-lite');
   assert.equal(llm.defaultMode, 'none');

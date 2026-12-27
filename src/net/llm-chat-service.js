@@ -2,8 +2,24 @@ import { EVENT_SOURCE_CONTRACT } from '../remote/event-source-contract.js';
 import { INITIALIZABLE_CONTRACT } from '../remote/initializable-contract.js';
 import { attachContracts } from '../remote/operable-base.js';
 import { judgeGameLlmMode, LocalRuntimeManager } from './local-runtime.js';
+import { LocalAssetLoader } from './local-asset-loader.js';
+import { LocalModelStore } from './local-model-store.js';
+import { createWllamaRuntime } from './wllama-runtime.js';
 
 export const KNOWN_LLM_MODELS = ['gemini-3.5-flash-lite'];
+
+// ローカルLLMモデル定義。実測bytes／SHA-256は資産マニフェスト
+// （src/config/local-runtime-assets.json）と一致させる（テストで照合）。
+export const LOCAL_LLM_MODELS = [
+  { id: 'qwen2.5-0.5b-instruct-q4_k_m', rank: 'high', repo: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF',
+    file: 'qwen2.5-0.5b-instruct-q4_k_m.gguf', revision: '9217f5db79a29953eb74d5343926648285ec7e67',
+    bytes: 491400032, sha256: '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db',
+    license: 'Apache-2.0', displayName: 'Qwen2.5-0.5B-Instruct (Q4_K_M)' },
+  { id: 'smollm2-360m-instruct-q8_0', rank: 'mid', repo: 'HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
+    file: 'smollm2-360m-instruct-q8_0.gguf', revision: '593b5a2e04c8f3e4ee880263f93e0bd2901ad47f',
+    bytes: 386404992, sha256: '48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201',
+    license: 'Apache-2.0', displayName: 'SmolLM2-360M-Instruct (Q8_0)' },
+];
 
 // 茶道七則意図ID（2026-12-25 22:07 JST Bacon承認により本登録）。旧意図ID 7種はラベルから外しエイリアスなし、既定はguest_care。
 const INTENT_RULES = [
@@ -107,6 +123,20 @@ export class LlmChatService {
     this._gameId = options.gameId || 'skate';
     this._localRuntime = options.localRuntime || new LocalRuntimeManager();
     this._knownModels = options.knownModels || KNOWN_LLM_MODELS;
+    this._localModels = options.localModels || LOCAL_LLM_MODELS;
+    this._localModelId = options.localModelId || this._localModels[0].id;
+    this._localModelStore = options.localModelStore || new LocalModelStore();
+    this._assetLoader = options.assetLoader || new LocalAssetLoader();
+    this._wllamaFactory = options.wllamaFactory || createWllamaRuntime;
+    this._localModelAcquired = false;
+    this._localWorkerTerminated = false;
+    if (!this._localRuntime.hasLoader('wllama')) {
+      this._localRuntime.setLoader('wllama', async () => {
+        const model = this.getLocalModel();
+        const modelFile = await this._localModelStore.verifiedModelFile(model);
+        return this._wllamaFactory({ assetLoader: this._assetLoader, modelFile });
+      });
+    }
 
     this._mode = 'none';
     this._apiKey = null;
@@ -135,7 +165,7 @@ export class LlmChatService {
         modelOverride: this._modelOverride,
         consecutiveFailures: this._consecutiveFailures,
         unlocked: this._unlocked,
-        localBundled: false,
+        localBundled: this._localRuntime.isBundled('wllama'),
       }),
       onDispose: () => {
         this._apiKey = null;
@@ -175,12 +205,19 @@ export class LlmChatService {
           this._mode = 'api';
           this._unlocked = true;
         } else if (savedMode === 'local') {
-          // local保存は次回local復元を試み、未同梱ならLLMなしへ
-          // フォールバックして理由を保持する（配布未決定・判断事項）。
+          // 次回引き継ぎ: 保存済みlocalはキャッシュ再照合が成功した場合のみ
+          // localで開始する。未取得・照合失敗時は外部取得せずLLMなし＋案内とし、
+          // 保存モードは書き戻さない（再セットアップで復帰できる）。
+          const savedModelId = await this._store.get('startup_meta', 'localModelId').catch(() => null);
+          if (savedModelId && this._localModels.some((m) => m.id === savedModelId)) {
+            this._localModelId = savedModelId;
+          }
           const act = await this._localRuntime.activate('wllama');
           this._mode = act.ok ? 'local' : 'none';
           this._unlocked = act.ok;
-          this._localFallbackNotice = act.ok ? null : act.notice;
+          this._localModelAcquired = act.ok;
+          this._localFallbackNotice = act.ok ? null
+            : (act.notice || '保存済みローカルモデルを利用できません。セットアップから再取得してください。LLMなしで継続します。');
         } else {
           this._mode = 'none';
           this._unlocked = false;
@@ -213,12 +250,74 @@ export class LlmChatService {
       consecutiveFailures: this._consecutiveFailures,
       unlocked: this._unlocked,
       localBundled: this._localRuntime.isBundled('wllama'),
+      localModelId: this._localModelId,
+      localModelAcquired: this._localModelAcquired,
+      localWorkerTerminated: this._localWorkerTerminated,
       localFallbackNotice: this._localFallbackNotice || null,
       crashDetected: Boolean(this._crashDetected),
     };
   }
 
-  async setMode(mode, gameId = this._gameId) {
+  getLocalModel(modelId = this._localModelId) {
+    return this._localModels.find((m) => m.id === modelId) || this._localModels[0];
+  }
+
+  /** セットアップ画面向けのローカルモデル情報（同意表示用）。 */
+  async getLocalModelInfo() {
+    const model = this.getLocalModel();
+    const cached = await this._localModelStore.cachedModel().catch(() => null);
+    return {
+      model,
+      acquired: cached?.modelId === model.id,
+      cachedModelId: cached?.modelId || null,
+      workerTerminated: this._localWorkerTerminated,
+    };
+  }
+
+  /**
+   * ローカルLLMセットアップ（ステップ3完了相当）。
+   * 同意・容量確認・SHA-256検証を経てモデルを確保し、完了後は
+   * Workerを終了して「取得済み」状態にする。保存方式は次回起動へ反映する。
+   */
+  async prepareLocal({ consent = false, confirmDelete = false, onProgress = null, modelId = null } = {}) {
+    if (modelId && this._localModels.some((m) => m.id === modelId)) this._localModelId = modelId;
+    const model = this.getLocalModel();
+    try {
+      const ensured = await this._localModelStore.ensureModel(model, { consent, confirmDelete, onProgress });
+      // セットアップ完了後はWorkerを終了する（生成時に改めて遅延ロード）
+      await this._localRuntime.release('wllama');
+      this._localModelAcquired = true;
+      this._localWorkerTerminated = true;
+      this._localFallbackNotice = null;
+      this._mode = 'local';
+      this._unlocked = true;
+      await this._store?.set('startup_meta', 'llmMode', 'local').catch(() => {});
+      await this._store?.set('startup_meta', 'localModelId', model.id).catch(() => {});
+      const event = { type: 'engine.llm-mode-changed', sourceId: 'engine.LlmChatService', from: 'none', to: 'local' };
+      this._emitDirectEvent(event);
+      this._eventBus?.publish(event);
+      return { ok: true, mode: 'local', acquired: true, source: ensured.source, workerTerminated: true,
+        notice: `ローカルLLMモデル「${model.displayName}」を取得済みです。` };
+    } catch (err) {
+      this._localFallbackNotice = err?.notice || 'ローカルLLMのセットアップに失敗しました。LLMなしで継続します。';
+      return { ok: false, mode: this._mode, reason: err?.reason || 'LOCAL_SETUP_FAILED',
+        error: this._localFallbackNotice, notice: this._localFallbackNotice };
+    }
+  }
+
+  async deleteLocalModel() {
+    await this._localRuntime.release('wllama');
+    const result = await this._localModelStore.deleteCached();
+    this._localModelAcquired = false;
+    if (this._mode === 'local') {
+      this._mode = 'none';
+      this._unlocked = false;
+      await this._store?.set('startup_meta', 'llmMode', 'none').catch(() => {});
+    }
+    return result;
+  }
+
+  async setMode(mode, gameId = this._gameId, options = {}) {
     if (!['none', 'local', 'api'].includes(mode)) {
       // 不正値は例外にせずLLMなしへ正規化する
       mode = 'none';
@@ -232,25 +331,39 @@ export class LlmChatService {
     }
 
     if (mode === 'local') {
+      if (options.consent) {
+        const prepared = await this.prepareLocal(options);
+        if (!prepared.ok) return prepared;
+      }
       const act = await this._localRuntime.activate('wllama');
       if (act.ok) {
+        const prev = this._mode;
         this._mode = 'local'; this._unlocked = true;
+        this._localModelAcquired = true;
+        this._localWorkerTerminated = false;
+        this._localFallbackNotice = null;
         await this._store?.set('startup_meta', 'llmMode', 'local').catch(() => {});
+        await this._store?.set('startup_meta', 'localModelId', this._localModelId).catch(() => {});
+        const event = { type: 'engine.llm-mode-changed', sourceId: 'engine.LlmChatService', from: prev, to: 'local' };
+        this._emitDirectEvent(event);
+        this._eventBus?.publish(event);
         return { ok: true, mode: 'local' };
       }
+      // 同意なし未取得・容量不足・検証失敗などはLLMなしで継続し案内する。
+      // 保存モードの書き戻しは恒常的失敗（検証失敗・初期化失敗）の場合のみ。
       this._localFallbackNotice = act.notice;
       this._mode = 'none';
       this._unlocked = false;
-      if (this._store) {
+      const permanent = ['HASH_MISMATCH', 'SIZE_MISMATCH', 'CACHE_HASH_MISMATCH', 'WLLAMA_LOAD_FAILED', 'ASSET_VERIFICATION_FAILED'].includes(act.reason);
+      if (permanent && this._store) {
         await this._store.set('startup_meta', 'llmMode', 'none').catch(() => {});
       }
-      const prev = this._mode;
-      const event = { type: 'engine.llm-mode-changed', sourceId: 'engine.LlmChatService', from: prev, to: 'none' };
-      this._emitDirectEvent(event);
-      this._eventBus?.publish(event);
-      return { ok: true, mode: 'none', notice: 'wllama未同梱のためローカル方式は使用できません。LLMなしで継続します。' };
+      return { ok: false, mode: 'none', reason: act.reason, error: act.notice, notice: act.notice };
     }
 
+    // local以外へ切り替える場合はwllama／MediaPipeを解放する（同時ロード禁止）
+    await this._localRuntime.release('wllama');
+    await this._localRuntime.release('mediapipe');
     const prev = this._mode;
     this._mode = mode;
     this._unlocked = mode === 'api';
@@ -367,6 +480,45 @@ export class LlmChatService {
     return this._triggerFallback('MEMORY_ERROR', true, 'メモリエラーのためLLMなしへ移行し、簡易チャットで継続します。', '');
   }
 
+  async _sendLocalPrompt(prompt) {
+    // 遅延検知時は次回送信前にWorkerソフト再初期化する（TI-S-I04）
+    await this._localRuntime.consumePendingSoftReinit().catch(() => {});
+    if (!this._localRuntime.isActive('wllama')) {
+      const act = await this._localRuntime.activate('wllama');
+      if (!act.ok) {
+        return this._triggerFallback(act.reason || 'LOCAL_UNAVAILABLE', true,
+          act.notice || 'ローカルLLMを利用できません。LLMなしで継続します。', prompt);
+      }
+      this._localWorkerTerminated = false;
+    }
+    const handle = this._localRuntime.handle;
+    try {
+      const generated = await handle.generate([
+        { role: 'system', content: 'あなたは店舗の案内役です。日本語で短く丁寧に答えてください。' },
+        { role: 'user', content: String(prompt ?? '') },
+      ], { onToken: () => this._localRuntime.noteToken() });
+      const judged = this._localRuntime.noteGeneration({
+        ttftMs: generated.ttftMs, totalMs: generated.totalMs,
+      });
+      const reply = (generated.text || '').trim()
+        || 'すみません、うまく答えられませんでした。もう一度話しかけてください。';
+      const intent = await this._classifyIntent(reply);
+      return {
+        mode: 'local',
+        reply,
+        intent,
+        setupRequested: false,
+        latency: { ttftMs: generated.ttftMs, totalMs: generated.totalMs, stalled: judged.stalled },
+        notice: judged.stalled ? '応答が遅いため、次回送信前にローカルLLMを再初期化します。' : undefined,
+      };
+    } catch (_err) {
+      // 生成失敗・メモリエラーはLLMなしへ移行し保存モードを書き戻す（設計書5.5節）
+      await this._localRuntime.release('wllama').catch(() => {});
+      return this._triggerFallback('LOCAL_GENERATION_FAILED', true,
+        'ローカルLLMの生成に失敗したためLLMなしへ移行し、簡易チャットで継続します。', prompt);
+    }
+  }
+
   async sendPrompt(prompt) {
     await this._initPromise;
 
@@ -382,14 +534,7 @@ export class LlmChatService {
     }
 
     if (this._mode === 'local') {
-      await this.setMode('none');
-      return {
-        mode: 'none',
-        reply: 'wllama未同梱のためローカル方式は使用できません。LLMなしで継続します。',
-        notice: 'ローカルLLMは利用できません。',
-        setupRequested: false,
-        intent: 'guest_care',
-      };
+      return this._sendLocalPrompt(prompt);
     }
 
     if (this._mode === 'api' && this._apiKey && typeof this._fetchImpl === 'function') {
