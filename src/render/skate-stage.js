@@ -66,8 +66,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     let physicsMeshes = [];
     const clock = new THREE.Clock();
 
-    // MIDI演奏連動状態（音高帯・CC11段階表。定型動作MusicXMLは未公開のため
-    // 再生せず、簡易アバターの速度・姿勢と氷面モニターの発光で示す）
+    // MIDI演奏連動状態（音高帯・CC11段階表。定型動作MusicXMLは登録・公開済みで
+    // MotionPlayerが再生し、腱行列が男女アバター本体へ反映される）
     const performance = { active: false, band: null, slideRate: 1, turnRate: 0.9, lightFactor: 0.7 + 0.6 * 0.8, connected: false };
     let skatePhase = 0;
     // 第3段階: エリア切替（スケートハブ／開拓／店舗）と簡易景観
@@ -112,7 +112,9 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             setSceneryState: () => {},
             setShopMode: () => {},
             setEraState: () => {},
-            setAvatarPose: () => false
+            setAvatarPose: () => false,
+            setAvatarRows: () => false,
+            setIceMonitorText: () => null
         };
     }
 
@@ -226,6 +228,50 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     monitorMesh.rotation.x = -Math.PI / 2;
     monitorMesh.position.set(0, 0.03, 0);
     scene.add(monitorMesh);
+    // 氷面モニター文字表示（段階2配線）: 平面へCanvasで文字を描く画面UI。
+    // 3Dモデリングのテクスチャ不使用規則とは別扱い（設計書13.1）。
+    let iceMonitorText = null;
+    const monitorCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    if (monitorCanvas) { monitorCanvas.width = 1024; monitorCanvas.height = 512; }
+    const monitorTexture = monitorCanvas ? new THREE.CanvasTexture(monitorCanvas) : null;
+    function setIceMonitorText(text) {
+        iceMonitorText = text ? String(text) : null;
+        if (!monitorCanvas || !monitorTexture) return iceMonitorText;
+        const ctx = monitorCanvas.getContext('2d');
+        ctx.clearRect(0, 0, monitorCanvas.width, monitorCanvas.height);
+        if (iceMonitorText) {
+            ctx.fillStyle = 'rgba(8, 32, 64, 0.88)';
+            ctx.fillRect(0, 0, monitorCanvas.width, monitorCanvas.height);
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(14, 14, monitorCanvas.width - 28, monitorCanvas.height - 28);
+            ctx.fillStyle = '#f1f5f9';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const lines = [];
+            let line = '';
+            for (const ch of iceMonitorText) {
+                if ((line + ch).length > 11 && line) { lines.push(line); line = ch; }
+                else line += ch;
+            }
+            if (line) lines.push(line);
+            ctx.font = 'bold 88px system-ui, sans-serif';
+            lines.slice(0, 5).forEach((l, i) => {
+                ctx.fillText(l, monitorCanvas.width / 2,
+                    monitorCanvas.height / 2 + (i - (Math.min(lines.length, 5) - 1) / 2) * 112);
+            });
+            monitorMat.map = monitorTexture;
+            monitorMat.color.setHex(0xffffff);
+            monitorMat.opacity = 0.96;
+        } else {
+            monitorMat.map = null;
+            monitorMat.color.setHex(performance.active ? 0xffb020 : 0x1e90ff);
+            monitorMat.opacity = 0.25;
+        }
+        monitorMat.needsUpdate = true;
+        monitorTexture.needsUpdate = true;
+        return iceMonitorText;
+    }
 
     // 簡易アバター2体作成 (カプセル + 球の頭)
     function createAvatar(color) {
@@ -497,11 +543,14 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatar.mesh.scale.set(1, scaleY, 1);
             avatar.mesh.rotation.set(lean, Math.atan2(dx, dz) + (performance.active && performance.band === 'high' ? spinAngle : 0), 0);
         });
-        // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー点灯と併用）
-        monitorMat.opacity = performance.connected
-          ? Math.min(0.75, 0.25 * performance.lightFactor + 0.15)
-          : 0.25;
-        monitorMat.color.setHex(performance.active ? 0xffb020 : 0x1e90ff);
+        // 氷面モニターの発光で接続・CC11係数 0.7+0.6e を示す（ツリー点灯と併用）。
+        // 文字表示中は文字表示を優先する。
+        if (!iceMonitorText) {
+          monitorMat.opacity = performance.connected
+            ? Math.min(0.75, 0.25 * performance.lightFactor + 0.15)
+            : 0.25;
+          monitorMat.color.setHex(performance.active ? 0xffb020 : 0x1e90ff);
+        }
 
         // 物理ステップ実行とメッシュ同期
         if (physicsCore && typeof physicsCore.step === 'function') {
@@ -628,7 +677,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
             tree: hubScenery.getTreeState(),
-            currentAreaId, shopMode, topicTarget, avatarBodyLoaded
+            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText
         };
     }
 
@@ -669,6 +718,13 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         return sceneryState;
     }
 
+    // MotionPlayerの腱行列（全108行）を男女アバター本体へ適用する（段階2配線）
+    function setAvatarRows(variant, rows) {
+        const avatar = avatars.find((a) => a.variant === variant);
+        if (!avatar?.body || !Array.isArray(rows)) return false;
+        return applyAvatarPose(avatar.body, { rows });
+    }
+
     // 腱行列ポーズ（ポーズ名またはポーズ定義）を男女アバター本体へ適用する
     function setAvatarPose(variant, poseNameOrPose) {
         const avatar = avatars.find((a) => a.variant === variant);
@@ -679,6 +735,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
 
     return {
         setAvatarPose,
+        setAvatarRows,
+        setIceMonitorText,
         setArea,
         setSceneryState,
         setShopMode,

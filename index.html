@@ -35,10 +35,14 @@
     label { font-size: 12px; color: #cbd5e1; }
     #era-fade { position: fixed; inset: 0; background: #f8fafc; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 50; }
     select { background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px; font-size: 12px; }
+    #artisan-bubble { position: fixed; right: 14px; top: 64px; z-index: 40; max-width: min(340px, 82vw);
+      background: #f8fafc; color: #0f172a; border-radius: 12px; padding: 10px 14px; font-size: 13px;
+      font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: none; }
   </style>
 </head>
 <body>
   <div id="era-fade"></div>
+  <div id="artisan-bubble" role="status"></div>
   <div class="header-bar">
     <h1>ai-game スケートリンク（全エリア公開）</h1>
     <div class="year-pill"><span id="year-display">西暦2026年</span></div>
@@ -278,6 +282,39 @@
     stage.start();
     window.__STAGE__ = stage;
 
+    // ---- 配線基盤（段階2）: MotionPlayer定義・楽譜読込と腱行列の描画反映 ----
+    const motionPlayers = app.motionPlayers;
+    const lastRowsAppliedAt = { male: 0, female: 0 };
+    for (const variant of ['male', 'female']) {
+      motionPlayers[variant].setRowsListener((rows) => {
+        const now = performance.now();
+        if (now - lastRowsAppliedAt[variant] < 80) return; // 腱解法の負荷を抑える
+        lastRowsAppliedAt[variant] = now;
+        stage.setAvatarRows(variant, rows);
+      });
+    }
+    let motionAssetsState = null;
+    app.motionAssetsReady?.then((result) => {
+      motionAssetsState = result;
+      // 標準スケート（スケート周回）を両体で開始する
+      motionPlayers.male.playByIntent('skate_circulation');
+      motionPlayers.female.playByIntent('skate_circulation');
+    });
+    let lastMotionTick = performance.now();
+    function motionTick(now) {
+      const dt = Math.min(1.0, (now - lastMotionTick) / 1000); // 実時間追随（低fpsでも楽譜時刻を遅らせない）
+      lastMotionTick = now;
+      motionPlayers.male.update(dt);
+      motionPlayers.female.update(dt);
+      requestAnimationFrame(motionTick);
+    }
+    requestAnimationFrame(motionTick);
+    function playIntentBoth(intentId, options = {}) {
+      const okMale = motionPlayers.male.playByIntent(intentId, 1.0, 'male', options);
+      const okFemale = motionPlayers.female.playByIntent(intentId, 1.0, 'female', options);
+      return okMale || okFemale;
+    }
+
     function physicsText() {
       const st = app.physicsCore.getStatus();
       if (st === 'ready') return '物理: Rapier動作中';
@@ -343,6 +380,24 @@
     const midiNoteEl = document.getElementById('midi-note');
     let midiE = 0.8; // CC11未受信時の既定値（スケート詳細11.4）
     let midiBand = null;
+    let currentIntentBand = null;
+    function playBandIntent(band) {
+      if (currentAreaId !== 'skate') return; // アイスダンス意図はスケートエリアのみ
+      if (band === currentIntentBand) return; // 同じ音高帯の継続では再トリガしない
+      currentIntentBand = band;
+      if (band === 'low') playIntentBoth('glide_deep');
+      else if (band === 'mid') playIntentBoth('ice_dance_step');
+      else if (band === 'high') {
+        // jump_arcを1回再生し、高音域の発音が続く場合はspin_highループへ
+        playIntentBoth('jump_arc', {
+          onEnded: () => {
+            if (currentIntentBand === 'high' && midi.isPerformancePriorityActive()) {
+              playIntentBoth('spin_high');
+            }
+          },
+        });
+      }
+    }
     function refreshMidiUi() {
       const st = midi.getState();
       midiStateEl.textContent = st.state;
@@ -362,12 +417,18 @@
       if (st.state === 'disconnected') {
         app.spatialAudioEngine.stopAllMidiNotes();
         stage.setPerformanceState({ active: false, connected: false });
+        midiE = 0.8; // 再接続後の初回CC11受信前は既定値e=0.8へ復帰
         midiNoteEl.textContent = '演奏: なし（切断）';
       }
     });
     midi.onPerformanceStateChange((active) => {
       stage.setPerformanceState({ active });
-      if (!active) midiNoteEl.textContent = '演奏: 終了（標準スケート）';
+      if (!active) {
+        midiNoteEl.textContent = '演奏: 終了（標準スケート）';
+        currentIntentBand = null;
+        midiBand = null;
+        if (currentAreaId === 'skate') playIntentBoth('skate_circulation'); // 無音2.5秒・切断で標準スケートへ
+      }
     });
     midi.onMidiMessage((ev) => {
       if (ev.type === 'noteOn') {
@@ -375,8 +436,9 @@
         midiBand = band.band;
         const stageParams = cc11Stage(midiE);
         stage.setPerformanceState({ active: true, band: midiBand, ...stageParams });
+        playBandIntent(band.band); // 意図ID定型動作をNote On即時で再生
         app.spatialAudioEngine.noteOn(ev.ch, ev.midi, ev.velocity, midi.getState().lastCc11Channel === null ? 127 : midi.getState().cc11);
-        midiNoteEl.textContent = `演奏: MIDI ${ev.midi} / ${band.label}帯（${band.intentId}相当・定型動作未公開）/ CC11 e=${midiE.toFixed(2)} 発光係数${stageParams.lightFactor.toFixed(2)}`;
+        midiNoteEl.textContent = `演奏: MIDI ${ev.midi} / ${band.label}帯（${band.band === 'high' ? 'jump_arc→spin_high' : band.intentId}再生中）/ CC11 e=${midiE.toFixed(2)} 発光係数${stageParams.lightFactor.toFixed(2)}`;
       } else if (ev.type === 'noteOff') {
         app.spatialAudioEngine.noteOff(ev.ch, ev.midi);
       } else if (ev.type === 'cc' && ev.cc === 11) {
@@ -551,7 +613,7 @@
       chatHistory.textContent += `\n相手（${res.mode}）: ${res.reply}`;
       if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
       document.getElementById('chat-intent').textContent = res.intent || '-';
-      if (res.intent) app.avatarController?.triggerMotion(res.intent); // 分類→再生（未登録は再生しない）
+      if (res.intent) playIntentBoth(res.intent); // 回答意図→男女の定型動作再生（未登録は再生しない）
       if (res.setupRequested) document.getElementById('chat-setup').open = true;
       chatHistory.scrollTop = chatHistory.scrollHeight;
       refreshChatUi();
@@ -582,6 +644,13 @@
       msgEl.textContent = res.ok
         ? (mode === 'api' ? 'セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。' : (res.notice || '保存しました。'))
         : `切り替えられませんでした: ${res.error}`;
+      if (res.ok && mode === 'api') {
+        // 解錠案内はチャット履歴へ残し、氷面へ一時表示する（APIキーは出さない）
+        chatHistory.textContent += '\n相手: セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。';
+        app.iceSurfaceMonitor.showTemporary('セットアップ完了。職人対話モデリングとタイムマシンが解錠されました。', 6000);
+      } else if (!res.ok) {
+        chatHistory.textContent += `\n相手: セットアップを完了できませんでした（${res.error}）。チャットのセットアップから再開できます。`;
+      }
       document.getElementById('llm-api-key').value = '';
       refreshChatUi();
       render();
@@ -592,6 +661,32 @@
       refreshChatUi();
     });
     refreshChatUi();
+    // 職人表示面（段階2）: スケートでは氷面のみ、他エリアでは吹き出し＋チャット
+    const artisanBubble = document.getElementById('artisan-bubble');
+    function showArtisanMessage(message) {
+      if (!message) return;
+      chatHistory.textContent += `\n職人: ${message}`;
+      chatHistory.scrollTop = chatHistory.scrollHeight;
+      if (currentAreaId === 'skate') {
+        artisanBubble.style.display = 'none';
+        app.iceSurfaceMonitor.showMessage(message);
+      } else {
+        app.iceSurfaceMonitor.clear();
+        artisanBubble.textContent = message;
+        artisanBubble.style.display = 'block';
+      }
+    }
+    app.eventBus.subscribe('modeling.crafting-paused', (e) => showArtisanMessage(e.message));
+    app.eventBus.subscribe('modeling.crafting-resumed', (e) => {
+      showArtisanMessage(e.message);
+      setTimeout(() => {
+        artisanBubble.style.display = 'none';
+        if (app.artisanPresenter.getState().state !== 'paused') app.iceSurfaceMonitor.clear();
+      }, 4000);
+    });
+    app.eventBus.subscribe('skate.ice-display-changed', (e) => {
+      stage.setIceMonitorText(currentAreaId === 'skate' ? e.message : null);
+    });
     // 意図分類器（tfjs）は初回チャットを遅らせないようアイドル時に温める
     const warmClassifier = () => { app.intentClassifier.classify('こんにちは').catch(() => {}); };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warmClassifier, { timeout: 8000 });
@@ -628,6 +723,8 @@
         llm: app.llmChatService.getState(),
         midi: midi.getState(),
         artisan: app.artisanPresenter?.getState?.() ?? null,
+        motion: { assets: motionAssetsState, male: motionPlayers.male.getState(), female: motionPlayers.female.getState() },
+        iceMonitor: app.iceSurfaceMonitor.getState(),
         p2p: p2p.getState(),
         year,
         physics: app.physicsCore.getStatus(),
@@ -712,6 +809,11 @@
       currentAreaId = areaId;
       app.gameEngine.switchArea(areaId);
       stage.setArea(areaId);
+      // 退場順序①: スケート退場時は腱連動対象を解除しscale=1.0へ戻す
+      midi.clearTendonTargets();
+      midi.setDefaultTendonTarget(null);
+      artisanBubble.style.display = 'none';
+      stage.setIceMonitorText(null);
       refreshAreaUi(`${areaNames[areaId]}へ入場しました。ハブへの帰還は止めません。`);
       render();
     }
@@ -720,6 +822,11 @@
       currentAreaId = 'skate';
       app.gameEngine.switchArea('skate');
       stage.setArea('skate');
+      midi.setDefaultTendonTarget(motionPlayers.male);
+      midi.registerTendonTarget(motionPlayers.male);
+      midi.registerTendonTarget(motionPlayers.female);
+      artisanBubble.style.display = 'none';
+      playIntentBoth('skate_circulation');
       refreshAreaUi('スケートハブへ帰還しました。');
       render();
     }

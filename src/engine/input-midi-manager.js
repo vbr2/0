@@ -62,6 +62,12 @@ export class InputMidiManager {
     this._bleRunningStatus = null;
     this._silentTimer = null;
 
+    // 腱ターゲット（段階2配線）: 登録時は登録全キャラクターへ、
+    // 未登録時は現在操作対象1体（既定ターゲット）へ腱倍率を適用する。
+    // scaleはメモリ内のみで保持し、永続化しない。
+    this._tendonTargets = new Set();
+    this._defaultTendonTarget = null;
+    this._tendonScale = 1.0;
     this._midiListeners = new Set();
     this._perfListeners = new Set();
     this._connectionListeners = new Set();
@@ -95,6 +101,8 @@ export class InputMidiManager {
         cc11: this._lastCc11Channel !== null ? this._channelCc11[this._lastCc11Channel] : 127,
         lastCc11Channel: this._lastCc11Channel,
         performanceActive: this._performanceActive,
+        tendonScale: this._tendonScale,
+        tendonTargetCount: this._tendonTargets.size,
         supported: {
           webMidi: typeof globalThis.navigator?.requestMIDIAccess === 'function',
           bluetooth: typeof globalThis.navigator?.bluetooth?.requestDevice === 'function',
@@ -254,6 +262,7 @@ export class InputMidiManager {
     };
 
     const failBack = (res) => {
+      this._setTendonScale(1.0, false); // キャンセル・接続失敗でもscale=1.0へ復帰
       this._updateState(stateBeforeConnect);
       this._emitConnectionChanged();
       return res;
@@ -363,6 +372,7 @@ export class InputMidiManager {
         this._heldNotesMap.set(key, { ch, midi, velocity, startedAt: nowMs });
         this._lastEventTime = nowMs;
         this._silenceStartTime = null;
+        this._recalcTendonScale(ch);
         this._setPerformanceActive(true, 'NOTE_ON');
         normalized = { type: 'noteOn', ch, ts: Math.round(nowMs), midi, velocity };
       }
@@ -373,6 +383,7 @@ export class InputMidiManager {
         const key = `${ch}:${midi}`;
         this._heldNotesMap.delete(key);
         this._lastEventTime = nowMs;
+        this._recalcTendonScale(ch);
         if (this._performanceActive && this._heldNotesMap.size === 0) this._silenceStartTime = nowMs;
         normalized = { type: 'noteOff', ch, ts: Math.round(nowMs), midi, velocity };
       }
@@ -383,9 +394,11 @@ export class InputMidiManager {
         this._channelCc11[ch] = value;
         this._lastCc11Channel = ch;
         this._lastEventTime = nowMs;
+        this._recalcTendonScale(ch, true);
         normalized = { type: 'cc', ch, ts: Math.round(nowMs), cc: 11, value };
       } else if (cc === 123) {
         this._heldNotesMap.clear();
+        this._setTendonScale(1.0, false); // scale復帰は即時（職人再開は無音2.5秒判定）
         this._lastEventTime = nowMs;
         if (this._performanceActive) this._silenceStartTime = nowMs;
         normalized = { type: 'cc', ch, ts: Math.round(nowMs), cc: 123, value };
@@ -464,6 +477,78 @@ export class InputMidiManager {
     return events;
   }
 
+  // ---- 腱ターゲット登録・解除と音階伸縮の適用（段階2） ----
+  registerTendonTarget(target) {
+    if (!target) return false;
+    this._tendonTargets.add(target);
+    this._applyTendonScale();
+    return true;
+  }
+  unregisterTendonTarget(target) {
+    const removed = this._tendonTargets.delete(target);
+    if (removed) this._notifyTarget(target, 1.0, false);
+    if (this._tendonTargets.size === 0) {
+      // 解除後は操作対象1体既定へ戻り、scale=1.0へ復帰する
+      this._setTendonScale(1.0, false);
+    } else {
+      this._applyTendonScale();
+    }
+    return removed;
+  }
+  clearTendonTargets() {
+    for (const target of this._tendonTargets) this._notifyTarget(target, 1.0, false);
+    this._tendonTargets.clear();
+    this._setTendonScale(1.0, false);
+  }
+  _notifyTarget(target, scale, active) {
+    try {
+      if (typeof target === 'function') target(scale, active);
+      else if (typeof target.applyTendonScale === 'function') target.applyTendonScale(scale, active);
+      else if (typeof target.setLiveScale === 'function') target.setLiveScale(active ? scale : null);
+      else if (typeof target.setTendonScale === 'function') target.setTendonScale(scale, active);
+    } catch {}
+  }
+  setDefaultTendonTarget(target) {
+    this._defaultTendonTarget = target || null;
+    this._applyTendonScale();
+  }
+  getTendonScale() { return this._tendonScale; }
+  getTendonTargetCount() { return this._tendonTargets.size; }
+  // 音高省略時の参照順: 保持中ノートの当該チャンネル最新値 →
+  // チャンネル別直近ノート → 未発音時は60（C4）
+  referenceMidiForChannel(ch) {
+    let latest = null;
+    for (const note of this._heldNotesMap.values()) {
+      if (note.ch === ch && (!latest || note.startedAt >= latest.startedAt)) latest = note;
+    }
+    if (latest) return latest.midi;
+    return this._channelLastNote[ch] ?? 60;
+  }
+  effectiveScaleForChannel(ch, midi) {
+    const ref = midi ?? this.referenceMidiForChannel(ch);
+    return effectiveScale(ref, this._channelCc11[ch]);
+  }
+  _recalcTendonScale(ch, fromCc11 = false) {
+    if (this._heldNotesMap.size === 0 && !fromCc11) {
+      // 全離鍵時のみ基準姿勢 scale=1.0 へ戻す。CC11受信時は
+      // 参照順（直近ノート→60）で反映する。
+      this._setTendonScale(1.0, false);
+      return;
+    }
+    const refCh = ch ?? this._lastCc11Channel ?? 0;
+    this._setTendonScale(this.effectiveScaleForChannel(refCh), this._heldNotesMap.size > 0);
+  }
+  _setTendonScale(scale, active = this._heldNotesMap.size > 0) {
+    this._tendonScale = Math.max(0.1, Math.min(2.0, Number(scale) || 1.0));
+    this._applyTendonScale(active);
+  }
+  _applyTendonScale(active = this._heldNotesMap.size > 0) {
+    const targets = this._tendonTargets.size
+      ? [...this._tendonTargets]
+      : (this._defaultTendonTarget ? [this._defaultTendonTarget] : []);
+    for (const target of targets) this._notifyTarget(target, this._tendonScale, active);
+  }
+
   pollInputs(nowMs = performance.now()) {
     if (this._performanceActive && this._heldNotesMap.size === 0 && this._silenceStartTime != null && nowMs - this._silenceStartTime >= 2500) {
       this._setPerformanceActive(false, 'SILENCE_TIMEOUT');
@@ -503,6 +588,8 @@ export class InputMidiManager {
       cc11: this._lastCc11Channel !== null ? this._channelCc11[this._lastCc11Channel] : 127,
       lastCc11Channel: this._lastCc11Channel,
       performanceActive: this._performanceActive,
+      tendonScale: this._tendonScale,
+      tendonTargetCount: this._tendonTargets.size,
       supported: {
         webMidi: typeof globalThis.navigator?.requestMIDIAccess === 'function',
         bluetooth: typeof globalThis.navigator?.bluetooth?.requestDevice === 'function',
@@ -512,6 +599,7 @@ export class InputMidiManager {
 
   _clearAllNotesAndPerformance(reason) {
     this._heldNotesMap.clear();
+    this._setTendonScale(1.0, false);
     if (this._performanceActive) {
       this._setPerformanceActive(false, reason);
     }

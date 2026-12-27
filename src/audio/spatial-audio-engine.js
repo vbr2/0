@@ -52,14 +52,16 @@ export class SpatialAudioEngine {
     this._sourcePosition = { x: 0, y: 0, z: -2 };
 
     // ゾーンパラメータ（7値: lpHz, hpHz, wet, dry, rt60, delayMs, delayFb）
+    // 省略時既定値（エンジン詳細第10章）: dry=1.0/wet=0.0/lpHz=18000/
+    // hpHz=20/rt60=0.8/delayMs=0/delayFb=0.0
     this._zoneParams = {
-      lpHz: 20000,
+      lpHz: 18000,
       hpHz: 20,
-      wet: 0.2,
-      dry: 0.8,
-      rt60: 1.5,
-      delayMs: 150,
-      delayFb: 0.3
+      wet: 0.0,
+      dry: 1.0,
+      rt60: 0.8,
+      delayMs: 0,
+      delayFb: 0.0
     };
 
     // オーディオノード群
@@ -705,6 +707,8 @@ export class SpatialAudioEngine {
       }
       this._midiVoices.clear();
   }
+
+  getZoneParams() { return { ...this._zoneParams }; }
 
   getMidiVoiceCount() {
       return this._midiVoices && typeof this._midiVoices.size === 'number' ? this._midiVoices.size : 0;

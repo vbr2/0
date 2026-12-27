@@ -16,12 +16,33 @@ export class IceSurfaceMonitor {
         showSetupGuide: { params: [], handler: () => this.showSetupGuide() },
         clear: { params: [], handler: () => this.clear() },
       },
-      snapshot: () => ({ state: this._state }),
+      snapshot: () => this.getState(),
     });
   }
 
   showSetupGuide() {
     this._setDisplay('setup_guide', { message: 'チャットからLLMセットアップを起動できます。' });
+  }
+
+  getState() {
+    return { state: this._state, payload: this._payload,
+      message: this._payload?.message ?? null };
+  }
+
+  // 氷面へ文字表示する（APIキーと現在西暦は表示しない）
+  showMessage(message, kind = 'notice') {
+    const text = String(message ?? '');
+    if (!text) { this.clear(); return; }
+    this._setDisplay(kind, { message: text });
+  }
+
+  showTemporary(message, durationMs = 5000) {
+    this.showMessage(message, 'temporary');
+    if (this._clearTimer) clearTimeout(this._clearTimer);
+    if (typeof setTimeout === 'function' && durationMs > 0) {
+      this._clearTimer = setTimeout(() => this.clear(), durationMs);
+      this._clearTimer.unref?.();
+    }
   }
 
   showCraftProgress(state) {
@@ -43,6 +64,7 @@ export class IceSurfaceMonitor {
       type: 'skate.ice-display-changed',
       sourceId: 'skate.IceSurfaceMonitor',
       state,
+      message: payload?.message ?? null,
     };
     this._emitDirectEvent(event);
     this._eventBus?.publish(event);

@@ -28,6 +28,7 @@ import { PhysicsCore } from './engine/physics-core.js';
 import { TendonMatrix } from './avatar/tendon-matrix.js';
 import { MotionPlayer } from './avatar/motion-player.js';
 import { AvatarController } from './avatar/avatar-controller.js';
+import { loadMotionAssets } from './avatar/motion-assets.js';
 
 import { ModelManifestLoader } from './models/model-manifest-loader.js';
 import { VisibilityEvaluator } from './models/visibility-evaluator.js';
@@ -127,8 +128,13 @@ export function createApplication(config = {}) {
   const inputMidiManager = new InputMidiManager(eventBus);
   const physicsCore = new PhysicsCore(eventBus);
   const tendonMatrix = new TendonMatrix();
-  const motionPlayer = new MotionPlayer(tendonMatrix, eventBus);
-  const avatarController = new AvatarController(tendonMatrix, motionPlayer, eventBus);
+  const motionPlayer = new MotionPlayer(tendonMatrix, eventBus, { variant: 'male' });
+  const avatarController = new AvatarController(tendonMatrix, motionPlayer, eventBus, 'player', 'male');
+  // 女性アバター分（登録簿の49クラス構成は変えず、合成ルートで対にする）
+  const tendonMatrixFemale = new TendonMatrix();
+  const motionPlayerFemale = new MotionPlayer(tendonMatrixFemale, eventBus, { variant: 'female' });
+  const avatarControllerFemale = new AvatarController(
+    tendonMatrixFemale, motionPlayerFemale, eventBus, 'player', 'female');
   const modelManifestLoader = new ModelManifestLoader(eventBus);
   const visibilityEvaluator = new VisibilityEvaluator(agingController);
   const modelPlacementManager = new ModelPlacementManager(
@@ -178,6 +184,18 @@ export function createApplication(config = {}) {
     artisanPresenter.onPerformanceStateChanged(isActive, reason);
   });
 
+  // 配線基盤（段階2）: 発音一体駆動の音響シンクとMIDI腱ターゲット。
+  // 男女2体を登録し、ライブMIDI倍率を両体へ置換適用する。
+  motionPlayer.setAudioSink(spatialAudioEngine);
+  motionPlayerFemale.setAudioSink(spatialAudioEngine);
+  inputMidiManager.setDefaultTendonTarget(motionPlayer);
+  inputMidiManager.registerTendonTarget(motionPlayer);
+  inputMidiManager.registerTendonTarget(motionPlayerFemale);
+  // 職人表示面は現在エリアで切り替える（スケート=氷面、他=吹き出し）
+  eventBus.subscribe('engine.area-switched', (e) => {
+    if (e?.areaId) artisanPresenter.setArea(e.areaId);
+  });
+
   // Register ALL 49 instances
   const allInstances = [
     // engine (25)
@@ -221,8 +239,12 @@ export function createApplication(config = {}) {
     llmChatService,
     intentClassifier,
     avatarController,
+    avatarControllerFemale,
     motionPlayer,
+    motionPlayerFemale,
+    motionPlayers: { male: motionPlayer, female: motionPlayerFemale },
     tendonMatrix,
+    tendonMatrixFemale,
     indexedDbStore,
     inputMidiManager,
     p2pSyncManager,
@@ -260,6 +282,16 @@ if (typeof window !== 'undefined') {
     new Promise((resolve) => setTimeout(() => resolve({}), 3000)),
   ]).catch(() => ({}));
   window.__AI_GAME__ = createApplication(config);
+  // 定義・楽譜35件をMotionPlayer（男女）へ読み込む。完了前の意図は保留される。
+  window.__AI_GAME__.motionAssetsReady = loadMotionAssets(
+    [window.__AI_GAME__.motionPlayer, window.__AI_GAME__.motionPlayerFemale],
+  ).then((result) => {
+    window.__AI_GAME__.motionAssets = result;
+    return result;
+  }).catch((e) => {
+    console.warn('モーション定義・楽譜の読み込みに失敗しました', e);
+    return { ok: false, failed: [String(e?.message || e)] };
+  });
   window.__AI_GAME__.gameEngine.initialize();
   window.__AI_GAME__.gameEngine.start();
   window.__AI_GAME__.gameEngine.switchArea('skate');
