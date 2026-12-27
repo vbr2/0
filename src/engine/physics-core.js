@@ -12,6 +12,7 @@ export class PhysicsCore {
     this._rapier = null;
     this._world = null;
     this._accumulator = 0;
+    this._joints = [];
     this._fixedTimeStep = 1 / 60; // 固定刻み 1/60 秒
 
     attachContracts(this, {
@@ -129,7 +130,7 @@ export class PhysicsCore {
     return bodyId;
   }
 
-  addBall({ id, radius, position, restitution, friction, massKg } = {}) {
+  addBall({ id, radius, position, restitution, friction, massKg, fixed } = {}) {
     const bodyId = id || `ball-${this._bodies.size + 1}`;
     // restitution既定0.0, friction既定0.5, massKg既定1.0
     const def = {
@@ -139,6 +140,7 @@ export class PhysicsCore {
       restitution: restitution !== undefined ? restitution : 0.0,
       friction: friction !== undefined ? friction : 0.5,
       massKg: massKg !== undefined ? massKg : 1.0,
+      fixed: Boolean(fixed),
     };
 
     this._bodies.set(bodyId, def);
@@ -241,12 +243,76 @@ export class PhysicsCore {
     return this._status;
   }
 
+  // 布格子などのバネ拘束（共通物理コアへ委譲。独自計算はしない）
+  addSpringJoint(idA, idB, restLength, stiffness = 200, damping = 2) {
+    if (this._status !== 'ready' || !this._world || !this._rapier) return false;
+    const a = this._bodies.get(idA)?._rapierBody;
+    const b = this._bodies.get(idB)?._rapierBody;
+    if (!a || !b) return false;
+    const params = this._rapier.JointData.spring(
+      restLength, stiffness, damping, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 },
+    );
+    const joint = this._world.createImpulseJoint(params, a, b, true);
+    this._joints.push(joint);
+    return true;
+  }
+
+  // 固定刻み dt=1/60 で指定ステップだけ進める（生産時・実行時共通）
+  stepFixed(steps = 1) {
+    if (this._status !== 'ready' || !this._world) return false;
+    const n = Math.max(0, Math.floor(Number(steps) || 0));
+    for (let i = 0; i < n; i += 1) this._world.step();
+    return true;
+  }
+
+  // 接触ペアとめり込みを共通物理コア（Rapier）から取得する。
+  // 段階3: Physics Engine simulate / 検証の collisionChecked の根拠。
+  getContactPairs() {
+    if (this._status !== 'ready' || !this._world) {
+      return { collisionChecked: false, contactPairs: [], penetrationCount: 0 };
+    }
+    const byHandle = new Map();
+    for (const [id, def] of this._bodies.entries()) {
+      if (def._rapierCollider) byHandle.set(def._rapierCollider.handle, id);
+    }
+    const pairs = [];
+    const seen = new Set();
+    let penetrationCount = 0;
+    for (const [id, def] of this._bodies.entries()) {
+      const collider = def._rapierCollider;
+      if (!collider) continue;
+      this._world.contactPairsWith(collider, (other) => {
+        const otherId = byHandle.get(other.handle);
+        if (!otherId || otherId === id) return;
+        const key = [id, otherId].sort().join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        let contacts = 0;
+        let minDist = Infinity;
+        this._world.contactPair(collider, other, (manifold) => {
+          contacts = manifold.numContacts();
+          for (let i = 0; i < contacts; i += 1) {
+            minDist = Math.min(minDist, manifold.contactDist(i));
+          }
+        });
+        const penetration = Number.isFinite(minDist) && minDist < -0.001;
+        if (penetration) penetrationCount += 1;
+        pairs.push({
+          a: id, b: otherId, contacts,
+          minContactDist: Number.isFinite(minDist) ? minDist : null,
+          penetration,
+        });
+      });
+    }
+    return { collisionChecked: true, contactPairs: pairs, penetrationCount };
+  }
+
   _createRapierBody(id, def) {
     if (!this._world || !this._rapier) return;
 
     let rigidBodyDesc;
     const p = this._normalizeVector(def.position, [0, 0, 0]);
-    const isFixed = def.type === 'ground';
+    const isFixed = def.type === 'ground' || def.fixed === true;
 
     if (isFixed) {
       rigidBodyDesc = this._rapier.RigidBodyDesc.fixed().setTranslation(p[0], p[1], p[2]);
@@ -277,7 +343,7 @@ export class PhysicsCore {
     colliderDesc.setFriction(friction);
     colliderDesc.setRestitution(restitution);
 
-    this._world.createCollider(colliderDesc, body);
+    def._rapierCollider = this._world.createCollider(colliderDesc, body);
     def._rapierBody = body;
   }
 }

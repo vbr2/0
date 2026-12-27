@@ -73,6 +73,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
     // 第3段階: エリア切替（スケートハブ／開拓／店舗）と簡易景観
     let currentAreaId = 'skate';
     let sceneryState = {};
+    let provisionalGroup = null;
+    let provisionalInfo = null;
     let shopMode = 'circulation'; // 'circulation'（回遊）| 'topic'（話題アンカー）
     let topicTarget = 'idle';
     const hubScenery = buildHubScenery(THREE);
@@ -114,7 +116,8 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             setEraState: () => {},
             setAvatarPose: () => false,
             setAvatarRows: () => false,
-            setIceMonitorText: () => null
+            setIceMonitorText: () => null,
+            setProvisionalModel: () => false
         };
     }
 
@@ -677,7 +680,7 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
             avatarPositions: avatars.map(a => ({ x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })),
             performance: { ...performance },
             tree: hubScenery.getTreeState(),
-            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText
+            currentAreaId, shopMode, topicTarget, avatarBodyLoaded, iceMonitorText, provisional: provisionalInfo
         };
     }
 
@@ -733,7 +736,58 @@ export function createSkateStage({ canvas, physicsCore, onStatus, walker = null 
         return applyAvatarPose(avatar.body, pose);
     }
 
+    // 職人対話モデリング（段階3）: 完成モデルの仮出現を所定位置に描画する。
+    // parts は中間形式（vertices/faces/color）。承認で確定配置として残し、
+    // 差し戻しで取り消す（null を渡す）。
+    function setProvisionalModel(parts, areaId = currentAreaId) {
+        if (provisionalGroup) {
+            scene.remove(provisionalGroup);
+            provisionalGroup.traverse((obj) => { obj.geometry?.dispose?.(); obj.material?.dispose?.(); });
+            provisionalGroup = null;
+            provisionalInfo = null;
+        }
+        if (!Array.isArray(parts) || !parts.length) return false;
+        const group = new THREE.Group();
+        let triangles = 0;
+        for (const part of parts) {
+            if (!part?.vertices?.length || !part?.faces?.length) continue;
+            const positions = [];
+            for (const face of part.faces) {
+                for (const idx of face) {
+                    const v = part.vertices[idx];
+                    if (v) positions.push(v[0], v[1], v[2]);
+                }
+            }
+            if (!positions.length) continue;
+            triangles += part.faces.length;
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.computeVertexNormals();
+            const material = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(part.color || '#c8a165'),
+                roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide,
+                emissive: new THREE.Color(0x332200),
+            });
+            group.add(new THREE.Mesh(geometry, material));
+        }
+        if (!group.children.length) return false;
+        // 所定位置: スケートはリンク手前、店舗は土間手前、開拓は原点付近。
+        // 小さいモデルは確認できるよう表示倍率を掛ける（形状・比率は不変）。
+        const box = new THREE.Box3().setFromObject(group);
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+        const displayScale = Math.min(6, Math.max(1, 2.2 / maxDim));
+        group.scale.setScalar(displayScale);
+        const anchor = areaId === 'shop' ? [0, 0, -1.5] : areaId === 'kaitaku' ? [0, 0, 6] : [5.5, 0.06, 9];
+        group.position.set(anchor[0], anchor[1] - box.min.y * displayScale, anchor[2]);
+        scene.add(group);
+        provisionalGroup = group;
+        provisionalInfo = { areaId, triangles, displayScale, position: [...anchor] };
+        return true;
+    }
+
     return {
+        setProvisionalModel,
         setAvatarPose,
         setAvatarRows,
         setIceMonitorText,

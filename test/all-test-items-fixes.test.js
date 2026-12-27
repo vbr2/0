@@ -187,7 +187,9 @@ test('修正6 動物10,000三角形上限と検証の厳密化', () => {
   assert.equal(sv.validate({ modelId: 'x', width: NaN }).ok, false);
 
   const ve = new VerificationEngine(null);
-  assert.equal(ve.verify({ modelId: 'x', width: 1, height: 1, depth: 1, parts: [{ id: 'p', triangles: 12 }] }).passed, true);
+  // 段階3: 9ゲート実測では参照（元画像実測）と接触検証が無いモデルは
+  // 5点にしない（部品があるだけで合格にしない）。
+  assert.equal(ve.verify({ modelId: 'x', width: 1, height: 1, depth: 1, parts: [{ id: 'p', triangles: 12 }] }).passed, false);
   assert.equal(ve.verify({ modelId: 'x', parts: [{ id: 'p', map: 'https://example.com/a.png' }] }).passed, false);
   assert.equal(ve.verify(animal(10001)).passed, false);
 });

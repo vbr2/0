@@ -12,6 +12,9 @@ export class ArtisanPresenter {
     this._stateBeforePause = null;
     this._areaId = 'skate';
     this._lastMessage = null;
+    this._provisional = null; // 仮出現中のモデル
+    this._highlightTarget = null; // 連動ライトアップ対象
+    this._manager = null;
     attachContracts(this, {
       stableId: 'modeling.ArtisanPresenter',
       className: 'ArtisanPresenter',
@@ -53,11 +56,66 @@ export class ArtisanPresenter {
       });
     }
   }
+  // 承認・差し戻し面: スケートでは氷面またはチャット、他エリアではチャットのみ
+  getApprovalSurfaces() {
+    return this._areaId === 'skate' ? ['ice_monitor', 'chat'] : ['chat'];
+  }
+  canApproveFrom(channel) {
+    return this.getApprovalSurfaces().includes(channel);
+  }
+  attachManager(manager) { this._manager = manager; }
+
+  // 完成モデルの仮出現と対象オブジェクトの連動（ライトアップ）
+  showProvisional(record) {
+    this._provisional = record;
+    this._highlightTarget = record?.targetObjectId || null;
+    this._state = 'awaiting-approval';
+    this._lastMessage = '完成モデルが所定位置に仮出現しました。承認または差し戻しをしてください。';
+    this._eventBus?.publish({
+      type: 'modeling.provisional-shown', sourceId: 'modeling.ArtisanPresenter',
+      localModelId: record?.localModelId, highlightTarget: this._highlightTarget,
+      displaySurface: this.getDisplaySurface(),
+      approvalSurfaces: this.getApprovalSurfaces(),
+      message: this._lastMessage,
+    });
+    return this.getState();
+  }
+
+  async decideApproval(decision, channel = 'chat') {
+    if (!this._provisional) return { ok: false, reason: 'NO_PROVISIONAL_MODEL' };
+    if (!this.canApproveFrom(channel)) {
+      return { ok: false, reason: `APPROVAL_SURFACE_FORBIDDEN:${channel}` };
+    }
+    if (!this._manager) return { ok: false, reason: 'MANAGER_NOT_ATTACHED' };
+    const result = await this._manager.decidePlayerApproval(
+      this._provisional.localModelId, decision, channel,
+    );
+    if (result.ok) {
+      this._provisional = null;
+      this._highlightTarget = null;
+      this._state = 'idle';
+      this._lastMessage = decision === 'approve'
+        ? '承認しました。モデルを配置として確定します。'
+        : '差し戻しました。仮出現を取り消しました。';
+      this._eventBus?.publish({
+        type: 'modeling.approval-decided', sourceId: 'modeling.ArtisanPresenter',
+        decision, channel, message: this._lastMessage,
+        displaySurface: this.getDisplaySurface(),
+      });
+    }
+    return result;
+  }
+
   getState() {
     return {
       state: this._state,
       areaId: this._areaId,
       displaySurface: this.getDisplaySurface(),
+      approvalSurfaces: this.getApprovalSurfaces(),
+      provisional: this._provisional
+        ? { localModelId: this._provisional.localModelId, approvalState: this._provisional.approvalState }
+        : null,
+      highlightTarget: this._highlightTarget,
       pauseMessage: this._state === 'paused' ? ARTISAN_PAUSE_MESSAGE : null,
       message: this._state === 'paused' ? ARTISAN_PAUSE_MESSAGE : this._lastMessage,
     };

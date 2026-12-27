@@ -43,6 +43,13 @@
 <body>
   <div id="era-fade"></div>
   <div id="artisan-bubble" role="status"></div>
+  <div id="provisional-banner" role="status" style="position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:41;max-width:min(520px,92vw);background:#fef9c3;color:#713f12;border:2px solid #eab308;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;text-align:center">
+    <div id="provisional-text"></div>
+    <div style="margin-top:8px;display:flex;gap:8px;justify-content:center">
+      <button id="btn-provisional-approve">承認する</button>
+      <button id="btn-provisional-reject" class="secondary">差し戻す</button>
+    </div>
+  </div>
   <div class="header-bar">
     <h1>ai-game スケートリンク（全エリア公開）</h1>
     <div class="year-pill"><span id="year-display">西暦2026年</span></div>
@@ -609,6 +616,12 @@
       if (!msg) return;
       chatInput.value = '';
       chatHistory.textContent += `\nあなた: ${msg}`;
+      if (await handleArtisanChat(msg)) {
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+        refreshChatUi();
+        render();
+        return;
+      }
       const res = await app.llmChatService.sendPrompt(msg);
       chatHistory.textContent += `\n相手（${res.mode}）: ${res.reply}`;
       if (res.notice) chatHistory.textContent += `\n※ ${res.notice}`;
@@ -686,6 +699,78 @@
     });
     app.eventBus.subscribe('skate.ice-display-changed', (e) => {
       stage.setIceMonitorText(currentAreaId === 'skate' ? e.message : null);
+    });
+    // 職人対話モデリング（段階3）: チャット依頼→生産→仮出現→承認/差し戻し。
+    // 表示面はスケートで氷面のみ、他エリアで吹き出しとチャットのみ。
+    // 承認面はスケートで氷面またはチャット、他エリアでチャットのみ。
+    const provisionalBanner = document.getElementById('provisional-banner');
+    const provisionalText = document.getElementById('provisional-text');
+    const ARTISAN_REQUESTS = [
+      [/椅子|いす/, { engine: 'furniture', kind: 'chair', name: '木の椅子', size: { width: 0.45, height: 0.85, depth: 0.45 }, material: 'wood' }, 'carpenter'],
+      [/机|テーブル/, { engine: 'furniture', kind: 'table', name: '木の机', size: { width: 1.2, height: 0.75, depth: 0.7 }, material: 'wood' }, 'carpenter'],
+      [/ボウル|器|椀/, { engine: 'props', kind: 'bowl', name: 'ボウル', size: { width: 0.24, height: 0.10, depth: 0.24 }, targetLimit: 240, colors: { body: '#c0392b', inner: '#f3e9d2' } }, 'sculptor'],
+      [/木|樹/, { engine: 'nature', kind: 'tree', name: '木', size: { width: 2.4, height: 6, depth: 2.4 } }, 'gardener'],
+      [/家|小屋|建物/, { engine: 'building', kind: 'house', name: '小屋', size: { width: 4, height: 3.6, depth: 3.5 } }, 'carpenter'],
+      [/車/, { engine: 'vehicle', kind: 'car', name: '車', size: { width: 1.85, height: 1.25, depth: 4.5 } }, 'karakuri'],
+      [/オーナメント|飾り/, { engine: 'props', kind: 'flame', name: 'ツリーの飾り', size: { width: 0.3, height: 0.5, depth: 0.3 } }, 'sculptor'],
+    ];
+    async function decideProvisional(decision, channel) {
+      const result = await app.artisanPresenter.decideApproval(decision, channel);
+      if (result.ok) {
+        provisionalBanner.style.display = 'none';
+        if (decision === 'reject') stage.setProvisionalModel(null);
+        showArtisanMessage(decision === 'approve'
+          ? '承認しました。モデルを配置として確定します。'
+          : '差し戻しました。仮出現を取り消し、パラメータ差分で再生産できます。');
+      } else {
+        showArtisanMessage(`操作できませんでした（${result.reason}）。`);
+      }
+      render();
+      return result;
+    }
+    document.getElementById('btn-provisional-approve').addEventListener('click', () => decideProvisional('approve', 'chat'));
+    document.getElementById('btn-provisional-reject').addEventListener('click', () => decideProvisional('reject', 'chat'));
+    async function handleArtisanChat(msg) {
+      if (/^(承認|承認する|承認します)$/.test(msg)) { await decideProvisional('approve', 'chat'); return true; }
+      if (/^(差し戻し|差し戻す|差し戻します)$/.test(msg)) { await decideProvisional('reject', 'chat'); return true; }
+      const isRequest = /職人|モデリング|作って|つくって|制作/.test(msg);
+      if (!isRequest) return false;
+      const found = ARTISAN_REQUESTS.find(([re]) => re.test(msg));
+      if (!found) {
+        showArtisanMessage('何を作りますか。椅子・机・ボウル・木・小屋・車・ツリーの飾りから選んでください。');
+        return true;
+      }
+      const [, spec, craftType] = found;
+      const targetObjectId = /オーナメント|飾り|ツリー/.test(msg) ? 'skate-tree' : null;
+      app.artisanPresenter.startCrafting({ request: msg, craftType });
+      const result = await app.modelingManager.produce(
+        { ...spec, modelId: `player-${spec.kind}-${Date.now()}` },
+        {
+          callMode: 'area', craftType, locationRef: currentAreaId,
+          targetObjectId, channel: 'chat',
+        },
+      );
+      if (!result.ok) {
+        showArtisanMessage(result.message || `生産できませんでした（${result.reason}）。`);
+        return true;
+      }
+      app.artisanPresenter.showProvisional(result.provisional);
+      stage.setProvisionalModel(result.mesh.parts, currentAreaId);
+      provisionalText.textContent =
+        `仮出現中: ${spec.name}（${result.mesh.getTriangleCount()}三角形・評点${result.verification.score.toFixed(1)}）`
+        + (targetObjectId ? '。ツリーがライトアップしています。' : '。')
+        + '承認または差し戻しをしてください。';
+      provisionalBanner.style.display = 'block';
+      showArtisanMessage(
+        `完成モデル「${spec.name}」が所定位置に仮出現しました（${result.mesh.getTriangleCount()}三角形）。承認または差し戻しをしてください。`,
+      );
+      return true;
+    }
+    app.eventBus.subscribe('modeling.area-limit-exceeded', (e) => {
+      if (e.message) showArtisanMessage(e.message);
+    });
+    app.eventBus.subscribe('modeling.receive-rejected', (e) => {
+      if (e.message) showArtisanMessage(e.message);
     });
     // 意図分類器（tfjs）は初回チャットを遅らせないようアイドル時に温める
     const warmClassifier = () => { app.intentClassifier.classify('こんにちは').catch(() => {}); };

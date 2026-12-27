@@ -107,21 +107,26 @@ export function createApplication(config = {}) {
   const agingController = new AgingController(eventBus);
   const encyclopediaManager = new EncyclopediaManager(eventBus);
 
-  // 5. Modeling (14)
+  // 5. Modeling (14)。段階3: 保管庫・エンジンローダー・検証を共有し、
+  // 生産経路（ModelingManager）へ職人表示・生成仲介を接続する。
   const artisanPresenter = new ArtisanPresenter(eventBus);
-  const modelGeneratorClient = new ModelGeneratorClient(eventBus);
   const modelValidationGate = new ModelValidationGate(eventBus);
   const commandExecutor = new CommandExecutor(eventBus);
-  const modelingApp = new ModelingApp(eventBus);
-  const modelingManager = new ModelingManager(eventBus);
   const specValidator = new SpecValidator(eventBus);
-  const lodManager = new LODManager(eventBus);
   const verificationEngine = new VerificationEngine(eventBus);
   const threeAdapter = new ThreeAdapter(eventBus);
   const cacheStore = new CacheStore(eventBus);
   const modelManifestBridge = new ModelManifestBridge(eventBus);
-  const craftFramework = new CraftFramework(eventBus);
+  const craftFramework = new CraftFramework(eventBus, cacheStore);
   const engineLoader = new EngineLoader(eventBus);
+  const lodManager = new LODManager(eventBus, 'low', cacheStore);
+  const modelingManager = new ModelingManager(eventBus, {
+    engineLoader, specValidator, verificationEngine, cacheStore,
+    craftFramework, validationGate: modelValidationGate,
+  });
+  const modelingApp = new ModelingApp(eventBus, modelingManager);
+  const modelGeneratorClient = new ModelGeneratorClient(eventBus, modelingManager);
+  artisanPresenter.attachManager(modelingManager);
 
   // 6. Core engine subsystems
   const cameraController = new CameraController(eventBus);
@@ -180,9 +185,34 @@ export function createApplication(config = {}) {
   });
 
   // Direct wiring: performance priority -> ArtisanPresenter
+  // 演奏優先では生産中ジョブを paused_by_audio で保存し、再開で戻す。
   inputMidiManager.onPerformanceStateChange((isActive, reason) => {
     artisanPresenter.onPerformanceStateChanged(isActive, reason);
+    if (isActive) {
+      modelingManager.pauseProduction('paused_by_audio', reason || 'performance', {
+        activeNotesCount: inputMidiManager.getState?.().activeNoteCount ?? 1,
+        lastSilenceAt: null, cc123Triggered: false,
+      }).catch(() => {});
+    } else {
+      modelingManager.resumeProduction().catch(() => {});
+    }
   });
+  // LLM解錠状態をモデリング生産へ連動する。喪失時は
+  // paused_by_llm_loss で保存して停止し、復旧後に再開できる。
+  // 過去滞在・現在帰還は止めない（タイムマシン側の規則どおり）。
+  const syncLlmUnlock = () => {
+    const mode = llmChatService.getState?.().mode;
+    const unlocked = mode === 'api' || mode === 'local';
+    const was = modelingManager.isLlmUnlocked();
+    modelingManager.setLlmUnlocked(unlocked);
+    if (was && !unlocked) {
+      modelingManager.pauseProduction('paused_by_llm_loss', 'llm-unavailable').catch(() => {});
+    } else if (!was && unlocked) {
+      modelingManager.resumeProduction().catch(() => {});
+    }
+  };
+  eventBus.subscribe('engine.llm-mode-changed', syncLlmUnlock);
+  eventBus.subscribe('engine.llm-fallback', syncLlmUnlock);
 
   // 配線基盤（段階2）: 発音一体駆動の音響シンクとMIDI腱ターゲット。
   // 男女2体を登録し、ライブMIDI倍率を両体へ置換適用する。
@@ -259,6 +289,17 @@ export function createApplication(config = {}) {
     musicBallAttraction,
     iceSurfaceMonitor,
     artisanPresenter,
+    modelingManager,
+    modelingApp,
+    modelGeneratorClient,
+    modelValidationGate,
+    modelManifestBridge,
+    craftFramework,
+    engineLoader,
+    cacheStore,
+    specValidator,
+    verificationEngine,
+    lodManager,
   };
 }
 

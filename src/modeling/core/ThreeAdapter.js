@@ -1,4 +1,5 @@
 import { attachContracts } from '../../remote/operable-base.js';
+import { renderMask, maskIoU } from './engine-base.js';
 
 /**
  * Three.js 正規描画アダプター（テクスチャ不使用・形と色分けのみ）。
@@ -326,5 +327,16 @@ export class ThreeAdapter {
     this._camera = null;
     this._THREE = null;
     this._state = 'disposed';
+  }
+
+  // ソフトウェア2D投影と実測マスク生成（Node.js／ブラウザ共通、WebGL不要）。
+  // 占有率・中心u・縦横比・IoUの実測に使う。カメラは固定し、
+  // 合わせ込みはモデル側スケールで行う。
+  renderMask2D(parts, options = {}) {
+    return renderMask(parts || [], options);
+  }
+
+  maskIoU(maskA, maskB) {
+    return maskIoU(maskA, maskB);
   }
 }

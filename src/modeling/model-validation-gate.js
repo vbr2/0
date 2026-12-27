@@ -126,7 +126,7 @@ export class ModelValidationGate {
       case 'G5': return parts.every((p) => !p?.color || COLOR_RE.test(p.color));
       case 'G6': return tris <= preset.maxTrianglesPerArea
         && (!isAnimalModel(modelJson) || tris <= ANIMAL_TRIANGLE_LIMIT);
-      case 'G7': return parts.length <= preset.maxObjectsPerArea;
+      case 'G7': return 1 <= preset.maxObjectsPerArea; // モデル単位（部品は数えない）
       case 'G8': return Math.max(modelJson?.width ?? 1, modelJson?.height ?? 1, modelJson?.depth ?? 1) <= 200;
       case 'G9': return new Set(parts.map((p) => p?.id)).size === parts.length;
       default: return false;
@@ -167,6 +167,44 @@ export class ModelValidationGate {
       Number(currentUsage.objects || 0) + 1 <= preset.maxObjectsPerArea &&
       Number(currentUsage.triangles || 0) + tris <= preset.maxTrianglesPerArea
     );
+  }
+
+  // 受信時検証（要件定義書7.5）: 不合格は配置も保管もせず破棄し理由を返す。
+  // 過大データ・品質ゲート未達も拒否する。
+  receiveValidation(modelJson, { maxBytes = 2_000_000, currentUsage = null } = {}) {
+    const rejectReasons = [];
+    let bytes = 0;
+    try { bytes = JSON.stringify(modelJson || {}).length; } catch (_e) { bytes = Infinity; }
+    if (bytes > maxBytes) rejectReasons.push(`OVERSIZED_DATA:${bytes}>${maxBytes}`);
+    if (!modelJson || typeof modelJson !== 'object' || Array.isArray(modelJson)) {
+      rejectReasons.push('INVALID_MODEL');
+    } else {
+      if (hasTextureOrExternalUrl(modelJson)) rejectReasons.push('TEXTURE_FORBIDDEN');
+      if (hasBrokenGeometry(modelJson)) rejectReasons.push('BROKEN_GEOMETRY');
+      if (isAnimalModel(modelJson) && modelTriangles(modelJson) > ANIMAL_TRIANGLE_LIMIT) {
+        rejectReasons.push(`ANIMAL_TRIANGLE_LIMIT_EXCEEDED:${modelTriangles(modelJson)}>${ANIMAL_TRIANGLE_LIMIT}`);
+      }
+      const placement = ['position', 'areaId', 'worldId'].filter((k) => k in modelJson);
+      // 配置先埋め込みはモデル層の仕様としては拒否する（受信モデルの3層境界）
+      if (modelJson.specJson && typeof modelJson.specJson === 'object') {
+        const embedded = ['position', 'areaId', 'worldId'].filter((k) => k in modelJson.specJson);
+        if (embedded.length) rejectReasons.push(`PLACEMENT_EMBEDDED:${embedded.join(',')}`);
+      }
+      const gateResult = this.validateModelData(modelJson);
+      if (!gateResult.ok) rejectReasons.push(`QUALITY_GATE_FAILED:${gateResult.failedGates.join(',')}`);
+      if (currentUsage && !this.canPlaceInArea(modelJson, currentUsage)) {
+        rejectReasons.push('AREA_LIMIT_EXCEEDED');
+      }
+      void placement;
+    }
+    const passed = rejectReasons.length === 0;
+    const result = { passed, rejectReasons, storable: passed, bytes };
+    this._eventBus?.publish({
+      type: 'modeling.receive-validated',
+      sourceId: 'modeling.ModelValidationGate',
+      passed, rejectReasons,
+    });
+    return result;
   }
 
   scoreGate(modelJson, gateId) {
