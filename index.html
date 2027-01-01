@@ -48,10 +48,113 @@
     #artisan-bubble { position: fixed; right: 14px; top: 64px; z-index: 40; max-width: min(340px, 82vw);
       background: #f8fafc; color: #0f172a; border-radius: 12px; padding: 10px 14px; font-size: 13px;
       font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: none; }
+
+    /* スマホ風OS層: メニューエリア（ハウス＋ストーン9個）とリンク中央の共通2D画面。
+       カメラは真上2か所（メニュー／リンク中央）。画面は平ら・影なし・角四角・紺白黄青。 */
+    #os-root { max-width: 560px; margin: 0 auto 12px; }
+    #os-stage { position: relative; height: 660px; overflow: hidden; border-radius: 26px;
+      background: #0b2239; }
+    #os-scene { position: absolute; left: 0; right: 0; top: 0; height: 1320px; overflow: hidden;
+      border-radius: 26px; transition: transform .8s cubic-bezier(.2,.8,.25,1);
+      background: linear-gradient(180deg,#eaf6fd,#d7edfa 55%,#c4e4f6);
+      box-shadow: inset 0 0 0 3px #fff, inset 0 0 60px rgba(90,160,210,.35); }
+    #os-root[data-camera="menu-top"] #os-scene { transform: translateY(-660px); }
+    #os-root[data-camera="center-top"] #os-scene { transform: translateY(0); }
+    .os-zone-strip { position: absolute; left: 0; right: 0; height: 42px; z-index: 2;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+      font-weight: 800; letter-spacing: .12em; color: #2f6fb2; pointer-events: none; }
+    .os-zone-center { top: 618px; border-top: 3px solid rgba(47,111,178,.55); background: rgba(255,255,255,.35); }
+    .os-zone-menu { top: 660px; border-bottom: 3px solid rgba(47,111,178,.55); background: rgba(255,255,255,.35); }
+    #os-screen-frame { position: absolute; left: 4%; right: 4%; top: 28px; height: 572px; z-index: 1;
+      pointer-events: none; border: 3px dashed rgba(47,111,178,.5); background: rgba(255,255,255,.28); }
+    #os-screen-frame span { position: absolute; left: 2px; top: -24px; font-size: 12px;
+      font-weight: 800; letter-spacing: .1em; color: rgba(47,111,178,.85); }
+    #os-root.os-game #os-screen-frame { display: none; }
+    #os-house { position: absolute; width: 150px; height: 150px; transform: translateX(-50%);
+      border-radius: 50%; border: 0; cursor: pointer; padding: 0; z-index: 2;
+      background: radial-gradient(circle,#fff 0 17%,#d64545 17.5% 34%,#fff 34.5% 52%,#2f6fb2 52.5% 72%,#fff 72.5% 100%);
+      box-shadow: 0 0 0 2px rgba(47,111,178,.25); }
+    .os-stone { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px;
+      border: 0; background: none; cursor: pointer; z-index: 3; padding: 0; touch-action: none; }
+    .os-body { position: absolute; inset: 5px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%,#fdfdfd,#cfd8de 45%,#8d9aa3 78%,#6d7a83);
+      box-shadow: 0 7px 12px rgba(20,60,90,.35), inset 0 -6px 10px rgba(0,0,0,.18); }
+    .os-band { position: absolute; inset: 17px; border-radius: 50%; border: 5px solid var(--c); }
+    .os-icon { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px;
+      transform: translate(-50%,-56%); color: var(--c); }
+    .os-icon svg { width: 100%; height: 100%; display: block; }
+    .os-label { position: absolute; left: 50%; top: calc(100% - 4px); transform: translateX(-50%);
+      white-space: nowrap; font-size: 12.5px; font-weight: 700; color: #173a56;
+      background: rgba(255,255,255,.82); padding: 1px 8px; border-radius: 9px; pointer-events: none; }
+    #os-root.os-game .os-label { display: none; }
+    .os-approval-yellow .os-body { background: radial-gradient(circle at 35% 30%,#fff6c9,#ffd83d 48%,#f2b705 78%,#c98f00); }
+    .os-approval-yellow .os-icon { color: #7a5200; }
+    .os-badge { position: absolute; right: 0; top: -2px; min-width: 21px; height: 21px;
+      border-radius: 11px; background: #173a56; color: #fff; font-size: 12px; font-weight: 800;
+      display: grid; place-items: center; padding: 0 5px; z-index: 4; }
+    .os-badge[hidden] { display: none; }
+    .os-gstone { position: absolute; width: 66px; height: 66px; margin: -33px 0 0 -33px;
+      z-index: 5; touch-action: none; }
+    .os-gstone .os-body { inset: 4px; }
+    .os-gstone .os-band { inset: 13px; border-width: 7px; }
+    .os-handle { position: absolute; left: 50%; top: 50%; width: 30px; height: 9px;
+      border-radius: 5px; transform: translate(-50%,-50%); background: var(--c); }
+    .os-gstone.os-current { cursor: grab; filter: drop-shadow(0 0 9px rgba(255,190,0,.95)); }
+    #os-scoreboard { position: absolute; left: 10px; right: 10px; top: 668px; z-index: 8;
+      display: none; align-items: center; justify-content: space-between; gap: 8px; }
+    #os-root.os-game #os-scoreboard { display: flex; }
+    #os-root.os-game .os-zone-strip { display: none; }
+    .os-team { font-size: 14px; font-weight: 800; padding: 6px 12px; border-radius: 12px; color: #fff; }
+    .os-team-red { background: #c0392b; } .os-team-blue { background: #2f6fb2; }
+    .os-team.os-turn { outline: 3px solid #ffc400; }
+    #os-turn-msg { font-size: 13px; font-weight: 700; color: #173a56;
+      background: rgba(255,255,255,.9); padding: 6px 10px; border-radius: 12px; text-align: center; }
+    #os-game-actions { position: absolute; left: 10px; right: 10px; top: 1252px; z-index: 8;
+      display: none; gap: 8px; justify-content: center; }
+    #os-root.os-game #os-game-actions { display: flex; }
+    /* 共通2D画面: 平らに置かれた画面。影なし・角四角・紺白黄青・大きい文字。 */
+    #os-appscreen, #os-boot-screen { position: absolute; left: 50%; top: 314px;
+      transform: translate(-50%,-50%); z-index: 10;
+      width: min(calc(var(--os-screen,76) * 1%), calc(560px * var(--os-ratio,.75)));
+      aspect-ratio: var(--os-ratio,.75); background: #10243e; color: #fff;
+      border: 4px solid #fff; border-radius: 0; box-shadow: none;
+      padding: 18px; overflow: auto; }
+    #os-appscreen { opacity: 0; pointer-events: none; transition: opacity .3s, width .25s; }
+    #os-root.os-open #os-appscreen { opacity: 1; pointer-events: auto; }
+    #os-boot-screen { width: 76%; aspect-ratio: 3 / 4; }
+    #os-boot-screen[hidden] { display: none; }
+    #os-appscreen h2, #os-boot-screen h2 { margin: 2px 40px 12px 2px; font-size: 24px;
+      letter-spacing: .08em; color: #ffd83d; }
+    #os-appscreen p, #os-boot-screen p { font-size: 17px; line-height: 1.7; color: #fff; }
+    .os-close { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px;
+      border: 3px solid #fff; border-radius: 0; background: #10243e; color: #fff;
+      font-size: 18px; font-weight: 800; cursor: pointer; min-height: 36px; min-width: 36px; }
+    .os-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .os-act { border: 3px solid #fff; border-radius: 0; padding: 10px 14px; font-size: 16px;
+      font-weight: 800; cursor: pointer; background: #2f6fb2; color: #fff; }
+    .os-act.os-ng { background: #10243e; }
+    .os-act.os-red { background: #c0392b; }
+    .os-act.os-small { font-size: 12px; padding: 5px 8px; min-height: 36px; }
+    .os-act.os-on { background: #ffd83d; color: #10243e; }
+    .os-surface-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      margin-top: 16px; border-top: 2px solid #2f6fb2; padding-top: 10px; font-size: 13px; }
+    .os-setrow { display: flex; align-items: center; gap: 10px; padding: 6px 0;
+      border-bottom: 2px solid #2f6fb2; font-size: 16px; }
+    .os-dot { width: 18px; height: 18px; background: var(--c); flex: none; border: 2px solid #fff; }
+    .os-setrow label { flex: 1; }
+    .os-setrow select { font-size: 16px; padding: 5px; background: #fff; color: #10243e;
+      border: 2px solid #fff; border-radius: 0; min-height: 36px; }
+    .os-pre { background: #07182a; color: #bfe3ff; padding: 10px 12px; font-size: 12px;
+      line-height: 1.55; white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; }
+    .os-bar { height: 14px; background: #fff; border: 2px solid #fff; }
+    .os-bar > div { height: 100%; background: #ffd83d; width: 0%; transition: width .2s; }
+    #os-boot-bar { height: 16px; background: #2f6fb2; border: 2px solid #fff; margin: 14px 0; }
+    #os-boot-bar-fill { height: 100%; background: #ffd83d; width: 0%; transition: width .2s; }
+    #os-status { color: #bcd9ee; font-size: 13px; line-height: 1.6; margin: 8px 2px 0; }
   </style>
 </head>
 <body>
-  <div id="loading-overlay" role="status" aria-label="読み込み中">
+  <div id="loading-overlay" role="status" aria-label="読み込み中" style="display:none">
     <div class="spinner"></div>
     <div id="loading-text">読み込み中...（ローディング中もチャットは使えます）</div>
     <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
@@ -66,6 +169,37 @@
       <button id="btn-provisional-approve">承認する</button>
       <button id="btn-provisional-reject" class="secondary">差し戻す</button>
     </div>
+  </div>
+
+  <!-- スマホ風OS層: アクセス直後に標準サイズの2D画面をリンク中央に表示する。
+       初期化・モデリングは並行実行し進捗をこの画面に表示、完了後に指定サイズへ
+       配置してカメラをメニューエリア真上へ切り替える。 -->
+  <div id="os-root" data-camera="center-top" data-surface="rink-center">
+    <div id="os-stage">
+      <div id="os-scene">
+        <div id="os-screen-frame" aria-hidden="true"><span>リンク中央画面</span></div>
+        <div class="os-zone-strip os-zone-center" aria-hidden="true">↓ メニューエリア（アプリストーン）</div>
+        <div class="os-zone-strip os-zone-menu" aria-hidden="true">↑ リンク中央画面 ／ メニューエリア</div>
+        <button id="os-house" aria-label="カーリング対戦開始"></button>
+        <div id="os-scoreboard">
+          <span class="os-team os-team-red" id="os-team-red">赤 0</span>
+          <span id="os-turn-msg"></span>
+          <span class="os-team os-team-blue" id="os-team-blue">青 0</span>
+        </div>
+        <div id="os-game-actions">
+          <button class="os-act" id="os-rematch">再戦</button>
+          <button class="os-act os-ng" id="os-end-game">メニューへ戻る</button>
+        </div>
+        <div id="os-boot-screen" data-size="standard" role="status" aria-label="起動中">
+          <h2 id="os-boot-title">起動中（標準サイズ）</h2>
+          <p>スケートリンク中央の画面です。初期化とモデリングを並行実行しています。</p>
+          <div id="os-boot-bar"><div id="os-boot-bar-fill"></div></div>
+          <p id="os-boot-progress">0%</p>
+        </div>
+        <div id="os-appscreen"></div>
+      </div>
+    </div>
+    <p id="os-status">起動中です（標準サイズの2D画面をリンク中央に表示しています）。</p>
   </div>
   <div class="header-bar">
     <button id="btn-menu" class="secondary" aria-label="メニュー">メニュー</button>
@@ -309,19 +443,19 @@
         <button id="btn-chat">送信</button>
       </div>
       <details id="chat-setup">
-        <summary>セットアップ（LLM方式・APIキー）</summary>
+        <summary>セットアップ（LLM方式・自前中継）</summary>
         <div class="row">
           <label><input type="radio" name="llm-mode" value="none" checked /> LLMなし</label>
           <label><input type="radio" name="llm-mode" value="api" /> LLM (API)</label>
           <label><input type="radio" name="llm-mode" value="local" /> LLM (ローカル: wllama同梱・端末内生成)</label>
         </div>
-        <label>APIキー（端末内IndexedDBのみに保存。シート・GAS・Driveへ送りません）</label>
-        <input id="llm-api-key" type="password" placeholder="未設定" autocomplete="off" />
+        <label>外部APIは自前中継（GAS＋スプレッドシート）のみ。APIキーはシート専用タブ保管でブラウザに保存しません。GASへのアクセスはログイン必須です。</label>
+        <input id="llm-api-key" type="password" placeholder="ブラウザには入力・保存しません" autocomplete="off" disabled />
         <label>モデル名上書き（空欄は既定 gemini-3.5-flash-lite）</label>
         <input id="llm-model" type="text" placeholder="gemini-3.5-flash-lite" />
         <div class="row">
           <button id="btn-llm-save">保存して確認</button>
-          <button id="btn-llm-delete-key" class="secondary">APIキーを削除</button>
+          <button id="btn-llm-delete-key" class="secondary">旧保存キーを削除</button>
         </div>
         <div id="llm-local-setup">
           <div class="muted" id="llm-local-info">ローカルLLMモデル: Qwen2.5-0.5B-Instruct (Q4_K_M)、491,400,032バイト（約469MiB）。取得元はQwen公式配布（Qwen/Qwen2.5-0.5B-Instruct-GGUF）です。初回のみ取得し、SHA-256検証のうえ端末内（OPFS）へ保存します。Wi-Fi接続を推奨します。取得後はオフラインで端末内生成し、会話内容を外部へ送りません。</div>
@@ -383,6 +517,71 @@
     // 合間に描画・操作応答を挟める。合成ルート（main.js）は最後に評価し、
     // 登録クラス49件の構成と公開操作は変えない。
     const { markHubInteractive, enqueueDeferred } = await import('./src/engine/boot-schedule.js');
+    // スマホ風OS層 起動順序: ①標準サイズ2D画面をリンク中央に表示（HTML初期表示済み）
+    // ②初期化とモデリングを並行実行し進捗を2D画面へ ③指定サイズ配置
+    // ④カメラをメニューエリア真上へ切替し、メニューエリアを最初の操作画面とする。
+    const [{ OsLayer }, { createOsUi }, { IndexedDbStore: OsIndexedDbStore }] = await Promise.all([
+      import('./src/os/os-layer.js'), import('./src/os/os-ui.js'),
+      import('./src/engine/indexed-db-store.js'),
+    ]);
+    const osLayer = new OsLayer({ store: new OsIndexedDbStore(), year: 2026 });
+    window.__OS_LAYER__ = osLayer;
+    const osHooks = {
+      getYear: () => window.__AI_GAME__?.timeMachineService?.getCurrentYear?.() ?? 2026,
+      onEnterArea: (areaId) => {
+        document.getElementById(areaId === 'shop' ? 'btn-enter-shop' : 'btn-enter-kaitaku')?.click();
+        document.getElementById('stage')?.scrollIntoView({ behavior: 'smooth' });
+      },
+      onOpenChat: () => {
+        const setup = document.getElementById('chat-setup');
+        if (setup) setup.open = true;
+        document.getElementById('chat-card')?.scrollIntoView({ behavior: 'smooth' });
+      },
+      onOpenModeling: () => document.getElementById('btn-menu-modeling')?.click(),
+      onTravel: (toAreaId) => {
+        document.getElementById(toAreaId === 'kaitaku' ? 'btn-enter-kaitaku' : 'btn-return-hub')?.click();
+      },
+      onOpenApp: () => {},
+    };
+    const osUi = createOsUi({ root: document.getElementById('os-root'), osLayer, hooks: osHooks });
+    window.__OS_UI__ = osUi;
+    osUi.showBootStandard();
+    const osBootSlow = new URLSearchParams(location.search).get('osboot') === 'slow';
+    const osWait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let resolveOsInit; let resolveOsModeling;
+    const osInitDone = new Promise((r) => { resolveOsInit = r; });
+    const osModelingDone = new Promise((r) => { resolveOsModeling = r; });
+    const osBootPromise = (async () => {
+      await osLayer.loadSettings().catch(() => {});
+      osLayer.boot.showStandardScreen();
+      await osLayer.boot.runParallel({
+        initTask: async (report) => {
+          report(20);
+          await osInitDone;
+          if (osBootSlow) { report(70); await osWait(700); }
+          report(100);
+        },
+        modelingTask: async (report) => {
+          report(15);
+          await osModelingDone;
+          if (osBootSlow) { report(60); await osWait(900); }
+          report(100);
+        },
+      });
+      osLayer.boot.placeConfigured();
+      osUi.showBootConfigured();
+      await osWait(osBootSlow ? 2500 : 350);
+      osLayer.boot.switchToMenuCamera();
+      osUi.finishBootToMenu();
+      window.__OS_BOOT_DONE__ = true;
+    })();
+    osBootPromise.catch((e) => { console.warn('OS層起動に失敗しました', e); osUi.finishBootToMenu(); });
+    // 進捗を2D画面へ反映する
+    const osProgressTimer = setInterval(() => {
+      osUi.showBootProgress(osLayer.boot.progress);
+      if (window.__OS_BOOT_DONE__) clearInterval(osProgressTimer);
+    }, 100);
+
     const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
     const moduleGroups = [
       // エンジン基盤・リモート基盤
@@ -431,6 +630,7 @@
       ['./src/render/skate-stage.js'],
     ];
     await Promise.all(moduleGroups.map((group) => Promise.all(group.map((path) => import(path)))));
+    resolveOsModeling(); // モデリング系モジュール読込完了（初期化と並行）
     await yieldToMain();
     await import('./src/main.js');
     const { createSkateStage } = await import('./src/render/skate-stage.js');
@@ -462,6 +662,7 @@
     });
     stage.start();
     window.__STAGE__ = stage;
+    resolveOsInit(); // 初期化完了（モデリングと並行実行していた）
     await yieldToMain(); // ハブ構築と配線を分け、初回描画・操作応答を挟む
 
     // ---- 配線基盤（段階2）: MotionPlayer定義・楽譜読込と腱行列の描画反映 ----
@@ -825,7 +1026,7 @@
     });
     function refreshChatUi() {
       const st = app.llmChatService.getState();
-      chatUi.setModeLabel(st.mode + (st.hasApiKey ? '（キー設定済み）' : '（キー未設定）'));
+      chatUi.setModeLabel(st.mode + '（外部APIは自前中継・ログイン必須、キー非保持）');
       document.querySelectorAll('input[name="llm-mode"]').forEach((r) => { r.checked = r.value === st.mode; });
       const modelInput = document.getElementById('llm-model');
       if (document.activeElement !== modelInput) modelInput.value = st.modelOverride || '';
@@ -883,15 +1084,14 @@
     });
     document.getElementById('btn-llm-save').addEventListener('click', async () => {
       const msgEl = document.getElementById('llm-msg');
-      const key = document.getElementById('llm-api-key').value.trim();
-      if (key) await app.llmChatService.saveApiKey(key);
+      // APIキーはブラウザに保存しない（自前中継・シート専用タブ保管）。
       const modelRes = await app.llmChatService.setModelOverride(document.getElementById('llm-model').value);
       if (!modelRes.ok) { msgEl.textContent = 'モデル名に使える文字は英数字・ハイフン・ドット・アンダースコアのみです。'; return; }
       const mode = document.querySelector('input[name="llm-mode"]:checked')?.value || 'none';
       if (mode === 'api') {
-        const validation = await app.llmChatService.validateApiKey();
+        const validation = await app.llmChatService.validateRelay();
         if (!validation.ok) {
-          msgEl.textContent = `APIキーの確認に失敗しました（status ${validation.status}）。LLMなしのままです。キーとモデル名を確認してください。`;
+          msgEl.textContent = '自前中継へ接続できませんでした（ログイン必須。GAS認証実測は別工程です）。LLMなしのままです。';
           refreshChatUi();
           return;
         }
@@ -920,7 +1120,7 @@
     });
     document.getElementById('btn-llm-delete-key').addEventListener('click', async () => {
       await app.llmChatService.deleteApiKey();
-      document.getElementById('llm-msg').textContent = 'APIキーを削除しました（端末内のみ）。';
+      document.getElementById('llm-msg').textContent = '旧版が端末に保存したAPIキーを削除しました。キーはブラウザに保持しません。';
       refreshChatUi();
     });
     document.getElementById('btn-llm-local-prepare').addEventListener('click', async () => {

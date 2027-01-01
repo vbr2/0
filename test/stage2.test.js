@@ -206,6 +206,25 @@ function mockFetchQueue(responses) {
   return fn;
 }
 
+// OS層仕様: 外部APIは自前中継のみ・ログイン必須・APIキーはブラウザに保持しない。
+function mockRelayQueue(responses) {
+  const calls = [];
+  return {
+    configured: true, calls,
+    async hasLogin() { return true; },
+    async send(kind, payload) {
+      calls.push({ kind, payload });
+      const next = responses.shift();
+      if (next instanceof Error) throw next;
+      if (next.status >= 200 && next.status < 300) {
+        return { ok: true, sent: true, status: next.status,
+          data: next.body || { candidates: [{ content: { parts: [{ text: 'こんにちは！お辞儀いたします。' }] } }] } };
+      }
+      return { ok: false, sent: true, status: next.status, reason: `RELAY_HTTP_${next.status}` };
+    },
+  };
+}
+
 test('LLM: LLMなしで起動し応答、セットアップ導線、意図判定', async () => {
   const svc = new LlmChatService(null, null, mockFetchQueue([]), { store: new IndexedDbStore() });
   await svc.initialize();
@@ -219,26 +238,28 @@ test('LLM: LLMなしで起動し応答、セットアップ導線、意図判定
   assert.equal(simpleChatReply('さようなら').intent, 'guest_care'); // 茶道七則: 旧byeは廃止し既定guest_care
 });
 
-test('LLM: モード永続化とAPIキー（IndexedDBのみ・自動削除しない）', async () => {
+test('LLM: モード永続化と中継（キー非保持・ログイン必須・直接接続なし）', async () => {
   const store = new IndexedDbStore();
-  const fetchFn = mockFetchQueue([{ status: 200 }, { status: 200 }]);
-  const svc = new LlmChatService(null, null, fetchFn, { store });
+  const relay = mockRelayQueue([{ status: 200 }, { status: 200 }]);
+  const svc = new LlmChatService(null, null, mockFetchQueue([]), { store, relayClient: relay });
   await svc.initialize();
-  assert.equal((await svc.setMode('api')).ok, false); // キー未設定では切り替えない
-  await svc.saveApiKey('test-key-123');
-  assert.equal((await svc.validateApiKey()).ok, true);
-  assert.ok(fetchFn.calls[0].url.includes('gemini-3.5-flash-lite'));
-  assert.equal(fetchFn.calls[0].opts.headers['x-goog-api-key'], 'test-key-123');
-  assert.ok(!fetchFn.calls[0].url.includes('test-key-123'));
+  const saved = await svc.saveApiKey('test-key-123');
+  assert.equal(saved.ok, false); // キーはブラウザに保存しない
+  assert.equal(svc.getState().hasApiKey, false);
+  assert.equal(await store.get('system_auth', 'llmApiKey'), null);
+  assert.equal((await svc.validateRelay()).ok, true);
+  assert.equal(relay.calls[0].kind, 'health');
+  assert.ok(!JSON.stringify(relay.calls).includes('test-key-123'));
   assert.equal((await svc.setMode('api')).ok, true);
   const res = await svc.sendPrompt('こんにちは');
   assert.equal(res.mode, 'api');
 
   // 再起動相当: 保存モードとキーを読み戻す
-  const svc2 = new LlmChatService(null, null, mockFetchQueue([]), { store });
+  const svc2 = new LlmChatService(null, null, mockFetchQueue([]),
+    { store, relayClient: mockRelayQueue([]) });
   await svc2.initialize();
   assert.equal(svc2.getCurrentMode(), 'api');
-  assert.equal(svc2.getState().hasApiKey, true);
+  assert.equal(svc2.getState().hasApiKey, false);
   assert.ok(!JSON.stringify(svc2.getSnapshot()).includes('test-key-123'));
 });
 
@@ -250,10 +271,9 @@ test('LLM: 失効分岐（認証失敗・通信例外は書き戻し、429は書
   assert.equal(classifyApiFailure(429, {}).wroteBack, false);
 
   const store = new IndexedDbStore();
-  const fetchFn = mockFetchQueue([{ status: 429 }, new Error('offline'), { status: 401 }]);
-  const svc = new LlmChatService(null, null, fetchFn, { store });
+  const relay = mockRelayQueue([{ status: 429 }, new Error('offline'), { status: 401 }]);
+  const svc = new LlmChatService(null, null, mockFetchQueue([]), { store, relayClient: relay });
   await svc.initialize();
-  await svc.saveApiKey('k');
   await svc.setMode('api');
 
   let res = await svc.sendPrompt('hi');
@@ -268,15 +288,14 @@ test('LLM: 失効分岐（認証失敗・通信例外は書き戻し、429は書
   res = await svc.sendPrompt('hi');
   assert.equal(svc.getCurrentMode(), 'none'); // 認証失敗は書き戻し
   assert.equal(await store.get('startup_meta', 'llmMode'), 'none');
-  assert.equal(svc.getState().hasApiKey, true); // キーは自動削除しない
+  assert.equal(svc.getState().hasApiKey, false); // キーはブラウザに保持しない
 });
 
 test('LLM: 503連続3回で書き戻し、ローカル同意なし未取得はフォールバック', async () => {
   const store = new IndexedDbStore();
-  const fetchFn = mockFetchQueue([{ status: 503 }, { status: 503 }, { status: 503 }]);
-  const svc = new LlmChatService(null, null, fetchFn, { store });
+  const relay = mockRelayQueue([{ status: 503 }, { status: 503 }, { status: 503 }]);
+  const svc = new LlmChatService(null, null, mockFetchQueue([]), { store, relayClient: relay });
   await svc.initialize();
-  await svc.saveApiKey('k');
   await svc.setMode('api');
   await svc.sendPrompt('a');
   await svc.sendPrompt('a');

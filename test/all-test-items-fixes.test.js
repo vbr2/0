@@ -263,10 +263,12 @@ test('修正12 西暦表示の二重表記がない', () => {
 
 test('修正13 API通信例外時にモード・保存モードをLLMなしへ書き戻す', async () => {
   const store = new IndexedDbStore();
+  const relay = { configured: true, async hasLogin() { return true; },
+    async send() { throw new Error('offline'); } };
   const svc = new LlmChatService(null, null,
-    async () => { throw new Error('offline'); }, { store });
+    async () => { throw new Error('direct connection must not be used'); },
+    { store, relayClient: relay });
   await svc.initialize();
-  await svc.saveApiKey('test-key');
   await svc.setMode('api');
   assert.equal(await store.get('startup_meta', 'llmMode'), 'api');
   const res = await svc.sendPrompt('こんにちは');
@@ -274,5 +276,5 @@ test('修正13 API通信例外時にモード・保存モードをLLMなしへ�
   assert.ok(res.reply);
   assert.equal(svc.getCurrentMode(), 'none');
   assert.equal(await store.get('startup_meta', 'llmMode'), 'none');
-  assert.equal(svc.getState().hasApiKey, true); // キーは保持する
+  assert.equal(svc.getState().hasApiKey, false); // キーはブラウザに保持しない
 });

@@ -80,6 +80,7 @@ import { RemotePipeline } from './net/remote-pipeline.js';
 import { EntryExitSequencer } from './areas/entry-exit.js';
 import { REMOTE_CODE_PUBLIC_KEYS } from './remote/public-keys.js';
 import { enqueueDeferred } from './engine/boot-schedule.js';
+import { OsLayer } from './os/os-layer.js';
 
 export function createApplication(config = {}) {
   // 1. Cross-cutting bus & registry
@@ -109,9 +110,9 @@ export function createApplication(config = {}) {
     intentClassifier,
     localRuntime,
     assetLoader,
-    settings: config.llm?.api
-      ? { endpoint: config.llm.api.endpoint, defaultModel: config.llm.api.defaultModel }
-      : undefined,
+    // 外部APIは自前中継のみ（GAS入口）。APIキーはブラウザに保持しない。
+    settings: { relayEndpoint: config.remoteCode?.endpoint || '',
+      defaultModel: config.llm?.api?.defaultModel },
   });
 
   // 3. RemoteCodeLoader 5-class SRP pipeline
@@ -221,6 +222,19 @@ export function createApplication(config = {}) {
     },
     restoreAudio: () => spatialAudioEngine.restoreZone?.(),
     loadArea: (areaId) => areaLoader.loadArea(areaId),
+  });
+
+  // スマホ風OS層（登録49クラスの構成は変えず、エンジン系統内の層として合成）
+  const osLayer = config.osLayer || new OsLayer({
+    store: indexedDbStore, eventBus,
+    year: timeMachineService.getCurrentYear(),
+    relayEndpoint: config.remoteCode?.endpoint || '',
+  });
+  osLayer.loadSettings().catch(() => {});
+  eventBus.subscribe('engine.area-switched', (e) => {
+    if (e?.areaId === 'skate' || e?.areaId === 'kaitaku') {
+      osLayer.carTravel._playerAreaId = e.areaId;
+    }
   });
 
   // 共通基盤5カテゴリの画面共通部（TI-E22-01）: チャットUI・ローディングは
@@ -381,6 +395,7 @@ export function createApplication(config = {}) {
     entryExit,
     createChatUi,
     createLoadingOverlay,
+    osLayer,
   };
 }
 
@@ -403,7 +418,7 @@ if (typeof window !== 'undefined') {
     loadConfig(),
     new Promise((resolve) => setTimeout(() => resolve({}), 3000)),
   ]).catch(() => ({}));
-  window.__AI_GAME__ = createApplication(config);
+  window.__AI_GAME__ = createApplication({ ...config, osLayer: window.__OS_LAYER__ || undefined });
   // 定義・楽譜35件をMotionPlayer（男女）へ読み込む。完了前の意図は保留される。
   // モーション資産はハブ操作可能後の静穏窓を確保してから読み込む
   // （TI-E23-01。完了前の意図は保留され、標準スケートは読込後に開始する）。

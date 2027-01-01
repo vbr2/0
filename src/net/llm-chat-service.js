@@ -5,6 +5,7 @@ import { judgeGameLlmMode, LocalRuntimeManager } from './local-runtime.js';
 import { LocalAssetLoader } from './local-asset-loader.js';
 import { LocalModelStore } from './local-model-store.js';
 import { createWllamaRuntime } from './wllama-runtime.js';
+import { RelayClient } from '../os/relay-client.js';
 
 export const KNOWN_LLM_MODELS = ['gemini-3.5-flash-lite'];
 
@@ -68,14 +69,14 @@ export function classifyApiFailure(status, { userModel } = {}) {
     return {
       wroteBack: true,
       reason: `API_HTTP_${status}`,
-      notice: 'APIキーが無効です。設定画面から再入力してください。',
+      notice: '中継先で認証に失敗しました。ログイン状態を確認してください。',
     };
   }
   if (status === 403) {
     return {
       wroteBack: true,
       reason: 'API_HTTP_403',
-      notice: 'このキーでは利用できません。キー・モデル設定をご確認ください。',
+      notice: 'このモデルは利用できません。モデル設定をご確認ください。',
     };
   }
   if (status === 404) {
@@ -115,10 +116,14 @@ export class LlmChatService {
     this._eventBus = eventBus;
     this._fetchImpl = fetchImpl;
     this._store = options.store || null;
-    this._settings = options.settings || {
-      endpoint: 'https://generativelanguage.googleapis.com',
-      defaultModel: 'gemini-3.5-flash-lite',
-    };
+    // 外部APIは直接接続を行わず自前中継（GAS）のみ。APIキーはシート専用タブに
+    // 保管し、ブラウザへ返さずブラウザ側にも保存しない（OS層仕様）。
+    this._settings = options.settings || { defaultModel: 'gemini-3.5-flash-lite' };
+    this._relay = options.relayClient || new RelayClient({
+      endpoint: this._settings.relayEndpoint || '',
+      fetchImpl: this._fetchImpl,
+      idTokenProvider: options.idTokenProvider || null,
+    });
     this._intentClassifier = options.intentClassifier || null;
     this._gameId = options.gameId || 'skate';
     this._localRuntime = options.localRuntime || new LocalRuntimeManager();
@@ -139,7 +144,6 @@ export class LlmChatService {
     }
 
     this._mode = 'none';
-    this._apiKey = null;
     this._modelOverride = '';
     this._unlocked = false;
     this._consecutiveFailures = 0;
@@ -160,7 +164,8 @@ export class LlmChatService {
       },
       snapshot: () => ({
         mode: this._mode,
-        hasApiKey: Boolean(this._apiKey),
+        hasApiKey: false, // キーはブラウザに保持しない
+        relayConfigured: Boolean(this._relay?.configured),
         model: this.getEffectiveModel(),
         modelOverride: this._modelOverride,
         consecutiveFailures: this._consecutiveFailures,
@@ -168,8 +173,7 @@ export class LlmChatService {
         localBundled: this._localRuntime.isBundled('wllama'),
       }),
       onDispose: () => {
-        this._apiKey = null;
-      },
+          },
     });
 
     this._initPromise = this.initialize().catch(() => {});
@@ -191,17 +195,15 @@ export class LlmChatService {
       }
       if (this._store) {
         const savedMode = await this._store.get('startup_meta', 'llmMode');
-        const savedKey = await this._store.get('system_auth', 'llmApiKey');
+        // 旧版が端末に保存したAPIキーは中継前提への是正で削除する。
+        await this._store.delete('system_auth', 'llmApiKey').catch(() => {});
         const savedModel = await this._store.get('system_auth', 'llmModelOverride');
-
-        if (typeof savedKey === 'string' && savedKey.trim()) {
-          this._apiKey = savedKey.trim();
-        }
         if (typeof savedModel === 'string') {
           this._modelOverride = savedModel.trim();
         }
 
-        if (savedMode === 'api' && this._apiKey) {
+        if (savedMode === 'api' && this._relay.configured
+          && await this._relay.hasLogin().catch(() => false)) {
           this._mode = 'api';
           this._unlocked = true;
         } else if (savedMode === 'local') {
@@ -244,7 +246,8 @@ export class LlmChatService {
   getState() {
     return {
       mode: this._mode,
-      hasApiKey: Boolean(this._apiKey),
+      hasApiKey: false, relayConfigured: Boolean(this._relay?.configured),
+      loginRequired: true,
       model: this.getEffectiveModel(),
       modelOverride: this._modelOverride,
       consecutiveFailures: this._consecutiveFailures,
@@ -326,8 +329,15 @@ export class LlmChatService {
     if (!restriction.ok) return { ok: false, error: restriction.message, reason: restriction.reason, allowed: restriction.allowed };
     await this._initPromise;
 
-    if (mode === 'api' && !this._apiKey) {
-      return { ok: false, error: 'APIキー未設定' };
+    if (mode === 'api') {
+      if (!this._relay.configured) {
+        return { ok: false, reason: 'relay_not_configured',
+          error: '自前中継が未設定です。直接接続は行いません。' };
+      }
+      if (!await this._relay.hasLogin().catch(() => false)) {
+        return { ok: false, reason: 'login_required',
+          error: 'GASへのアクセスはログイン必須です。ログイン後にセットアップしてください。' };
+      }
     }
 
     if (mode === 'local') {
@@ -379,21 +389,19 @@ export class LlmChatService {
     return { ok: true, mode };
   }
 
-  async saveApiKey(key) {
-    const trimmed = typeof key === 'string' ? key.trim() : '';
-    if (!trimmed) return { ok: false, error: 'APIキーが空です（削除は明示操作のみ）' };
-    this._apiKey = trimmed;
-    if (this._store) {
-      await this._store.set('system_auth', 'llmApiKey', this._apiKey).catch(() => {});
-    }
-    return { ok: true };
+  // APIキーはブラウザに保存しない（シート専用タブ保管・中継経由のみ）。
+  // 旧UI互換のため入口は残すが、キー値は保持せず旧保存分も削除する。
+  async saveApiKey(_key) {
+    await this.deleteApiKey();
+    return { ok: false, reason: 'api_key_not_stored_in_browser',
+      error: 'APIキーはブラウザに保存しません。自前中継（ログイン必須）経由で利用します。' };
   }
 
   async deleteApiKey() {
-    this._apiKey = null;
     if (this._store) {
       await this._store.delete('system_auth', 'llmApiKey').catch(() => {});
     }
+    return { ok: true };
   }
 
   async setModelOverride(name) {
@@ -415,27 +423,14 @@ export class LlmChatService {
     return { ok: true };
   }
 
-  async validateApiKey() {
-    if (!this._apiKey || typeof this._fetchImpl !== 'function') {
-      return { ok: false, status: 0 };
-    }
-    const endpoint = this._settings.endpoint || 'https://generativelanguage.googleapis.com';
-    const model = this.getEffectiveModel();
-    const url = `${endpoint}/v1beta/models/${encodeURIComponent(model)}`;
-    try {
-      const res = await this._fetchImpl(url, {
-        method: 'GET',
-        headers: { 'x-goog-api-key': this._apiKey },
-      });
-      if (res.ok) {
-        this._unlocked = true;
-        return { ok: true, status: res.status };
-      }
-      return { ok: false, status: res.status };
-    } catch (_err) {
-      return { ok: false, status: 0 };
-    }
+  // 中継の疎通確認（ログイン必須）。実接続はGAS認証実測後の別工程。
+  async validateRelay() {
+    const res = await this._relay.send('health', {}).catch(() => null);
+    if (!res) return { ok: false, status: 0, reason: 'relay_unavailable' };
+    return { ok: res.ok, status: res.status || (res.ok ? 200 : 0), reason: res.reason || null };
   }
+
+  async validateApiKey() { return this.validateRelay(); }
 
   async _triggerFallback(reason, wroteBack, notice, prompt = '') {
     if (wroteBack) {
@@ -537,58 +532,40 @@ export class LlmChatService {
       return this._sendLocalPrompt(prompt);
     }
 
-    if (this._mode === 'api' && this._apiKey && typeof this._fetchImpl === 'function') {
-      const endpoint = this._settings.endpoint || 'https://generativelanguage.googleapis.com';
-      const model = this.getEffectiveModel();
-      const url = `${endpoint}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    if (this._mode === 'api') {
+      // 自前中継経由で一括受信する。直接接続・キー送信は行わない。
       try {
-        const res = await this._fetchImpl(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': this._apiKey,
-          },
-          body: JSON.stringify({ contents: [{ parts: [{ text: String(prompt ?? '') }] }] }),
+        const res = await this._relay.send('llm', {
+          model: this.getEffectiveModel(), prompt: String(prompt ?? ''),
         });
-
         if (!res.ok) {
+          if (res.reason === 'login_required' || res.reason === 'relay_not_configured') {
+            return await this._triggerFallback(res.reason.toUpperCase(), true,
+              res.message || 'ログイン必須のためLLMなしで継続します。', prompt);
+          }
           this._consecutiveFailures += 1;
-          const failureInfo = classifyApiFailure(res.status, { userModel: Boolean(this._modelOverride) });
-          if (failureInfo.reason.startsWith('API_HTTP_5')) {
-            if (this._consecutiveFailures >= 3) {
-              return await this._triggerFallback(failureInfo.reason, true, failureInfo.notice, prompt);
-            }
+          const failureInfo = classifyApiFailure(res.status || 0,
+            { userModel: Boolean(this._modelOverride) });
+          if (failureInfo.reason.startsWith('API_HTTP_5')
+            && this._consecutiveFailures >= 3) {
+            return await this._triggerFallback(failureInfo.reason, true, failureInfo.notice, prompt);
           }
           if (failureInfo.wroteBack) {
             return await this._triggerFallback(failureInfo.reason, true, failureInfo.notice, prompt);
           }
           const basic = simpleChatReply(prompt);
-          return {
-            mode: 'none',
-            reply: basic.reply,
+          return { mode: 'none', reply: basic.reply,
             intent: classifyIntentByRules(basic.reply),
-            notice: failureInfo.notice,
-            setupRequested: basic.setupRequested,
-          };
+            notice: failureInfo.notice, setupRequested: basic.setupRequested };
         }
-
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const data = res.data || {};
+        const text = data.reply || data.text
+          || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         this._consecutiveFailures = 0;
         this._unlocked = true;
-
         const intent = await this._classifyIntent(text);
-
-        return {
-          mode: 'api',
-          reply: text,
-          intent,
-          setupRequested: false,
-        };
+        return { mode: 'api', reply: text, intent, setupRequested: false };
       } catch (_err) {
-        // 通信例外時はLLMなしへ自動移行し、永続モードも書き戻す
-        // （従来は簡易応答だけ返して mode・保存モードが api のまま残った）。
-        // HTTP 429・503単発・404既定モデルは分類表どおり書き戻さない。
         this._consecutiveFailures += 1;
         return await this._triggerFallback(
           'API_NETWORK_ERROR', true,

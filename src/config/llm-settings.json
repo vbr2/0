@@ -6,8 +6,11 @@
     "api"
   ],
   "api": {
-    "endpoint": "https://generativelanguage.googleapis.com",
-    "defaultModel": "gemini-3.5-flash-lite"
+    "relay": "gas-self-relay",
+    "loginRequired": true,
+    "apiKeyInBrowser": false,
+    "defaultModel": "gemini-3.5-flash-lite",
+    "note": "外部APIは直接接続せず自前中継（GAS＋スプレッドシート）のみ。APIキーはシート専用タブ保管でブラウザへ返さない。GASへの全アクセスはログイン必須。"
   },
   "local": {
     "runtime": "wllama",
